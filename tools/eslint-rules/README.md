@@ -24,6 +24,10 @@ Checks, run as its tests:
   uses a banned word outside a code span or an allowed npm package name. `banned-words.ts` lists the words. It runs as
   the `test-integration` target, whose input is the whole workspace, so the `test` target's cache does not depend on
   every file.
+- `workspace/internal-ranges.test.ts`: every `dependencies`, `peerDependencies` and `optionalDependencies` entry of a
+  `packages/*` manifest that names another workspace package gives that package's exact version. Nx release rewrites
+  an exact version to the released one but keeps a range such as `*`, which would then install any later release. It
+  runs as the `test-integration` target too.
 
 Run them with `npx nx test @muirjs/eslint-rules`.
 

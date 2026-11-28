@@ -45,7 +45,7 @@
   },
   "dependencies": {
     "@muirjs/moira-mutators": "0.0.0",
-    "@muirjs/proteus-node": "*"
+    "@muirjs/proteus-node": "0.0.0"
   },
   "peerDependencies": {
     "@babel/core": "~8.0.0",
