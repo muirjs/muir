@@ -1,6 +1,6 @@
 # Attribute server coverage by a test id header, with arrival time as the fallback
 
-In the `perTest` dry run the runner adds an `x-lz-stryker-test` header with the running test's id to the requests a
+In the `perTest` dry run the runner adds an `x-muir-stryker-test` header with the running test's id to the requests a
 test sends to the `webServer`, and the server hook counts the code a request runs for that test. The hook passes the
 id on when the server sends a request to its own host and port, and accepts only ids the runner listed at startup. A
 request without the header, such as one from global setup, a `beforeAll` hook or a service worker, counts for every

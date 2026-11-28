@@ -176,7 +176,9 @@ muirSirynPlaywright: { webServer: { mutate: true } },
 - `mutate: 'auto'` starts as `true`. When the setup cannot work, the runner logs one warning with the
   cause and runs as with `false`. When the dry run reaches no mutant in the code the `webServer` runs, the
   runner turns server support off too, with one info line. The fallback applies only when a test runner
-  process starts. When a later restart of the `webServer` loads no hook, that mutant run fails. Stryker
+  process starts. When the dry run, in any process, reached mutants in the code the `webServer` runs, a process
+  that fell back at startup reports every mutant it gets as RuntimeError, browser-only mutants included, because it
+  runs without server support while the other processes run with it. When a later restart of the `webServer` loads no hook, that mutant run fails. Stryker
   then replaces the test runner process with a new one, which repeats the startup check, and runs the
   mutant again. When the new process falls back, Stryker reports that mutant and every later mutant of the
   process as RuntimeError. When the mutant run fails twice, Stryker reports the mutant as RuntimeError
