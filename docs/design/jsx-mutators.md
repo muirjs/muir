@@ -1,7 +1,8 @@
 # Design: JSX mutators that Playwright tests can kill
 
 Status: chosen design, 2026-10-25, by Claude during an AFK run. Built on 2026-10-26, now in
-`packages/proteus-react`. Lars approved the mutator and mutation names in Names, without a
+`packages/proteus-react`, which registers each mutator below under the prefix `MuirProteusReact` instead of `LzJsx`
+(`LzJsxTextLiteral` is `MuirProteusReactTextLiteral`); this page keeps the names of its time. Lars approved the mutator and mutation names in Names, without a
 namespace prefix, on 2026-10-25 ("2-3: Approve").
 
 ## Why
