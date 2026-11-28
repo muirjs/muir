@@ -17,6 +17,12 @@ are experimental. The package is private and not on npm yet.
 - `@stryker-mutator/core` 10.1, tested on 10.1.1. The install patches internals of that version's instrumenter, and
   warns when `@stryker-mutator/instrumenter` is a version other than 10.1.1.
 - Node.js 22.18 or a later 22.x, 24.11 or a later 24.x, or 26.13 or a later 26.x.
+- One copy of `@babel/traverse` 8 shared by `@stryker-mutator/instrumenter` and its `@babel/core`. With two copies,
+  Stryker walks each file without Babel's File, and the mutators that swap one literal for another of the same file
+  (`MuirProteusPlaywrightTestIdLocator`, `MuirProteusPlaywrightRoleLocator` and `MuirProteusPlaywrightMountStory`)
+  stop the run with an error that says so. Run `npm ls @babel/traverse` to see the copies, then point the
+  instrumenter at the copy its `@babel/core` uses with an npm override and install again, for example
+  `"overrides": { "@stryker-mutator/instrumenter": { "@babel/traverse": "8.1.4" } }`.
 
 ## Turn the mutators on
 

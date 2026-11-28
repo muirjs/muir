@@ -85,7 +85,9 @@ describe("the workspace's @babel/traverse override", () => {
 
   for (const path of [
     'packages/shadowcat-storybook/README.md',
+    'packages/proteus-playwright/README.md',
     'packages/moira-storybook/src/node-field.ts',
+    'packages/moira-mutators/src/same-file-swap.ts',
   ]) {
     it(`is the override ${path} names`, () => {
       assert.ok(

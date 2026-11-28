@@ -31,3 +31,7 @@ change that breaks the documented setup fails here first.
 - The override's version, the README's example and the error message in `@muirjs/moira-storybook` name the same
   version. A Babel upgrade moves all of them, then `npm dedupe`.
 - The mutator packages' self-checks and the Storybook plugins' error still fail loudly if the copies split again.
+- 2026-11-28: the same-file swap mutators in `@muirjs/moira-mutators`, which `@muirjs/proteus-playwright` and
+  `@muirjs/proteus-storybook-test` use, read the file through `path.hub` too. They now throw the same error, and the
+  `@muirjs/proteus-playwright` README lists the override among its requirements; before, a split install made the
+  self-check blame a second copy of the instrumenter.

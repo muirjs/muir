@@ -278,10 +278,17 @@ describe('swapMutator', () => {
     assert.equal(reads, 2);
   });
 
-  it('gives nothing for a path outside a file', () => {
+  it('names the @babel/traverse override when the path carries no Babel File, which a second copy of it causes', () => {
     const swap = muirMoiraMutatorsSwapMutator('Swap', '', readArgument);
 
-    assert.deepEqual([...swap.mutate({ node: literal(0, 'a') }, t)], []);
+    assert.throws(() => [...swap.mutate({ node: literal(0, 'a') }, t)], {
+      message:
+        "Swap: Stryker's instrumenter walked a file without Babel's File, so this mutator cannot read the file's other " +
+        "calls. This happens when the project's install holds two copies of @babel/traverse, one for " +
+        '@stryker-mutator/instrumenter and one for its @babel/core. Run `npm ls @babel/traverse` to see them, then ' +
+        'give the instrumenter the copy its @babel/core uses with an npm override in package.json, such as ' +
+        '"overrides": { "@stryker-mutator/instrumenter": { "@babel/traverse": "8.1.4" } }, and install again.',
+    });
   });
 
   it('finds the sites of a parsed file, under statements and inside other calls', () => {
