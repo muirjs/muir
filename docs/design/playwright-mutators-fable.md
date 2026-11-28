@@ -154,7 +154,7 @@ packages/stryker-ui-mutators/
   src/placement.ts      JSX placement: attribute -> spread, text -> expression container (3.3)
   src/operators/        one file per operator, each a UiOperator (section 4)
   src/registry.ts       the ordered table of operators, byName/atLevel
-  src/attributes.ts     attribute name tables and value-shape helpers shared by the attribute operators
+  src/attributes.ts     attribute name tables and the value-shape checks that the attribute operators share
   test/operators.test.ts   Node-only: mutant list + React render per mutant (6.1)
   test/playwright.test.ts  browser: each operator killed by its test through the runner (6.2)
 ```
@@ -291,7 +291,7 @@ declare module '@stryker-mutator/api/core' {
 }
 ```
 
-How the table drives the attribute operators: a single `attributeMutator(rule)` function turns an `AttributeRule` into a `UiOperator` whose `mutate` checks `path.isJSXAttribute()`, classifies the value into an `AttributeValueShape` once, looks the name up in `rule.attributes`, and calls `rule.replace` when the shape is in `rule.shapes`. The seven rules are seven table rows; the spike's `attributeOperators` array is the untyped version of this table [checked: `spike-jsx-placement.ts`]. Adding `JsxAriaStateFlip` later is one row with `attributes: new Set(['aria-expanded', ...])`, `shapes: {'string', 'expression'}`, and the flip helper operators 5 and 7 share.
+How the table drives the attribute operators: a single `attributeMutator(rule)` function turns an `AttributeRule` into a `UiOperator` whose `mutate` checks `path.isJSXAttribute()`, classifies the value into an `AttributeValueShape` once, looks the name up in `rule.attributes`, and calls `rule.replace` when the shape is in `rule.shapes`. The seven rules are seven table rows; the spike's `attributeOperators` array is the untyped version of this table [checked: `spike-jsx-placement.ts`]. Adding `JsxAriaStateFlip` later is one row with `attributes: new Set(['aria-expanded', ...])`, `shapes: {'string', 'expression'}`, and the flip function that operators 5 and 7 share.
 
 ## 5. Risks and spikes
 

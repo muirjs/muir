@@ -95,7 +95,7 @@ _Avoid_: site (alone), target, candidate
 **Swap engine**:
 The code that makes a same-file swap mutator from a sample and a site reader: it reads every call of a file once and
 gives each swap site its nearest distinct values.
-_Avoid_: swapper, swap helper
+_Avoid_: swapper
 
 **Site reader**:
 A function that reads the swap site of a call, if it has one, such as the role site reader, which reads the `name`

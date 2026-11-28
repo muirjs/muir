@@ -107,7 +107,7 @@
 - **Shadowcat ignorers <-> JSX mutators**: neither uses the other. The styling ignorer also hides StrykerJS's own
   class name and style mutants, so it is useful without the JSX mutators.
 - **Playwright mutators -> Playwright runner**: the runner runs test-code mutants. The serialized-callback ignorer
-  reports as Ignored the mutants of callbacks that Playwright sends to another realm; the runner's page helpers
+  reports as Ignored the mutants of callbacks that Playwright sends to another realm; the runner's page scripts
   make such callbacks work in pages, but not in workers, service workers or Electron.
 - **Storybook**: shares no plugin with the other contexts, and no code apart from `@muirjs/moira-storybook`, which
   the Storybook mutators and the Storybook test mutators depend on. It works with Stryker's Vitest runner and

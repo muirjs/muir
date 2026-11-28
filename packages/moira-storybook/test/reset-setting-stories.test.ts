@@ -305,8 +305,8 @@ export const __namedExportsOrder = ['A'];`,
 import { make } from './make';
 const meta = preview.meta({ parameters: { test: { restoreMocks: false } } });
 export const A = meta.story({ args: { g: fn().mockReturnValue(1) } });
-const helper = make();
-export { helper };`,
+const extras = make();
+export { extras };`,
     );
 
     assert.deepEqual(verdicts, ['unknown']);
@@ -317,7 +317,7 @@ export { helper };`,
       `import preview from '../.storybook/preview';
 const meta = preview.meta({ parameters: { test: { restoreMocks: false } } });
 export const A = meta.story({ args: { g: fn().mockReturnValue(1) } });
-export const helper = () => null;`,
+export const extras = () => null;`,
     );
 
     assert.deepEqual(verdicts, ['kept']);
@@ -432,10 +432,10 @@ export const A = { args: { g: fn().mockReturnValue(1) } };`,
   it('leaves a function declaration exported by specifier out of the stories', () => {
     const verdicts = verdictsOf(
       `export default {};
-function helper() {
+function extras() {
   return null;
 }
-export { helper };
+export { extras };
 export const A = {
   parameters: { test: { restoreMocks: false } },
   args: { g: fn().mockReturnValue(1) },

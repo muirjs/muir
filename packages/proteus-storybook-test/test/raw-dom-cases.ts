@@ -25,7 +25,7 @@ export const rawDomCases: readonly Case[] = [
     id: 'raw-dom-arity',
     title:
       'a click with an argument on a receiver that is no user-event makes no mutant',
-    source: inPlay("await helper.click(canvas.getByRole('button'));"),
+    source: inPlay("await driver.click(canvas.getByRole('button'));"),
     expect: [],
   },
   {
@@ -79,7 +79,7 @@ export const rawDomCases: readonly Case[] = [
     id: 'raw-dom-in-excluded-export-play',
     title:
       "a raw DOM element's click() in the play of an export that excludeStories leaves out makes no mutant",
-    source: `export default { excludeStories: ['helper'] };\nexport const helper = {\n  play: async () => {\n    button.click();\n  },\n};\n`,
+    source: `export default { excludeStories: ['extras'] };\nexport const extras = {\n  play: async () => {\n    button.click();\n  },\n};\n`,
     expect: [],
   },
 ];

@@ -165,7 +165,7 @@ const kindCases: readonly KindCase[] = [
   },
   {
     title: 'a step given a function other than a play is no interaction',
-    source: inPlayWith(['step'], "await step('Open menu', helpers.openMenu);"),
+    source: inPlayWith(['step'], "await step('Open menu', actions.openMenu);"),
     expect: [],
   },
   {
@@ -225,7 +225,7 @@ const kindCases: readonly KindCase[] = [
   {
     title:
       'a click with an argument on a receiver that is no user-event is no interaction',
-    source: inPlay("await helper.click(canvas.getByRole('button'));"),
+    source: inPlay("await driver.click(canvas.getByRole('button'));"),
     expect: [],
   },
   {
@@ -277,7 +277,7 @@ const kindCases: readonly KindCase[] = [
   {
     title:
       "a raw DOM element's click() in the play of an export that excludeStories leaves out is no interaction",
-    source: `export default { excludeStories: ['helper'] };\nexport const helper = {\n  play: async () => {\n    button.click();\n  },\n};\n`,
+    source: `export default { excludeStories: ['extras'] };\nexport const extras = {\n  play: async () => {\n    button.click();\n  },\n};\n`,
     expect: [],
   },
   {

@@ -459,8 +459,8 @@ const followingCases: readonly FollowingCase[] = [
     title:
       'a statement that calls a name destructured from an object literal holds the interactions of the functions of that object',
     source: inPlay(
-      'const helpers = { press: async () => { await userEvent.click(closeButton); } };',
-      'const { press } = helpers;',
+      'const actions = { press: async () => { await userEvent.click(closeButton); } };',
+      'const { press } = actions;',
       'await userEvent.click(open);',
       'expect(args.onOpen).toHaveBeenCalled();',
       'await press();',

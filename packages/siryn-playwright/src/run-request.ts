@@ -107,7 +107,7 @@ export function muirSirynPlaywrightRunPlan(
   outDir: string,
   testIdHosts?: readonly string[],
   issuedTestIds?: readonly string[],
-  pageHelpers?: string,
+  pageScripts?: string,
 ): MuirSirynPlaywrightRunPlan {
   const mutant = request.kind === 'mutant' ? request : undefined;
   const perTest =
@@ -118,7 +118,7 @@ export function muirSirynPlaywrightRunPlan(
     perTest,
     hitLimit: mutant?.hitLimit,
     testIdHosts: perTest ? testIdHosts : undefined,
-    pageHelpers,
+    pageScripts,
   };
 
   return {

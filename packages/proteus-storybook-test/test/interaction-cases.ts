@@ -140,9 +140,9 @@ const interactionCases: readonly Case[] = [
     expect: [[interaction, ';']],
   },
   {
-    id: 'user-event-setup-from-helper',
+    id: 'user-event-setup-from-function',
     title:
-      "a call on a setup instance from a helper's return value makes no mutant",
+      "a call on a setup instance from another function's return value makes no mutant",
     source: inPlay(
       'const { user } = await openMenu(canvas);',
       "await user.click(canvas.getByRole('button'));",

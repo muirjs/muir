@@ -142,13 +142,13 @@ test('the run settings are read from the environment, with a hit limit only when
   );
 });
 
-test("the run settings carry the init script with Stryker's page helpers", () => {
+test("the run settings carry the init script with Stryker's page scripts", () => {
   assert.deepEqual(
     muirSirynPlaywrightReadRunSettings({
       [muirSirynPlaywrightRunSettingsEnv]:
-        '{"outDir":"out","perTest":true,"pageHelpers":"h();"}',
+        '{"outDir":"out","perTest":true,"pageScripts":"h();"}',
     }),
-    { outDir: 'out', perTest: true, pageHelpers: 'h();' },
+    { outDir: 'out', perTest: true, pageScripts: 'h();' },
   );
 });
 
@@ -213,7 +213,7 @@ test('run settings that are not JSON, not an object or have a field of the wrong
     '{"outDir":"out","perTest":true,"hitLimit":"5"}',
     '{"outDir":"out","perTest":true,"testIdHosts":"localhost:1"}',
     '{"outDir":"out","perTest":true,"testIdHosts":[1]}',
-    '{"outDir":"out","perTest":true,"pageHelpers":1}',
+    '{"outDir":"out","perTest":true,"pageScripts":1}',
   ].forEach((raw) => {
     assert.throws(
       () =>

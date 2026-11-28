@@ -21,7 +21,7 @@ interface StrykerNamespaceFields {
 
 /**
  * Stryker's header reads activeMutant as each instrumented file starts to run
- * (`instrumentationBabelHeader` in @stryker-mutator/instrumenter's src/util/syntax-helpers.ts, 10.1.1), and the
+ * (`instrumentationBabelHeader` in @stryker-mutator/instrumenter's `src/util/syntax-helpers.ts`, 10.1.1), and the
  * runner only writes it, so its first read marks the namespace instrumented.
  */
 export function muirSirynPlaywrightMarkInstrumentedReads(

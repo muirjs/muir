@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 
 import {
-  muirSirynPlaywrightLoadPageHelpers,
-  muirSirynPlaywrightPageHelpersFrom,
-  muirSirynPlaywrightPageHelpersScript,
-  MuirSirynPlaywrightStrykerHelpersChanged,
-} from '../src/page-helpers.ts';
+  muirSirynPlaywrightLoadPageScripts,
+  muirSirynPlaywrightPageScriptsFrom,
+  muirSirynPlaywrightPageScriptsFromProbe,
+  MuirSirynPlaywrightStrykerHeaderChanged,
+} from '../src/page-scripts.ts';
 
 /** Runs an init script as Playwright does, inside a function, in a fresh global scope. */
 function initScriptRun(script: string): Record<string, unknown> {
@@ -19,7 +19,7 @@ function initScriptRun(script: string): Record<string, unknown> {
 
 test('the init script publishes the functions the header declares on globalThis', () => {
   const page = initScriptRun(
-    muirSirynPlaywrightPageHelpersScript(
+    muirSirynPlaywrightPageScriptsFromProbe(
       'function one() {\n  return 1;\n}\nfunction two() {\n  return 2;\n}\nmuirSirynPlaywrightStrykerProbe = one("0");\n',
     ),
   );
@@ -31,7 +31,7 @@ test('the init script publishes the functions the header declares on globalThis'
 
 test('the init script leaves out the probe statement', () => {
   const page = initScriptRun(
-    muirSirynPlaywrightPageHelpersScript(
+    muirSirynPlaywrightPageScriptsFromProbe(
       'function one() {\n  return 1;\n}\nmuirSirynPlaywrightStrykerProbe = one("0");\n',
     ),
   );
@@ -42,17 +42,17 @@ test('the init script leaves out the probe statement', () => {
 test('a probe that calls a function the header does not declare refuses to start, naming it', () => {
   assert.throws(
     () =>
-      muirSirynPlaywrightPageHelpersScript(
+      muirSirynPlaywrightPageScriptsFromProbe(
         'function one() {\n  return 1;\n}\nmuirSirynPlaywrightStrykerProbe = other("0") ? 0 : (one("0"), 1);\n',
       ),
     (error) =>
-      error instanceof MuirSirynPlaywrightStrykerHelpersChanged &&
+      error instanceof MuirSirynPlaywrightStrykerHeaderChanged &&
       /calls other, which the header does not declare/.test(error.message),
   );
 });
 
-test("with the installed instrumenter's helpers, a page covers a callback mutant and switches it on", async () => {
-  const script = await muirSirynPlaywrightLoadPageHelpers();
+test("with the installed instrumenter's page scripts, a page covers a callback mutant and switches it on", async () => {
+  const script = await muirSirynPlaywrightLoadPageScripts();
   const instrumentedCallback =
     '(() => stryMutAct_9fa48("0") ? 1 - 1 : (stryCov_9fa48("0"), 1 + 1))()';
   const covering = initScriptRun(script);
@@ -71,11 +71,11 @@ test("with the installed instrumenter's helpers, a page covers a callback mutant
 test('an instrumented probe without its probe statement refuses to start', () => {
   assert.throws(
     () =>
-      muirSirynPlaywrightPageHelpersScript(
+      muirSirynPlaywrightPageScriptsFromProbe(
         'function one() {}\nother = one("0");\n',
       ),
     (error) =>
-      error instanceof MuirSirynPlaywrightStrykerHelpersChanged &&
+      error instanceof MuirSirynPlaywrightStrykerHeaderChanged &&
       /no probe statement/.test(error.message),
   );
 });
@@ -99,34 +99,34 @@ test('an instrumented probe without its probe statement refuses to start', () =>
 ].forEach(({ instrumenterModule, refusal }) => {
   test(`an instrumenter module where ${refusal} refuses to start, saying so`, async () => {
     await assert.rejects(
-      muirSirynPlaywrightPageHelpersFrom(instrumenterModule),
+      muirSirynPlaywrightPageScriptsFrom(instrumenterModule),
       (error) =>
-        error instanceof MuirSirynPlaywrightStrykerHelpersChanged &&
+        error instanceof MuirSirynPlaywrightStrykerHeaderChanged &&
         error.message.includes(`(${refusal})`),
     );
   });
 });
 
-test('a probe statement with no header before it refuses to start for the missing helpers', () => {
+test('a probe statement with no header before it refuses to start for the missing functions', () => {
   assert.throws(
     () =>
-      muirSirynPlaywrightPageHelpersScript(
+      muirSirynPlaywrightPageScriptsFromProbe(
         'muirSirynPlaywrightStrykerProbe = 1 + 1;\n',
       ),
     (error) =>
-      error instanceof MuirSirynPlaywrightStrykerHelpersChanged &&
-      /declares no helper function/.test(error.message),
+      error instanceof MuirSirynPlaywrightStrykerHeaderChanged &&
+      /declares no function/.test(error.message),
   );
 });
 
 test('a header that declares no function refuses to start', () => {
   assert.throws(
     () =>
-      muirSirynPlaywrightPageHelpersScript(
+      muirSirynPlaywrightPageScriptsFromProbe(
         'ns();\nmuirSirynPlaywrightStrykerProbe = 1 + 1;\n',
       ),
     (error) =>
-      error instanceof MuirSirynPlaywrightStrykerHelpersChanged &&
-      /declares no helper function/.test(error.message),
+      error instanceof MuirSirynPlaywrightStrykerHeaderChanged &&
+      /declares no function/.test(error.message),
   );
 });

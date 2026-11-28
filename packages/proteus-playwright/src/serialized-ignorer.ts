@@ -33,7 +33,7 @@ export const muirProteusPlaywrightSerializedIgnorer: Ignorer = {
       ) &&
       serializingMethods.includes(method)
     ) {
-      return `muir-proteus-playwright-serialized: Playwright's ${String(method)} runs this function's source text where Stryker's helpers do not exist`;
+      return `muir-proteus-playwright-serialized: Playwright's ${String(method)} runs this function's source text where Stryker's per-file functions do not exist`;
     }
 
     return undefined;

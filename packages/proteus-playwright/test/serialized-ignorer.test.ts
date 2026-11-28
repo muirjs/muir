@@ -9,7 +9,7 @@ import { muirProteusPlaywrightSerializedIgnorer } from '../src/serialized-ignore
 import { assertEveryOutcome } from './support/ignorer-outcomes.ts';
 
 const reasonFor = (method: string) =>
-  `muir-proteus-playwright-serialized: Playwright's ${method} runs this function's source text where Stryker's helpers do not exist`;
+  `muir-proteus-playwright-serialized: Playwright's ${method} runs this function's source text where Stryker's per-file functions do not exist`;
 
 const assertEvery = (code: string, outcome: string) =>
   assertEveryOutcome(muirProteusPlaywrightSerializedIgnorer, code, outcome);

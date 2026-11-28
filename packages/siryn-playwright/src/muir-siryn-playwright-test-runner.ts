@@ -21,7 +21,7 @@ import {
   type MuirSirynPlaywrightRunnerOptions,
   type MuirSirynPlaywrightRunnerOptionsWithStrykerOptions,
 } from './muir-siryn-playwright-runner-options-with-stryker-options.ts';
-import { muirSirynPlaywrightLoadPageHelpers } from './page-helpers.ts';
+import { muirSirynPlaywrightLoadPageScripts } from './page-scripts.ts';
 import {
   type MuirSirynPlaywrightConfigHandles,
   type MuirSirynPlaywrightConfigWebServer,
@@ -128,7 +128,7 @@ interface Session {
   readonly timeouts: MuirSirynPlaywrightConfigTimeouts;
   readonly retriesByProject: ReadonlyMap<string, number>;
   readonly traces: MuirSirynPlaywrightTracesTarget | undefined;
-  readonly pageHelpers: string;
+  readonly pageScripts: string;
 }
 
 const hookUrl = (name: string) =>
@@ -209,8 +209,8 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
   async init(): Promise<void> {
     const options = muirSirynPlaywrightReadRunnerOptions(this.#strykerOptions);
     const { mutate } = options.webServer;
-    const pageHelpers = await muirSirynPlaywrightLoadPageHelpers();
-    await this.#start(options, mutate || undefined, pageHelpers).catch(
+    const pageScripts = await muirSirynPlaywrightLoadPageScripts();
+    await this.#start(options, mutate || undefined, pageScripts).catch(
       (error: unknown) => {
         if (
           mutate !== 'auto' ||
@@ -223,7 +223,7 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
           `${error.message} Server-side mutants stay NoCoverage in this run; ${muirSirynPlaywrightMutateOption}: true makes this an error instead.`,
         );
 
-        return this.#start(options, undefined, pageHelpers);
+        return this.#start(options, undefined, pageScripts);
       },
     );
     const { timeouts, retriesByProject } = this.#ready();
@@ -241,7 +241,7 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
   async #start(
     options: MuirSirynPlaywrightRunnerOptions,
     mutate: MuirSirynPlaywrightServerMutate | undefined,
-    pageHelpers: string,
+    pageScripts: string,
   ): Promise<void> {
     const traces = muirSirynPlaywrightReadTracesTarget(
       options.survivorTraces,
@@ -342,7 +342,7 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
         timeouts,
         retriesByProject,
         traces,
-        pageHelpers,
+        pageScripts,
       };
     } catch (error) {
       await playwright?.runGlobalTeardown().catch(() => undefined);
@@ -587,7 +587,7 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
         outDir,
         session.server?.testIdHosts,
         session.listedTestIds,
-        session.pageHelpers,
+        session.pageScripts,
       );
 
       if (session.server) {

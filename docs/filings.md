@@ -101,7 +101,7 @@ the fallback "a discriminated union" (here a string-literal union parsed at the 
 The decision came from the fallback, not from a listed candidate. Evidence: `fix-R2-progress.md`, A1.
 
 **O12. `lz-refactor` has no route for a preparatory refactoring.** In the security fix round, a worker extracted
-a test's setup into a helper before writing the two tests that would repeat it. Step 1 wants passing code that has
+a test's setup into a function before writing the two tests that would repeat it. Step 1 wants passing code that has
 a smell now, and step 4 counts what the refactoring removes now; here the two copies it removes did not exist yet,
 so the worker counted future copies. Beck's "make the change easy, then make the easy change" has no entry.
 Evidence: `lz-refactor` SKILL.md steps 1, 2 and 4; `.audit/prod/review/fix-S-progress.md`, S3 (local,
@@ -160,8 +160,8 @@ as a valid but blunter red. Evidence: `.audit/types/step3b-notes.md` (local, git
 **O19. `lz-refactor` step 4 has no line for mutation cost.** In a code smell review of both packages (2026-10-27),
 every reviewer counted mutants added and removed outside the skill, because in this repo the mutation score decides
 whether a refactoring pays. Step 4 counts classes, types, files and indirection only. Two fixes showed costs the
-count misses. Merging three consistent `toLowerCase` calls into one helper turned a killed mutant into a survivor,
-because the tests had relied on the copies disagreeing. The cost of a narrowing helper depended on how many of its
+count misses. Merging three consistent `toLowerCase` calls into one function turned a killed mutant into a survivor,
+because the tests had relied on the copies disagreeing. The cost of a narrowing function depended on how many of its
 mutants the TypeScript checker turns into compile errors. Evidence: `.audit/refactor/round1-synthesis.md`, item 1;
 the "lz-tdd friction" sections of `chunk-a.md` to `chunk-e.md`, `chunk-f1.md`, `chunk-f4.md`, `fixF2-notes.md` and
 `fixTF2-notes.md` in the same folder (local, gitignored).
@@ -204,10 +204,10 @@ destructured `coverage`. On an audit-only pass, the skill does not say whether t
 Evidence: `round1-synthesis.md`, item 4; `chunk-b.md`, `chunk-c.md`, `chunk-e.md`, `chunk-f2.md` to `chunk-f5.md`,
 `fixF3-notes.md`, `fixF4-notes.md`, `fixTF3-notes.md`, `fixTF4-notes.md`, `fixTF6-notes.md` (local, gitignored).
 
-**O24. The smell index misses several production-code cases.** No entry fits a helper whose name promises an
-invariant that its callers enforce. Inline code next to a helper that already does the same work lands under
+**O24. The smell index misses several production-code cases.** No entry fits a function whose name promises an
+invariant that its callers enforce. Inline code next to a function that already does the same work lands under
 Duplicated Code, whose leaf leads to Extract Function and not to Replace Inline Code with Function Call. In one fix,
-the step that removed the most code reused an existing helper (`tempTree`) as the target of Move Statements into
+the step that removed the most code reused an existing function (`tempTree`) as the target of Move Statements into
 Function, and no entry covers that reuse. The catalogs are value-level and say nothing about type-level
 duplication. The Decompose Conditional leaf assumes `if`/`else` and has no note on a generator with `yield*`
 delegation as the extracted function. Evidence: `round1-synthesis.md`, item 5; `chunk-a.md`, `chunk-d.md`,
@@ -263,7 +263,7 @@ Evidence: `round2-synthesis.md`, "lz-tdd friction", item 6; the same sections of
 `r2-ui-src-neutral.md`, `r2-runner-test-b-closed.md` and `fixU2-B-notes.md` (local, gitignored).
 
 **O31. No guidance for an arrange step that shares code with the subject under test.** In round 2, a test built its
-environment with `stubEnv`, a helper that calls `setEnv`, which is the code under test. Replace Inline Code with
+environment with `stubEnv`, a function that calls `setEnv`, which is the code under test. Replace Inline Code with
 Function Call scored APPLY. Test independence argued the other way, and step 4 had no place for that argument.
 Evidence: `round2-synthesis.md`, "lz-tdd friction", item 10; `r2-runner-test-b-closed.md`, item 3 (local,
 gitignored).
@@ -297,7 +297,7 @@ O17 held again for a Substitute Algorithm. The new condition joins two operands 
 test that fails when only that operand is wrong. `lz-refactor`'s advice to write characterization tests does not ask
 for one test per operand. Evidence: `fixF2-notes.md`, D6.
 
-O5 held again in round 2. Duplicated arrange blocks, hand-rolled teardown beside a shared fixture helper, a helper
+O5 held again in round 2. Duplicated arrange blocks, hand-rolled teardown beside a shared fixture function, a function
 called for a result it discards, table-driven test lists and fixture literals shared across files were mapped by
 hand to Duplicated Code and Fowler moves. Evidence: `round2-synthesis.md`, "lz-tdd friction", item 8.
 
@@ -331,8 +331,8 @@ O24 held again in rounds 2 and 3, with new gaps. The index has no entry for two 
 different things in one module, for a comment made false by a behaviour-preserving refactoring or one that restates
 configuration, for a shadowed name, for production code that exists only for tests, or for a lookalike Unicode
 literal. It has no Replace Magic Literal leaf and no name for turning a callback into a return value. Insider
-Trading fits a misplaced shared helper only loosely. The skill does not ask whether a repo tool may import package
-source, which depends on the build graph. Round 3 added a constant returned from a parameterized helper. Evidence:
+Trading fits a misplaced shared function only loosely. The skill does not ask whether a repo tool may import package
+source, which depends on the build graph. Round 3 added a constant returned from a parameterized function. Evidence:
 `round2-synthesis.md`, "lz-tdd friction", item 7; `r3-closed.md`, item 3; `fixU2-C-notes.md`.
 
 O26 held again. A round-2 fix judged its public-API pause by `src/index.ts` and not by module exports. The skill
@@ -447,7 +447,7 @@ comment reviewer was still working on the same files (one writer per file). The 
 applied them after the earlier commit. Evidence: W8 `notes.md`, console C1 and C2.
 
 O2 and O18 held again: the package's house idiom registers one `it` per table entry, so one vendor-table test went
-red as 27 cases at once, and the worker logged it as one cycle. O12 held again: a helper had to move into test
+red as 27 cases at once, and the worker logged it as one cycle. O12 held again: a function had to move into test
 support before the next red could use it, and the cycle shape had no slot for that preparatory refactoring. What
 worked: in cycle 8 the highest-priority move (two bare names added to the table) passed, and the import check came
 only when cycle 9's triangulating test asked for it, as the priority order intends. Evidence: W8 `notes.md`, cycles 3,
@@ -468,7 +468,7 @@ and lz-telemetry rows.
 `loadPageHelpers` could not be reached because the function imported the installed instrumenter itself. The seams
 leaf points the right way, but reaching a seam needs a behaviour-preserving Extract Function first, and step 1 only
 routes away from `lz-red`, not to `lz-refactor` and back. The refactor went in as its own commit before the reds.
-Evidence: commits "refactor(runner): build the page helpers from a given instrumenter module" and the two test
+Evidence: commits `refactor(runner): build the page helpers from a given instrumenter module` and the two test
 commits after it.
 
 `lz-tpp` had nothing to choose in this pass: a test-after pass has no green step, and an equivalent mutant ends in a
@@ -970,7 +970,7 @@ test in hand. Neither prompts the worker, when porting an upstream rule, to put 
 test list. Evidence: `g1r3fix/cycles.log` cycles 2 and 5, and `g1r3fix/gate-b.log`.
 
 **O131. A pin that finds an unpinned branch leaves the refactor step two choices that both change behaviour.** In the
-fourth review fixes for the spy-stub path, item 5 renamed a helper. Forcing off one of its branches (a member-callee
+fourth review fixes for the spy-stub path, item 5 renamed a function. Forcing off one of its branches (a member-callee
 `x.definePreview()`) left all 436 tests green. Adding a test-after pin has no place in `lz-refactor` (O129). Deleting
 the branch changes behaviour for inputs no test names, so it is not a refactoring, and `lz-tpp` has no red to attach it
 to. The worker deleted the branch and reported the behaviour change. Neither skill names that choice or says who makes
@@ -1060,7 +1060,7 @@ friction"; `r7fix/cycles.log` cycle 5.
 
 **O145. A red test that can only observe the API the planned fix replaces.** In the round 8 fixes, a differential row
 compared the `.test()` children the package counts, which no public function returns, so the test read them through
-an internal API that the triage's fix was known to reshape. The green had to rewrite the test's helper in the same
+an internal API that the triage's fix was known to reshape. The green had to rewrite the test's arrange function in the same
 step as the source. `lz-red` step 4 says to assert behaviour, not implementation, but has no case for a test whose
 only seam is one the fix replaces, and `test-first.md`'s cycle log has no place for a test edited at green. Evidence:
 `r8fix/notes.md`, "lz-tdd friction"; `r8fix/cycles.log` cycle 1.
@@ -1365,9 +1365,9 @@ registration included) and to an owner's ruling, and add "probably hot, not meas
 proposed pipeline against the project's `lib` setting and the type checker before suggesting it. Say that an
 audit-only pass covers every loop in scope.
 
-**S23 (from O24).** Add smell index entries for a helper whose name promises an invariant its callers enforce, for
-inline code next to a helper that does the same work (Replace Inline Code with Function Call, with an existing
-helper as a possible move target), and for type-level duplication. Add a generator note to Decompose Conditional.
+**S23 (from O24).** Add smell index entries for a function whose name promises an invariant its callers enforce, for
+inline code next to a function that does the same work (Replace Inline Code with Function Call, with an existing
+function as a possible move target), and for type-level duplication. Add a generator note to Decompose Conditional.
 
 **S24 (from O25).** Add a section on refactoring tests. The check is the mutation run on the test code and on
 `src`, or unchanged assertions when that run is not available. Say when a changed fixture or a replaced assertion
@@ -1393,9 +1393,9 @@ ruling, and add a case for a smell the change moved elsewhere.
 test-only export, and weigh them in words. In step 5, check the project's module boundary rules beside the public
 API.
 
-**S30 (from O31).** In `lz-refactor`'s test-code guidance, say that an arrange helper built on the code under test
-couples the test to its subject. Prefer arrange code that does not call the subject, even when a shared helper
-exists.
+**S30 (from O31).** In `lz-refactor`'s test-code guidance, say that an arrange function built on the code under test
+couples the test to its subject. Prefer arrange code that does not call the subject, even when a shared arrange
+function exists.
 
 **S31 (from O32).** Let step 4 record that a duplicate is weaker than its original, for example a dropped assert, and
 treat restoring the lost check as reason enough to apply.
@@ -1926,7 +1926,7 @@ Status: no draft needed (2026-10-26). Reported upstream as
 2026-10-26: `export const a = [1 + 1] as const;` gives none, while the same line with `satisfies number[]`
 or with no suffix gives ArrayDeclaration and ArithmeticOperator. The UI mutators' table was written as
 `[...] as const satisfies ...`, so a mutation run scored 100% with no mutant in any rule body; the
-package now builds the table through a helper with a `const` type parameter, and the run then found 15
+package now builds the table through a function with a `const` type parameter, and the run then found 15
 survivors. Worth a comment on #6208 if Lars wants one: a `const` assertion is the common case, and it
 hides the most code.
 

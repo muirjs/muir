@@ -134,10 +134,10 @@ describe('MuirSirynNodeTestTestRunner with the test context', () => {
     );
   });
 
-  it('names the tests that a helper module registers after the test file whose call registers them', async (t) => {
+  it('names the tests that an imported module registers after the test file whose call registers them', async (t) => {
     const dir = project(t, {
-      // fastify/test/helper.js:48
-      'helper.mjs': [
+      // `fastify/test/helper.js:48`
+      'register.mjs': [
         cover,
         'export function payload(method, t) {',
         '  const test = t.test;',
@@ -151,13 +151,13 @@ describe('MuirSirynNodeTestTestRunner with the test context', () => {
       ].join('\n'),
       'a.test.mjs': fixture(
         "import t from 'node:test';",
-        "import { each, payload } from './helper.mjs';",
+        "import { each, payload } from './register.mjs';",
         "payload('put', t);",
         "it('runs', (t) => each(t, ['first', 'second']));",
       ),
       'b.test.mjs': fixture(
         "import t from 'node:test';",
-        "import { payload } from './helper.mjs';",
+        "import { payload } from './register.mjs';",
         "payload('put', t);",
       ),
     });

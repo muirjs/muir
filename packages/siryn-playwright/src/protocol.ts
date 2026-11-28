@@ -35,7 +35,7 @@ export interface MuirSirynPlaywrightRunSettings {
   readonly hitLimit?: number | undefined;
   /** The webServer hosts (see hostKey) whose requests from a test's page carry the test id header. */
   readonly testIdHosts?: readonly string[] | undefined;
-  readonly pageHelpers?: string | undefined;
+  readonly pageScripts?: string | undefined;
 }
 
 export interface MuirSirynPlaywrightPageSettings
@@ -236,7 +236,7 @@ export function muirSirynPlaywrightReadRunSettings(
   }
 
   if (muirSirynPlaywrightIsRecord(settings)) {
-    const { outDir, perTest, hitLimit, testIdHosts, pageHelpers } = settings;
+    const { outDir, perTest, hitLimit, testIdHosts, pageScripts } = settings;
 
     if (
       typeof outDir === 'string' &&
@@ -244,14 +244,14 @@ export function muirSirynPlaywrightReadRunSettings(
       (hitLimit === undefined || typeof hitLimit === 'number') &&
       (testIdHosts === undefined ||
         muirSirynPlaywrightIsStringArray(testIdHosts)) &&
-      (pageHelpers === undefined || typeof pageHelpers === 'string')
+      (pageScripts === undefined || typeof pageScripts === 'string')
     ) {
       return {
         outDir,
         perTest,
         ...(hitLimit === undefined ? {} : { hitLimit }),
         ...(testIdHosts === undefined ? {} : { testIdHosts }),
-        ...(pageHelpers === undefined ? {} : { pageHelpers }),
+        ...(pageScripts === undefined ? {} : { pageScripts }),
       };
     }
   }

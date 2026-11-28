@@ -25,7 +25,7 @@ export default {
         : undefined;
 
     return serializingMethods.has(name)
-      ? `Playwright sends this function's source text to the browser, where Stryker's helpers do not exist`
+      ? `Playwright sends this function's source text to the browser, where Stryker's per-file functions do not exist`
       : undefined;
   },
 };

@@ -175,7 +175,7 @@ export function muirSirynPlaywrightInstall(
     perTest,
     hitLimit,
     testIdHosts,
-    pageHelpers,
+    pageScripts,
   }: MuirSirynPlaywrightRunSettings,
   ns: string,
 ): void {
@@ -278,9 +278,9 @@ export function muirSirynPlaywrightInstall(
       collectBeforeBrowserCloses(context.browser());
       context.on('page', (page) => collectBeforePageCloses(state, page));
 
-      // First, so the helpers' header reads the active mutant before initPage marks such reads.
-      if (pageHelpers !== undefined) {
-        await context.addInitScript({ content: pageHelpers });
+      // First, so the page scripts' header reads the active mutant before initPage marks such reads.
+      if (pageScripts !== undefined) {
+        await context.addInitScript({ content: pageScripts });
       }
 
       await context.addInitScript(muirSirynPlaywrightInitPage, {
@@ -532,7 +532,7 @@ function frameRead(value: unknown): FrameRead | undefined {
     : undefined;
 }
 
-// Reaches the page as source text, where an instrumented copy calls Stryker's per-file helper functions
+// Reaches the page as source text, where an instrumented copy calls Stryker's per-file functions
 // (`stryNS_`, `stryCov_`, `stryMutAct_`), which the page lacks: mutating it is safe only while no test in the
 // Stryker run opens a real page.
 export function muirSirynPlaywrightInitPage({

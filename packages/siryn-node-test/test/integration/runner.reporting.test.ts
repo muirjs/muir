@@ -327,12 +327,12 @@ describe('MuirSirynNodeTestTestRunner results', () => {
     );
   });
 
-  it('reports where the test file declares each test, also through a helper', async (t) => {
+  it('reports where the test file declares each test, also through an imported function', async (t) => {
     const dir = project(t, {
-      'helper.mjs':
-        "import { it } from 'node:test';\nexport const declare = () => it('from a helper', () => {});\n",
+      'declare.mjs':
+        "import { it } from 'node:test';\nexport const declare = () => it('from an import', () => {});\n",
       'a.test.mjs': fixture(
-        "import { declare } from './helper.mjs';",
+        "import { declare } from './declare.mjs';",
         "it('first', () => {});",
         "describe('suite', () => {",
         "  it('nested', () => {});",
@@ -357,7 +357,7 @@ describe('MuirSirynNodeTestTestRunner results', () => {
           startPosition: { line: firstFixtureLine + 3, column: 2 },
         },
         {
-          id: `${a} > from a helper`,
+          id: `${a} > from an import`,
           startPosition: { line: firstFixtureLine + 5, column: 0 },
         },
       ],

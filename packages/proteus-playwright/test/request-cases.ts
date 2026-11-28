@@ -581,9 +581,9 @@ export const requestCases: readonly Case[] = [
     }),
   ),
   {
-    id: 'url-helper-parameter',
+    id: 'url-function-parameter',
     title:
-      "the URL of a get on a helper's request parameter whose result is read becomes empty",
+      "the URL of a get on a function's request parameter whose result is read becomes empty",
     source:
       "async function load(request: APIRequestContext) {\n  const response = await request.get('/a');\n\n  expect(response.ok()).toBe(true);\n}",
     expect: [[url, '""']],

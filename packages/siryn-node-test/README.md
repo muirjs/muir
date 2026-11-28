@@ -334,7 +334,7 @@ to mutants that run again.
 Stryker compares only the files it mutates and the test files. In these cases an incremental run can reuse a result
 that a full run would change. Run `stryker run --incremental --force` after any of them:
 
-- A change to a file that is neither mutated nor a test file: a helper module that tests import, source that the
+- A change to a file that is neither mutated nor a test file: a module that tests import, source that the
   configuration does not mutate, the Stryker configuration, the version of this runner or of Stryker, Node.js, or an
   environment variable.
 - A change to code in a test file outside every test, such as a constant above the first test that a test reads.
@@ -358,7 +358,7 @@ These cases cost time but give the same results:
   as [What the runner does](#what-the-runner-does) describes.
 
 In CI, cache the incremental file. Key the cache on every input of the first case above: the Stryker configuration,
-the lockfile, the Node.js version, the helper modules that tests import, and the source that the configuration does not
+the lockfile, the Node.js version, the other modules that tests import, and the source that the configuration does not
 mutate. A change to any of them then runs in full. Pass `--force` on the default branch, so that each push there
 stores fresh results.
 

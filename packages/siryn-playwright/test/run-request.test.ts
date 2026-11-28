@@ -133,7 +133,7 @@ test('a run plan names the webServer hosts for the test id header only when it c
   );
 });
 
-test("every run plan gives the workers the init script with Stryker's page helpers", () => {
+test("every run plan gives the workers the init script with Stryker's page scripts", () => {
   [dryRequest(), mutantRequest()].forEach((request) => {
     const raw = muirSirynPlaywrightRunPlan(request, 'out', [], [], 'h();').env[
       muirSirynPlaywrightRunSettingsEnv
@@ -141,7 +141,7 @@ test("every run plan gives the workers the init script with Stryker's page helpe
     const settings: unknown = JSON.parse(raw ?? 'null');
 
     assert.ok(muirSirynPlaywrightIsRecord(settings));
-    assert.equal(settings['pageHelpers'], 'h();', request.kind);
+    assert.equal(settings['pageScripts'], 'h();', request.kind);
   });
 });
 

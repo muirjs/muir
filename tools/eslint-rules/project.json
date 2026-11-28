@@ -23,6 +23,11 @@
       "options": { "cwd": "{projectRoot}" },
       "inputs": ["default", "^production", "mutation", "workspaceConfigs"]
     },
+    "test-integration": {
+      "command": "node --conditions=@muirjs/source --test \"workspace/*.test.ts\"",
+      "options": { "cwd": "{projectRoot}" },
+      "inputs": ["default", "{workspaceRoot}/**/*"]
+    },
     "mutate": {},
     "mutate-src": {
       "inputs": ["default", "^production", "mutation", "workspaceConfigs"]

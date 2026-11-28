@@ -107,7 +107,7 @@ export const composedPlayCases: readonly Case[] = [
   {
     id: 'step-given-other-member',
     title: 'a step given a function other than a play makes no mutant',
-    source: inPlayWith(['step'], "await step('Open menu', helpers.openMenu);"),
+    source: inPlayWith(['step'], "await step('Open menu', actions.openMenu);"),
     expect: [],
   },
   {

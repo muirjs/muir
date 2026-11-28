@@ -74,7 +74,7 @@ export function muirProteusPlaywrightIsNamedReceiver(
 
 /**
  * An APIRequestContext, which sends requests: `<x>.request`, `<x>?.request`, or a bare `request` that a parameter
- * binds, a fixture or a helper's argument.
+ * binds, as a fixture or as the argument of a function the test calls.
  */
 export function muirProteusPlaywrightIsRequestContext(
   path: unknown,

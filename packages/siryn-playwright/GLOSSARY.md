@@ -65,10 +65,10 @@ One record of coverage and hit count that a page frame, a Playwright worker or a
 the run's folder, tagged with the test it belongs to.
 _Avoid_: coverage dump, coverage file
 
-**Page helpers**:
-The per-file functions that Stryker's instrumented code calls, which the runner defines in every page and
-frame so that a mutated callback that Playwright sends to the page as source text can run there.
-_Avoid_: init script, Stryker helpers
+**Page scripts**:
+The per-file functions that Stryker's instrumented code calls, which the runner adds as a script to every page
+and frame so that a mutated callback that Playwright sends to the page as source text can run there.
+_Avoid_: init script, Stryker functions
 
 ### Server support
 

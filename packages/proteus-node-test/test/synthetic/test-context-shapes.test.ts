@@ -34,12 +34,12 @@ describe('assertions of the test context', () => {
     t.assert.equal(total(2, 2), 4);
   });
 
-  it('checks through a helper that takes it', (t) => {
+  it('checks through a function that takes it', (t) => {
     checkShare(t, 1, 2, 0.5);
   });
 
   // fastify/test/register.test.js:131
-  it('checks through a helper that returns its rejects', async (t) => {
+  it('checks through a function that returns its rejects', async (t) => {
     await thenableRejects(
       t,
       Promise.resolve().then(() => share(1, 0)),
@@ -119,7 +119,7 @@ describe('assertions of the test context', () => {
     }
   });
 
-  // fastify/test/helper.js:85
+  // `fastify/test/helper.js:85`
   it('checks that a call does not throw', (t: TestContext) => {
     try {
       total(2, 1);

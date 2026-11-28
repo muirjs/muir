@@ -5,10 +5,10 @@ import type { Logger } from '@stryker-mutator/api/logging';
 
 import { muirSirynPlaywrightFieldOf } from './is-record.ts';
 
-export class MuirSirynPlaywrightStrykerHelpersChanged extends Error {
+export class MuirSirynPlaywrightStrykerHeaderChanged extends Error {
   constructor(what: string) {
     super(
-      `The installed @stryker-mutator/instrumenter changed the helpers it puts in instrumented files (${what}), so the Playwright test runner cannot give pages Stryker's helpers.`,
+      `The installed @stryker-mutator/instrumenter changed the header it puts in instrumented files (${what}), so the Playwright test runner cannot give pages the functions that Stryker's instrumented code calls.`,
     );
   }
 }
@@ -40,7 +40,7 @@ function captured(text: string, pattern: RegExp): string[] {
   );
 }
 
-export async function muirSirynPlaywrightLoadPageHelpers(): Promise<string> {
+export async function muirSirynPlaywrightLoadPageScripts(): Promise<string> {
   const core = createRequire(
     createRequire(import.meta.url).resolve(
       '@stryker-mutator/core/package.json',
@@ -50,10 +50,10 @@ export async function muirSirynPlaywrightLoadPageHelpers(): Promise<string> {
     pathToFileURL(core.resolve('@stryker-mutator/instrumenter')).href
   );
 
-  return muirSirynPlaywrightPageHelpersFrom(instrumenterModule);
+  return muirSirynPlaywrightPageScriptsFrom(instrumenterModule);
 }
 
-export async function muirSirynPlaywrightPageHelpersFrom(
+export async function muirSirynPlaywrightPageScriptsFrom(
   instrumenterModule: unknown,
 ): Promise<string> {
   const Instrumenter = muirSirynPlaywrightFieldOf(
@@ -62,7 +62,7 @@ export async function muirSirynPlaywrightPageHelpersFrom(
   );
 
   if (typeof Instrumenter !== 'function') {
-    throw new MuirSirynPlaywrightStrykerHelpersChanged(
+    throw new MuirSirynPlaywrightStrykerHeaderChanged(
       'it exports no Instrumenter class',
     );
   }
@@ -71,7 +71,7 @@ export async function muirSirynPlaywrightPageHelpersFrom(
   const instrument = muirSirynPlaywrightFieldOf(instrumenter, 'instrument');
 
   if (typeof instrument !== 'function') {
-    throw new MuirSirynPlaywrightStrykerHelpersChanged(
+    throw new MuirSirynPlaywrightStrykerHeaderChanged(
       'its Instrumenter has no instrument method',
     );
   }
@@ -92,21 +92,21 @@ export async function muirSirynPlaywrightPageHelpersFrom(
   );
 
   if (typeof content !== 'string') {
-    throw new MuirSirynPlaywrightStrykerHelpersChanged(
+    throw new MuirSirynPlaywrightStrykerHeaderChanged(
       'its Instrumenter returned no instrumented file',
     );
   }
 
-  return muirSirynPlaywrightPageHelpersScript(content);
+  return muirSirynPlaywrightPageScriptsFromProbe(content);
 }
 
-export function muirSirynPlaywrightPageHelpersScript(
+export function muirSirynPlaywrightPageScriptsFromProbe(
   instrumented: string,
 ): string {
   const probeAt = instrumented.search(new RegExp(`^${probeName}\\b`, 'm'));
 
   if (probeAt < 0) {
-    throw new MuirSirynPlaywrightStrykerHelpersChanged(
+    throw new MuirSirynPlaywrightStrykerHeaderChanged(
       `the instrumented probe has no probe statement: ${instrumented}`,
     );
   }
@@ -115,8 +115,8 @@ export function muirSirynPlaywrightPageHelpersScript(
   const names = captured(header, /^function ([\w$]+)\(/gm);
 
   if (names.length === 0) {
-    throw new MuirSirynPlaywrightStrykerHelpersChanged(
-      `the header declares no helper function: ${instrumented}`,
+    throw new MuirSirynPlaywrightStrykerHeaderChanged(
+      `the header declares no function: ${instrumented}`,
     );
   }
 
@@ -125,7 +125,7 @@ export function muirSirynPlaywrightPageHelpersScript(
   );
 
   if (undeclared !== undefined) {
-    throw new MuirSirynPlaywrightStrykerHelpersChanged(
+    throw new MuirSirynPlaywrightStrykerHeaderChanged(
       `the probe calls ${undeclared}, which the header does not declare`,
     );
   }

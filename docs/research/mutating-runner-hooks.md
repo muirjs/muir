@@ -40,7 +40,7 @@ Read from `LayZeeDK/lz-node-test` at its main branch, 2026-11-10.
     the stack overflowed.
   - With that getter left uninstrumented, 25 server-hook tests that pass uninstrumented failed. The instrumented hook
     marked its own process instrumented and recorded coverage of its own mutants.
-- `page-helpers.ts` reaches the page as source text through `addInitScript`. Instrumented, that text would call a
+- `page-scripts.ts` reaches the page as source text through `addInitScript`. Instrumented, that text would call a
   namespace the page does not have.
 
 ## Does lz-node-test's way apply here?
@@ -54,7 +54,7 @@ Only in part.
 - The accessor stays. Per-request switching and the static-hit count need it, so an instrumented hook running on the
   real namespace still reads through itself. Tests that start real Playwright workers and servers on the default
   namespace would still fail, as the probe showed.
-- `page-helpers.ts` stays excluded either way.
+- `page-scripts.ts` stays excluded either way.
 
 ## Recommendation
 
@@ -92,9 +92,9 @@ Stryker:
   `server-hook-self-requests.test.ts` 26 of 26.
 - Positive control, `__STRYKER_ACTIVE_MUTANT__` set to one of the hook's mutants: 2 tests fail, so the variable
   reaches the hook under test.
-- After it, with all nine files instrumented (`page-helpers.ts` included): 611 of 611 pass.
+- After it, with all nine files instrumented (`page-scripts.ts` included): 611 of 611 pass.
 
-`page-helpers.ts` needed no exclusion: it runs only in the runner's main process, and none of its own code reaches the
+`page-scripts.ts` needed no exclusion: it runs only in the runner's main process, and none of its own code reaches the
 page. The earlier reason for leaving it out was wrong. The code that does reach the page as source text is in
 `worker-hook.ts`: `initPage`, which `addInitScript` hands to each page, and the callback that reads the page's
 global. It is mutated safely only while no test in the Stryker run opens a real page; the browser tests are a

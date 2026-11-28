@@ -565,9 +565,9 @@ test('without per-test coverage the init script names no test, and no mutant out
   ]);
 });
 
-// The helpers' own header reads the active mutant, which must not mark the page instrumented.
-test("every new context also gets Stryker's page helpers, before the init script", async (t) => {
-  const hooked = installed(t, { perTest: false, pageHelpers: 'h();' });
+// The page scripts' own header reads the active mutant, which must not mark the page instrumented.
+test("every new context also gets Stryker's page scripts, before the init script", async (t) => {
+  const hooked = installed(t, { perTest: false, pageScripts: 'h();' });
 
   const { scripts } = await hooked.context();
 

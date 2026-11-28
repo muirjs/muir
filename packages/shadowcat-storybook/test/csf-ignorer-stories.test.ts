@@ -253,7 +253,7 @@ describe('muir-shadowcat-storybook-csf', () => {
     assert.deepEqual(
       (
         await outcomes(
-          "import preview from '#.storybook/preview';\nconst meta = preview.meta({ component: B });\nexport const A = meta.story();\nexport const helper = {\n  a: () => null,\n};",
+          "import preview from '#.storybook/preview';\nconst meta = preview.meta({ component: B });\nexport const A = meta.story();\nexport const extras = {\n  a: () => null,\n};",
         )
       ).filter((outcome) => /^[45] /.test(outcome)),
       ['4 ObjectLiteral placed', '5 ArrowFunction placed'],

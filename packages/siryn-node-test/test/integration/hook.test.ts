@@ -668,14 +668,14 @@ describe('hook', () => {
     },
   );
 
-  it('records where the test file declares a test through helpers many calls deep', async (t) => {
+  it('records where the test file declares a test through functions many calls deep', async (t) => {
     const dir = tempDir(t);
     const levels = Array.from(
       { length: 12 },
       (_, level) => `export const level${level} = () => level${level + 1}();`,
     );
     writeFileSync(
-      join(dir, 'helper.mjs'),
+      join(dir, 'levels.mjs'),
       [
         "import { it } from 'node:test';",
         ...levels,
@@ -686,7 +686,7 @@ describe('hook', () => {
 
     const { code, record } = await runTestFile(
       t,
-      "import { level0 } from './helper.mjs';\n\n  level0();\n",
+      "import { level0 } from './levels.mjs';\n\n  level0();\n",
       { dir },
     );
 

@@ -15,7 +15,7 @@ export const muirProteusStorybookTestBuiltInReasons: Readonly<
   BooleanLiteral:
     'Flips expected booleans and query flags, which fails wherever it runs.',
   CallExpression:
-    'Removes expect and helper assertion statements, which survive by construction; MuirProteusStorybookTestInteraction removes interaction statements.',
+    'Removes expect and assertion statements, which survive by construction; MuirProteusStorybookTestInteraction removes interaction statements.',
   ConditionalExpression:
     'Forces guards that a passing play never takes, which survive by construction, or that it always takes, which fail.',
   EqualityOperator:

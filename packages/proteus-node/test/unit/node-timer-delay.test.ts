@@ -128,7 +128,7 @@ describe('MuirProteusNodeTimerDelay', () => {
     ['a timer constructed with new', 'new setTimeout(f, 5);'],
     ["a string delay, which + 1 would make '1001'", "setTimeout(f, '100');"],
     ['a template literal delay', 'setTimeout(f, `${ms}`);'],
-    // fastify/test/helper.js:9
+    // `fastify/test/helper.js:9`
     [
       'a timer promisified into a function of its own',
       "import { promisify } from 'node:util';\nconst sleep = promisify(setTimeout);\nawait sleep(200);",

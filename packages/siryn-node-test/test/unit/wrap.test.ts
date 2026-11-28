@@ -601,13 +601,13 @@ describe('wrapNodeTest', () => {
 
   it('notes where the test file declares each suite and test, 0-based, from the innermost call in the test file', () => {
     const { module, positions, sites, registrations } = wrapped();
-    const helper = join('/repo', 'helper.ts');
+    const support = join('/repo', 'support.ts');
     sites.push(
-      { file: helper, line: 2, column: 3 },
+      { file: support, line: 2, column: 3 },
       { file: testFile, line: 8, column: 5 },
     );
     sites.push({ file: testFile, line: 20, column: 1 });
-    module.it('through a helper', () => {});
+    module.it('through a support file', () => {});
     sites.splice(0, Infinity, { file: testFile, line: 1, column: 1 });
     module.describe('suite', () => {
       module.test('directly', (t: { test: (name: string) => unknown }) =>
@@ -615,11 +615,11 @@ describe('wrapNodeTest', () => {
       );
     });
     void bodyOf(registrations, 'directly')(testContext());
-    sites.splice(0, Infinity, { file: helper, line: 4, column: 1 });
-    module.it('only in a helper', () => {});
+    sites.splice(0, Infinity, { file: support, line: 4, column: 1 });
+    module.it('only in a support file', () => {});
 
     assert.deepEqual(Object.fromEntries(positions), {
-      [`${testFile} > through a helper`]: { line: 7, column: 4 },
+      [`${testFile} > through a support file`]: { line: 7, column: 4 },
       [`${testFile} > suite`]: { line: 0, column: 0 },
       [`${testFile} > suite > directly`]: { line: 0, column: 0 },
       [`${testFile} > suite > directly > subtest`]: { line: 0, column: 0 },

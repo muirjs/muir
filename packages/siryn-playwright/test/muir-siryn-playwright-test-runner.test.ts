@@ -18,7 +18,7 @@ import {
 import { strykerPlugins, strykerValidationSchema } from '../src/index.ts';
 import { muirSirynPlaywrightOptionProperties } from '../src/muir-siryn-playwright-runner-options-with-stryker-options.ts';
 import { muirSirynPlaywrightFieldOf } from '../src/is-record.ts';
-import { muirSirynPlaywrightLoadPageHelpers } from '../src/page-helpers.ts';
+import { muirSirynPlaywrightLoadPageScripts } from '../src/page-scripts.ts';
 import { muirSirynPlaywrightInstallErrorSuffix } from '../src/protocol.ts';
 import { MuirSirynPlaywrightTestRunner } from '../src/muir-siryn-playwright-test-runner.ts';
 import { muirSirynPlaywrightWithEnv } from '../src/process-env.ts';
@@ -379,7 +379,7 @@ test('dispose removes the run folders and output before it waits for the workers
   assert.deepEqual(seen, [muirSirynPlaywrightOwnerFile]);
 });
 
-test("every run gives the workers Stryker's page helpers from the installed instrumenter", async (t) => {
+test("every run gives the workers Stryker's page scripts from the installed instrumenter", async (t) => {
   const fake = fakePlaywright(t);
   const { shell } = fake.runner();
   await shell.init();
@@ -387,10 +387,10 @@ test("every run gives the workers Stryker's page helpers from the installed inst
   await shell.dryRun(dryRunOptions());
   await shell.mutantRun(mutantRunOptions());
 
-  const helpers = await muirSirynPlaywrightLoadPageHelpers();
+  const pageScripts = await muirSirynPlaywrightLoadPageScripts();
   assert.deepEqual(
-    fake.runs.map((run) => run.settings.pageHelpers),
-    [helpers, helpers],
+    fake.runs.map((run) => run.settings.pageScripts),
+    [pageScripts, pageScripts],
   );
 });
 
@@ -418,7 +418,7 @@ test('a dry run runs every test with the hook and the run settings in the worker
   assert.deepEqual(run.settings, {
     outDir: run.settings.outDir,
     perTest: true,
-    pageHelpers: run.settings.pageHelpers,
+    pageScripts: run.settings.pageScripts,
   });
   assert.equal(run.env[activeMutantEnv], undefined);
   assert.equal(run.env['PLAYWRIGHT_NO_COPY_PROMPT'], '1');
@@ -548,7 +548,7 @@ test('a mutant run activates the mutant and runs its tests with their serial gro
     outDir: run.settings.outDir,
     perTest: false,
     hitLimit: 5,
-    pageHelpers: run.settings.pageHelpers,
+    pageScripts: run.settings.pageScripts,
   });
   assert.deepEqual(run.params.testIds, ['s1', 's2']);
   assert.equal(run.params.maxFailures, 1);

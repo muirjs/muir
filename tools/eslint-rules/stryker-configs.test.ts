@@ -217,7 +217,7 @@ describe('CI mutation matrix', () => {
     },
   );
 
-  // A helper module that a config leaves out of `mutate` goes back into the key: Stryker cannot see a change to it.
+  // A source module that a config leaves out of `mutate` goes back into the key: Stryker cannot see a change to it.
   muirTestEach(matrixCases)(
     '%s excludes the files its config mutates from the cache key',
     (_title, row) => {

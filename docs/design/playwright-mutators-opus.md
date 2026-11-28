@@ -394,7 +394,7 @@ Three layers, cheapest first. Each layer has a negative control, so a green resu
 
 ### 6.1 Operator unit tests (Node, no browser)
 
-`packages/stryker-ui-mutators/test/operators.test.ts`, run with `node --test`, in the style of `packages/siryn-playwright/test/runner.test.ts` (plain `node:test` + `assert/strict`, the real `Instrumenter`, helper lookups by `mutatorName` and `replacement`).
+`packages/stryker-ui-mutators/test/operators.test.ts`, run with `node --test`, in the style of `packages/siryn-playwright/test/runner.test.ts` (plain `node:test` + `assert/strict`, the real `Instrumenter`, mutants looked up by `mutatorName` and `replacement`).
 
 - **Generation table**: one row per operator with a TSX snippet and the exact set of `(mutatorName, replacement)` pairs expected, filtered to UI operators. For example `<button aria-label="Close" onClick={close}>Save</button>` must give exactly `AccessibleName aria-label=""`, `EventHandler onClick={undefined}`, `TextContent ""`, `Role <span ...>`.
 - **Must-not-generate rows**, one per skip rule: `aria-label=""`, `aria-label={'x'}`, ``aria-label={`${x}`}``, `onClick={() => f()}`, `<button>&times;</button>`, `<style>{'...'}</style>` text, `<button role="button">`, `<label htmlFor="q">Q <input id="q"/></label>`, `user && <p>{user.name}</p>`, `c ? <A/> : <A/>`, `<svg aria-hidden="true">`, `disabled={true}`, `items.map(...)` as a child.
@@ -409,7 +409,7 @@ Three layers, cheapest first. Each layer has a negative control, so a green resu
 
 Fixture `test/ui-fixture/`:
 
-- `src/app.tsx`: one page with an element per operator (heading text, an icon button with `aria-label`, a referenced `onClick` handler that reveals a status, an `&&` panel, a link to `#/done`, a `disabled={busy}` submit button, a `hidden={!open}` region, a `role="dialog"`, a `{total}` output, an `aria-expanded={open}` toggle). Transpiled in `before()` with TypeScript (`jsx: react`, `jsxFactory: 'h'`) against a 30-line `h()` DOM helper that follows React DOM's prop rules (`undefined`/`null`/`false` omitted, `true` as an empty attribute, `on*` as listeners, `htmlFor` as `for`). The helper keeps the fixture bundler-free like the existing one; React fidelity is already covered by 6.1's oracle.
+- `src/app.tsx`: one page with an element per operator (heading text, an icon button with `aria-label`, a referenced `onClick` handler that reveals a status, an `&&` panel, a link to `#/done`, a `disabled={busy}` submit button, a `hidden={!open}` region, a `role="dialog"`, a `{total}` output, an `aria-expanded={open}` toggle). Transpiled in `before()` with TypeScript (`jsx: react`, `jsxFactory: 'h'`) against a 30-line `h()` function that builds DOM elements by React DOM's prop rules (`undefined`/`null`/`false` omitted, `true` as an empty attribute, `on*` as listeners, `htmlFor` as `for`). `h()` keeps the fixture bundler-free like the existing one; React fidelity is already covered by 6.1's oracle.
 - `tests/ui.spec.ts`: realistic tests using only `getByRole`, `getByLabel`, `getByText`, `getByTestId`, `click`, `toHaveURL`, `toBeVisible`, `toBeHidden`, `toBeDisabled`, `toHaveText`.
 - `playwright.config.ts`: as the existing fixture, plus `use: { actionTimeout: 2_000 }` so locator-failure kills finish quickly.
 

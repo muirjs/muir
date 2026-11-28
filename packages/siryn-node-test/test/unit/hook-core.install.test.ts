@@ -592,7 +592,7 @@ describe('install', () => {
         return sourceMap
           ? [
               {
-                scriptName: join('/repo', 'helper.ts'),
+                scriptName: join('/repo', 'support.ts'),
                 lineNumber: 1,
                 columnNumber: 1,
               },

@@ -134,7 +134,7 @@ const parentPollMs = 1_000;
 
 /**
  * How many calls of the stack the hook reads to find where the test file declares a suite or test. getCallSites reads
- * 10 by default, fewer than a declaration through a few helpers takes.
+ * 10 by default, fewer than a declaration made through a few nested function calls takes.
  */
 const callSiteFrames = 64;
 

@@ -1,4 +1,4 @@
-// Writes Stryker's instrumented copy of source.spec.ts and the helper header Stryker puts at the top of every file.
+// Writes Stryker's instrumented copy of source.spec.ts and the header Stryker puts at the top of every file.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -39,7 +39,7 @@ writeFileSync(
   new URL('instrumented.spec.ts', here),
   code.replace("from '@playwright/test'", "from './fixtures.ts'"),
 );
-writeFileSync(new URL('helpers.js', here), code.slice(start, end));
+writeFileSync(new URL('header.js', here), code.slice(start, end));
 
 for (const m of result.mutants) {
   console.log(

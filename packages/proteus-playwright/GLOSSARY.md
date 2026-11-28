@@ -81,7 +81,6 @@ _Avoid_: cleanup
 **Navigation fixture**:
 A fixture whose awaited call `MuirProteusPlaywrightNavigationAction` removes like a `goto`; the `navigationFixtures`
 setting names them, `navigate` by default.
-_Avoid_: navigation helper
 
 **Route handler**:
 The function passed as the second argument of `<x>.route(url, handler)`, or a function whose first parameter is typed

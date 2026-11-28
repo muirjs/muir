@@ -22,7 +22,7 @@ const dist = (p: string) => pathToFileURL(join(pkgDir, 'dist/src', p)).href;
 
 const { allMutators } = await import(dist('mutators/mutate.js'));
 const { allMutantPlacers } = await import(dist('mutant-placers/index.js'));
-const { mutantTestExpression, mutationCoverageSequenceExpression } = await import(dist('util/syntax-helpers.js'));
+const { mutantTestExpression, mutationCoverageSequenceExpression } = await import(dist(`util/syntax-helpers.js`));
 const { Instrumenter } = await import(dist('index.js'));
 const instrumenterRequire = createRequire(join(pkgDir, 'package.json'));
 const babel = instrumenterRequire('@babel/core');

@@ -69,7 +69,7 @@ export function muirSirynPlaywrightInstallServerHook(
   let moduleScopeRunning = false;
 
   // The instrumenter's preamble reads this global once per module, as the module starts to run
-  // (`instrumentationBabelHeader` in @stryker-mutator/instrumenter's src/util/syntax-helpers.ts, 10.1.1), so the
+  // (`instrumentationBabelHeader` in @stryker-mutator/instrumenter's `src/util/syntax-helpers.ts`, 10.1.1), so the
   // hits until the next microtask are module scope and count as static. The preamble never assigns it once it
   // exists; the setter drops other assignments so they neither throw nor remove the getter.
   Object.defineProperty(globalThis, ns, {

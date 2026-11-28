@@ -20,6 +20,10 @@ Checks, run as its tests:
 - `eslint-severity.test.ts`: every rule the ESLint configs turn on runs at error level.
 - `readmes.test.ts`: every package README shows the Muir badge, and its `## Exports` section names only what the
   package's entry exports, its name prefix or its option keys.
+- `workspace/banned-words.test.ts`: no file that git tracks or would add, apart from `oss/` and `package-lock.json`,
+  uses a banned word outside a code span or an allowed npm package name. `banned-words.ts` lists the words. It runs as
+  the `test-integration` target, whose input is the whole workspace, so the `test` target's cache does not depend on
+  every file.
 
 Run them with `npx nx test @muirjs/eslint-rules`.
 

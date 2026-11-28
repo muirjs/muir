@@ -138,8 +138,8 @@ A.test('renders', { tags: ['!test'] }, async () => undefined);
     code: `import preview from '../.storybook/preview';
 const meta = preview.meta({});
 export const A = meta.story({});
-const helper = () => null;
-export { helper };
+const extras = () => null;
+export { extras };
 `,
   },
   {

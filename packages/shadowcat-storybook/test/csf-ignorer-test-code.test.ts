@@ -635,7 +635,7 @@ describe('muir-shadowcat-storybook-csf', () => {
     assert.deepEqual(
       (
         await outcomes(
-          "export default { title: 'a/b' };\nconst helper = {};\nhelper.parameters = {\n  msw: { handlers: [] },\n};",
+          "export default { title: 'a/b' };\nconst extras = {};\nextras.parameters = {\n  msw: { handlers: [] },\n};",
         )
       ).filter((outcome) => outcome.startsWith('4 ')),
       ['4 ObjectLiteral placed', '4 ArrayDeclaration placed'],

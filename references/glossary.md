@@ -17,7 +17,7 @@ Update a glossary in the same commit as the change when the change:
 Update `GLOSSARY-MAP.md` when a context is added or removed, when a dependency between contexts changes, or when a term
 comes to mean different things in two contexts.
 
-A refactor that changes no concept, a new helper, or a new internal type leaves the glossaries as they are.
+A refactor that changes no concept, a new internal function, or a new internal type leaves the glossaries as they are.
 
 ## How
 

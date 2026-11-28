@@ -278,7 +278,7 @@ const originCases: readonly KindCase[] = [
       'a click on the userEvent member of something other than a play context is a user-event click of unproven origin',
     source: inPlayWith(
       ['canvas'],
-      "await helpers.userEvent.click(canvas.getByRole('button'));",
+      "await actions.userEvent.click(canvas.getByRole('button'));",
     ),
     expect: ['userEvent click unproven'],
   },
@@ -462,7 +462,7 @@ const originCases: readonly KindCase[] = [
   },
   {
     title:
-      "a call on a setup instance from a helper's return value is no interaction",
+      "a call on a setup instance from another function's return value is no interaction",
     source: inPlay(
       'const { user } = await openMenu(canvas);',
       "await user.click(canvas.getByRole('button'));",

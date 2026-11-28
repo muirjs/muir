@@ -257,7 +257,7 @@ Workers, service workers and Electron do not get them.
 
 The opt-in `muir-proteus-playwright-serialized` ignorer reports the mutants of such functions as Ignored, with a
 reason such as "muir-proteus-playwright-serialized: Playwright's evaluate runs this function's source text where
-Stryker's helpers do not exist". Ignored mutants stay in the report and are left out of the score.
+Stryker's per-file functions do not exist". Ignored mutants stay in the report and are left out of the score.
 
 List the package in `appendPlugins`, then the ignorer:
 

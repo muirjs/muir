@@ -44,5 +44,5 @@ for (const m of result.mutants) {
 }
 
 console.log(
-  `helpers inside the callback: ${/stry(MutAct|Cov)_9fa48/.test(callback)}`,
+  `Stryker calls inside the callback: ${/stry(MutAct|Cov)_9fa48/.test(callback)}`,
 );
