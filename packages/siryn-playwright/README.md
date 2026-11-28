@@ -15,7 +15,7 @@ runs, with no change to the app.
 - `@playwright/test` 1.63 or a later 1.x release, tested on 1.63.0 and 1.64.1. The runner calls
   Playwright internals that a release can change, and stops with an error that names them when they
   have changed.
-- `@stryker-mutator/core` 10, tested on 10.1.1.
+- `@stryker-mutator/core` 10, tested on 10.0.0 and 10.1.1.
 - Node.js 22.18 or a later 22.x, 24.11 or a later 24.x, or 26.13 or a later 26.x, tested on 22.23.1 and 24.22.0 on Windows 11 arm64, and on 24.22.1 on Linux arm64.
 - Chromium. Firefox and WebKit are untested.
 
