@@ -2,9 +2,25 @@
   "name": "@muirjs/madrox-node-test",
   "version": "0.0.0",
   "private": true,
+  "description": "Table tests for node:test: muirTestEach and muirTestFor work like Vitest's test.each and test.for",
   "license": "MIT",
   "publishConfig": {
     "access": "public"
+  },
+  "keywords": [
+    "node:test",
+    "table-tests",
+    "test.each",
+    "test.for"
+  ],
+  "homepage": "https://github.com/muirjs/muir/tree/main/packages/madrox-node-test#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/muirjs/muir.git",
+    "directory": "packages/madrox-node-test"
+  },
+  "bugs": {
+    "url": "https://github.com/muirjs/muir/issues"
   },
   "type": "module",
   "main": "./dist/index.js",
