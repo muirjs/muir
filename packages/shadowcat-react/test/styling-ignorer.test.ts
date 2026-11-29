@@ -74,6 +74,9 @@ describe('muir-shadowcat-react-styling', () => {
     'is-hidden',
     'md:hidden',
     'peer-invalid:hidden',
+    '!hidden',
+    'md:!hidden',
+    'hidden!',
   ].forEach((token) => {
     it(`keeps the mutants of a className that can add the visibility class ${token}`, async () => {
       await assertEvery(
@@ -120,16 +123,20 @@ describe('muir-shadowcat-react-styling', () => {
     );
   });
 
-  ['overflow-hidden', 'hiddenish', 'hidden-x', 'md:overflow-hidden'].forEach(
-    (token) => {
-      it(`ignores a className whose only near match is ${token}`, async () => {
-        await assertEvery(
-          `export const a = <a className={on ? 'p-2' : '${token}'} />;`,
-          classReason,
-        );
-      });
-    },
-  );
+  [
+    'overflow-hidden',
+    'hiddenish',
+    'hidden-x',
+    'md:overflow-hidden',
+    'hid!den',
+  ].forEach((token) => {
+    it(`ignores a className whose only near match is ${token}`, async () => {
+      await assertEvery(
+        `export const a = <a className={on ? 'p-2' : '${token}'} />;`,
+        classReason,
+      );
+    });
+  });
 
   it('keeps the mutants of a className with a visibility class from visibilityClasses, also as a variant', async () => {
     const options = {

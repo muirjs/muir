@@ -49,7 +49,8 @@ these classes:
 `hidden`, `invisible`, `collapse`, `sr-only`, `not-sr-only`, `d-none`, `visually-hidden`, `is-hidden`.
 
 It matches whole class names, split on whitespace. A class with variants matches by its last part, so
-`md:hidden` and `peer-invalid:hidden` match. `overflow-hidden` and `hiddenish` do not.
+`md:hidden` and `peer-invalid:hidden` match, and so does a class with Tailwind's important modifier, such as
+`!hidden`, `md:!hidden` or `hidden!`. `overflow-hidden` and `hiddenish` do not.
 
 Add your project's own hiding classes with `muirShadowcatReactStyling.visibilityClasses`. They add to the list above;
 they do not replace it.

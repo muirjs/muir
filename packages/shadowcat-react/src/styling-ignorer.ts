@@ -100,7 +100,12 @@ export function muirShadowcatReactStylingIgnorer(options: object): Ignorer {
   const hides = (node: unknown): boolean =>
     classTexts(node)
       .flatMap((text) => text.split(/\s/))
-      .some((token) => hiding.has(token.slice(token.lastIndexOf(':') + 1)));
+      .some((token) =>
+        // Tailwind 3 marks a class important with a leading `!`, Tailwind 4 with a trailing one.
+        hiding.has(
+          token.slice(token.lastIndexOf(':') + 1).replace(/^!|!$/g, ''),
+        ),
+      );
 
   return {
     shouldIgnore(path) {
