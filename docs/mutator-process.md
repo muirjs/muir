@@ -72,8 +72,6 @@ Write one catalog per configuration (for example `.audit/common-mistakes/<area>.
 - Group the rows (for test code: assertions, waits, isolation and hooks, mocking, API or framework specifics).
 - The "mutator" and "both" rows and the lint-replaceable rows without a rule feed section 3; the lint-replaceable
   rows without a rule also feed upstream lint-rule drafts in the filing ledger.
-- Worked examples: `.audit/common-mistakes/playwright.md` (40 mistakes) and `.audit/common-mistakes/storybook.md`
-  (26 mistakes).
 
 ### 2c. Lenses that serve the catalog
 
@@ -183,8 +181,8 @@ Decide per built-in mutator before you exclude any. The verdict differs by kind 
   `@muirjs/proteus-storybook-test` removes them, and the interaction mutators bring back the useful part.
 - Playwright test code: all 17 off. `@muirjs/proteus-playwright` removes them, and its named mutators bring
   back the useful parts.
-- Test doubles such as msw handlers: every built-in stays on. The doubles analysis
-  (`.audit/builtin-mutators/doubles.md`) dropped none, and `@muirjs/proteus-msw` removes none.
+- Test doubles such as msw handlers: every built-in stays on. The doubles analysis dropped none, and
+  `@muirjs/proteus-msw` removes none; its README section "Stryker's built-in mutators stay on" gives the reasons.
 
 Run the steps below again for a new kind of test code instead of assuming one of these results.
 
@@ -200,10 +198,9 @@ Run the steps below again for a new kind of test code instead of assuming one of
 5. **Apply it** in the test-code configuration, with `mutator.excludedMutations` or a mutator package's install call
    that removes the built-ins, and document each exclusion's reason where users of that configuration read it.
 
-The Playwright analysis (`.audit/builtin-mutators/analysis.md`) is the worked example, and
-`.audit/builtin-mutators/analysis-play.md` repeats it for Storybook play functions. The reasons per built-in are in
-the "Why Stryker's built-in mutators are off" sections of `packages/proteus-playwright/README.md` and
-`packages/proteus-storybook-test/README.md`.
+The worked examples are the "Why Stryker's built-in mutators are off" sections of
+`packages/proteus-playwright/README.md` and `packages/proteus-storybook-test/README.md`, which give the reasons per
+built-in for Playwright test code and for Storybook play functions.
 
 ## 7. Auditing mutators that already ship
 
