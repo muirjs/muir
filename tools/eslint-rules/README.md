@@ -39,4 +39,5 @@ Scripts that run after a mutation run:
 - `mutation-summary.cli.ts`: writes a report's score and its mutants per status to the CI job summary.
 - `dist-tags.cli.ts`: prints the npm dist-tags a release moves to a package's new version besides `latest`, one per
   line, computed from its `package.json` as `docs/adr/0017-one-shared-version-whose-major-is-the-strykerjs-major.md`
-  defines them. Nothing calls it yet: it is for the release workflow.
+  defines them. A package of the shared version with no `@stryker-mutator/core` peer gets the StrykerJS majors of
+  the other packages' peers; the package that `nx.json`'s `muir` release group leaves out gets none. Nothing calls it yet: it is for the release workflow.

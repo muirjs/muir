@@ -13,6 +13,40 @@ describe('muirDistTags', () => {
     );
   });
 
+  it('tags a package of the shared version that names no StrykerJS peer with the StrykerJS majors of the shared version', () => {
+    assert.deepEqual(
+      muirDistTags({ name: '@muirjs/moira-storybook', version: '0.0.1' }, [
+        '~10.1.0',
+      ]),
+      ['stryker-10'],
+    );
+  });
+
+  it("names a StrykerJS major once when two packages' ranges name it", () => {
+    assert.deepEqual(
+      muirDistTags({ name: '@muirjs/moira-storybook', version: '0.0.1' }, [
+        '~10.1.0',
+        undefined,
+        '^10.1.1',
+      ]),
+      ['stryker-10'],
+    );
+  });
+
+  it("tags a package by its own StrykerJS peer, not the other packages' ranges", () => {
+    assert.deepEqual(
+      muirDistTags(
+        {
+          name: '@muirjs/proteus-js',
+          version: '0.0.1',
+          peerDependencies: { '@stryker-mutator/core': '^9.0.0' },
+        },
+        ['^10.0.0'],
+      ),
+      ['stryker-9'],
+    );
+  });
+
   it('tags a package with the StrykerJS major its peer range starts at', () => {
     assert.deepEqual(
       muirDistTags({
@@ -177,6 +211,28 @@ describe('dist-tags.cli.ts', () => {
     assert.deepEqual(
       { code, stdout },
       { code: 0, stdout: 'stryker-10\nnode-22\nnode-24\nnode-26\n' },
+    );
+  });
+
+  it("gives a package of the shared version with no StrykerJS peer the StrykerJS majors of the other packages' peers", () => {
+    const { code, stdout } = runCli([
+      join(import.meta.dirname, '../../packages/moira-storybook/package.json'),
+    ]);
+
+    assert.deepEqual(
+      { code, stdout },
+      { code: 0, stdout: 'stryker-10\nstorybook-10\nvitest-4\nvitest-5\n' },
+    );
+  });
+
+  it('gives no StrykerJS tag to the package that versions on its own', () => {
+    const { code, stdout } = runCli([
+      join(import.meta.dirname, '../../packages/madrox-node-test/package.json'),
+    ]);
+
+    assert.deepEqual(
+      { code, stdout },
+      { code: 0, stdout: 'node-22\nnode-24\nnode-26\n' },
     );
   });
 
