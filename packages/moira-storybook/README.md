@@ -73,6 +73,9 @@ installing one of them installs this one. It has no Stryker peer dependency.
   `muirMoiraStorybookList`: read values of unknown shape, such as Babel nodes.
 - `muirMoiraStorybookFileNameOf`: the path of the file a Babel path's tree was parsed from, as Stryker's instrumenter
   gives it.
+- `muirMoiraStorybookTraversedFileNameOf`: the same path for a path the instrumenter walked. It throws, naming the
+  caller's package and the npm override that fixes it, when the path carries no Babel File, as happens when the
+  install holds two copies of `@babel/traverse`.
 - `muirMoiraStorybookReadNamingStoryFile`: runs a read of one story file. An error it throws comes back naming the
   package and the story file, with the error as its cause, so a mutator run that stops on a file (a member chain too
   deep for the stack) says which file.
