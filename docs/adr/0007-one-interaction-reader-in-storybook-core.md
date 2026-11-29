@@ -67,3 +67,6 @@ scope reading written in core.
   ([ADR-0012](0012-muir-mutant-technology-prefix-on-every-name.md)), and the reporter that calls it on its own parse
   is `muir-banshee-storybook-vitest` in `@muirjs/banshee-storybook-vitest`
   ([ADR-0015](0015-a-package-name-names-every-technology-it-is-specific-to.md)). The decision is unchanged.
+- 2026-11-25: narrowed by [ADR-0016](0016-moira-storybook-loads-storybook-on-first-use.md). The package now depends
+  on `@babel/parser` at run time, for the Storybook project reader's parse step in `parse.ts`. The interaction reader
+  still imports no Babel module.
