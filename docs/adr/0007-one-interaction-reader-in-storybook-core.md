@@ -63,3 +63,7 @@ scope reading written in core.
   in the test mutators' glossary.
 - A caller that passes `csfShapes` with no story test code gets no composed plays, no raw DOM interactions and no play
   context origin.
+- 2026-11-25: the names changed. The reader is exported as `muirMoiraStorybookInteractionsOf`
+  ([ADR-0012](0012-muir-mutant-technology-prefix-on-every-name.md)), and the reporter that calls it on its own parse
+  is `muir-banshee-storybook-vitest` in `@muirjs/banshee-storybook-vitest`
+  ([ADR-0015](0015-a-package-name-names-every-technology-it-is-specific-to.md)). The decision is unchanged.
