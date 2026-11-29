@@ -33,7 +33,7 @@ const reasons: Readonly<Record<MuirMoiraStorybookReasonVerdict, string>> = {
   'order-dependent':
     'another story in this file resets mocks before it renders, which erases this stub when that story renders first',
   unknown:
-    "the file's parameters.test cannot be read without running it, so whether the mock reset erases this stub is unknown",
+    "the file sets this story's parameters.test, tags or story object in a way that cannot be read without running it, so whether the mock reset erases this stub is unknown",
   'once-not-rewritten':
     'the mock transformer does not rewrite *Once stubs, so the mock reset still erases this stub',
   'chain-not-rewritten':

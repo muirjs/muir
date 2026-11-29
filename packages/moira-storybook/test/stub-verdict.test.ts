@@ -172,7 +172,7 @@ describe('spyStubReason', () => {
   it('says why an unknown verdict could not be read', () => {
     assert.equal(
       muirMoiraStorybookSpyStubReason('unknown', pluginName),
-      `${pluginName}: unknown: the file's parameters.test cannot be read without running it, so whether the mock reset erases this stub is unknown; ${fix}`,
+      `${pluginName}: unknown: the file sets this story's parameters.test, tags or story object in a way that cannot be read without running it, so whether the mock reset erases this stub is unknown; ${fix}`,
     );
   });
 
