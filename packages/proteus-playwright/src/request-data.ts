@@ -11,6 +11,7 @@ import {
   muirProteusPlaywrightUnwrapped,
 } from './ast.ts';
 import type { MuirProteusPlaywrightMutator } from './mutators.ts';
+import { muirProteusPlaywrightNamesThirdParty } from './request-url.ts';
 
 const payloadKeys: readonly unknown[] = ['data', 'form', 'params'];
 const payloadMethods: readonly unknown[] = [
@@ -100,6 +101,7 @@ function isPayload(propertyPath: unknown): boolean {
   );
 }
 
+/** A request call on a request context, unless it goes to another host, whose data a changed payload would write. */
 function isPayloadCall(path: unknown, call: unknown): boolean {
   const callee = muirMoiraMutatorsFieldOf(call, 'callee');
 
@@ -107,6 +109,8 @@ function isPayloadCall(path: unknown, call: unknown): boolean {
     muirProteusPlaywrightIsRequestContext(
       path,
       muirMoiraMutatorsFieldOf(callee, 'object'),
-    ) && payloadMethods.includes(muirMoiraMutatorsMemberNameOf(callee))
+    ) &&
+    payloadMethods.includes(muirMoiraMutatorsMemberNameOf(callee)) &&
+    !muirProteusPlaywrightNamesThirdParty(muirMoiraMutatorsArgumentOf(call, 0))
   );
 }

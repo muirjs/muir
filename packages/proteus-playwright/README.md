@@ -378,6 +378,8 @@ These mutants survive or are missed by design. Each entry says what to do with i
   a function the test calls. An imported `request`, such as superagent's, gets no mutant, and neither does a context
   from `request.newContext()`, although `MuirProteusPlaywrightRequestUrl` follows one.
 - It never empties a value or drops a key. Identifiers, raw string bodies and negative numbers get no mutant.
+- A request whose URL starts with an absolute URL to a host other than this machine gets no mutant, as a changed
+  payload would be sent to that service, writes included. A URL in a variable is not checked.
 - A payload or options object under `satisfies`, `!` or `<T>` keeps its mutants. One under `as` gets none: Stryker's
   instrumenter mutates nothing under `as`.
 - Values that set up data or pick a page, such as a page size, often survive. Leave them with a disable comment.

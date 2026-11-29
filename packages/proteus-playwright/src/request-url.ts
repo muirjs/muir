@@ -26,6 +26,13 @@ function isThirdParty(url: string): boolean {
   return absolute.test(url) && !localHost.test(url);
 }
 
+/** A string or template literal whose text starts with an absolute URL to a host other than this machine. */
+export function muirProteusPlaywrightNamesThirdParty(node: unknown): boolean {
+  const text = urlText(node);
+
+  return text !== undefined && isThirdParty(text);
+}
+
 export function muirProteusPlaywrightRequestUrlMutator<
   const TName extends string,
 >(

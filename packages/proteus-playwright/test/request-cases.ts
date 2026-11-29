@@ -61,6 +61,24 @@ export const requestCases: readonly Case[] = [
     }),
   ),
   {
+    id: 'data-third-party-host',
+    title:
+      'a value in the data of a request to a host other than this machine makes no mutant',
+    source: readResult(
+      "request.delete('https://billing.example.com/v1/customers', { params: { id: 41 } })",
+    ),
+    expect: [],
+  },
+  {
+    id: 'data-local-host',
+    title:
+      'a value in the data of a request to this machine by an absolute URL gets 1 added',
+    source: readResult(
+      "request.post('http://localhost:3000/a', { data: { page: 1 } })",
+    ),
+    expect: [[data, '2']],
+  },
+  {
     id: 'data-string',
     title: 'a string in the data of a request call gets the suffix x',
     source: readResult("request.post('/a', { data: { name: 'n' } })"),
