@@ -185,6 +185,8 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
   readonly #strykerOptions: MuirSirynPlaywrightRunnerOptionsWithStrykerOptions;
   readonly #log: Logger;
   readonly #baseNodeOptions = process.env['NODE_OPTIONS'];
+  /** What the workers get after their hook: the base, or what Playwright global setup changed it to. */
+  #workerNodeOptions = this.#baseNodeOptions;
   readonly #sandbox = process.cwd();
   #session: Session | undefined;
   /** The static mutant the webServer last started with. */
@@ -598,7 +600,7 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
       const { status } = await muirSirynPlaywrightWithEnv(
         {
           NODE_OPTIONS:
-            `--import "${workerHookUrl}" ${this.#baseNodeOptions ?? ''}`.trim(),
+            `--import "${workerHookUrl}" ${this.#workerNodeOptions ?? ''}`.trim(),
           ...env,
           [muirSirynPlaywrightNoCopyPromptEnv]: '1',
         },
@@ -731,6 +733,19 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
   }
 
   /** Global teardown runs first, so this also restarts the webServer that global setup started. */
+  /** Runs Playwright global setup and keeps a NODE_OPTIONS it sets for the workers, as their fork would inherit it. */
+  async #runGlobalSetup(
+    playwright: MuirSirynPlaywrightInternalTestRunner,
+    nodeOptions: string | undefined,
+  ) {
+    await runGlobalSetup(playwright);
+    const left = process.env['NODE_OPTIONS'];
+
+    if (left !== nodeOptions) {
+      this.#workerNodeOptions = left;
+    }
+  }
+
   async #globalSetup(
     playwright: MuirSirynPlaywrightInternalTestRunner,
     server: ServerSide | undefined,
@@ -738,7 +753,7 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
     running: readonly MuirSirynPlaywrightServerCheck[] = [],
   ) {
     if (!server) {
-      await runGlobalSetup(playwright);
+      await this.#runGlobalSetup(playwright, process.env['NODE_OPTIONS']);
 
       return;
     }
@@ -746,15 +761,20 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
     await playwright.runGlobalTeardown();
     await waitUntilStopped(running, stoppedWaitMs);
     muirSirynPlaywrightForgetHooked(server.dir);
+    const hookFlag = `--import "${serverHookUrl}"`;
+    const nodeOptions = `${hookFlag} ${this.#baseNodeOptions ?? ''}`.trim();
     await muirSirynPlaywrightWithEnv(
       {
-        NODE_OPTIONS:
-          `--import "${serverHookUrl}" ${this.#baseNodeOptions ?? ''}`.trim(),
+        NODE_OPTIONS: nodeOptions,
         [muirSirynPlaywrightServerDirEnv]: server.dir,
         [INSTRUMENTER_CONSTANTS.ACTIVE_MUTANT_ENV_VARIABLE]: mutant,
       },
-      () => runGlobalSetup(playwright),
+      () => this.#runGlobalSetup(playwright, nodeOptions),
     );
+    // The workers load their own hook, not the server's.
+    this.#workerNodeOptions = this.#workerNodeOptions?.startsWith(hookFlag)
+      ? this.#workerNodeOptions.slice(hookFlag.length).trim()
+      : this.#workerNodeOptions;
     this.#serverMutant = mutant;
 
     if (!(await hookedWithin(server.dir, hookedWaitMs))) {

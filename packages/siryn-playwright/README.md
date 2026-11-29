@@ -216,6 +216,9 @@ runner's server hook, followed by any `NODE_OPTIONS` of the environment that run
 Node.js process that the `webServer` command starts loads the hook. Before each run, the runner writes
 the run's mutant to a file that the hook reads at the start of each request.
 
+A `NODE_OPTIONS` that your global setup sets reaches the test workers, as it does under `playwright test`.
+The `webServer` does not get it: the runner starts the server with the `NODE_OPTIONS` that Stryker started with.
+
 In the dry run with `coverageAnalysis: 'perTest'`, the runner adds an `x-muir-stryker-test` header with
 the test's id to the requests that a test sends to the `webServer`. Mutant runs send no such header.
 The header goes on the page requests to the `webServer`'s host and port, and on the requests of a

@@ -463,6 +463,27 @@ test('the hook is preloaded before the NODE_OPTIONS the runner started with, so 
   assert.equal(existsSync(fileURLToPath(workerHookUrl)), true);
 });
 
+test('the workers get the NODE_OPTIONS that Playwright global setup leaves, as they do under playwright test', async (t) => {
+  stubEnv(t, { NODE_OPTIONS: '--no-warnings' });
+  const fake = fakePlaywright(t, {
+    globalSetup: () => {
+      process.env['NODE_OPTIONS'] =
+        `${process.env['NODE_OPTIONS'] ?? ''} --import tsx`;
+
+      return 'passed';
+    },
+  });
+  const { shell } = fake.runner();
+
+  await shell.init();
+  await shell.dryRun(dryRunOptions());
+
+  assert.deepEqual(
+    fake.runs.map((run) => run.env['NODE_OPTIONS']),
+    [`--import "${workerHookUrl}" --no-warnings --import tsx`],
+  );
+});
+
 test('a dry run stops at the first failure unless bail is disabled, and asks for coverage only per test', async (t) => {
   const fake = fakePlaywright(t);
   const { shell } = fake.runner();

@@ -534,7 +534,7 @@ jobs:
             config: src
             shard: a
             mutate:
-              "packages/siryn-playwright/src/muir-siryn-playwright-test-runner.ts:1-676,\
+              "packages/siryn-playwright/src/muir-siryn-playwright-test-runner.ts:1-678,\
               packages/siryn-playwright/src/survivor-traces.ts"
             mutated: '!packages/siryn-playwright/src/**/*.ts'
             timeout: 15
@@ -544,7 +544,7 @@ jobs:
             config: src
             shard: b
             mutate:
-              "packages/siryn-playwright/src/muir-siryn-playwright-test-runner.ts:677-99999,\
+              "packages/siryn-playwright/src/muir-siryn-playwright-test-runner.ts:679-99999,\
               packages/siryn-playwright/src/server-checks.ts"
             mutated: '!packages/siryn-playwright/src/**/*.ts'
             timeout: 15

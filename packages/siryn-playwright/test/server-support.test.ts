@@ -33,6 +33,8 @@ import {
   webServer,
 } from './support/server-fake.ts';
 
+const workerHookUrl = new URL('../src/worker-hook.ts', import.meta.url).href;
+
 test('without webServer.mutate, global setup gets neither the server hook nor its folder', async (t) => {
   const setups: (string | undefined)[] = [];
   const fake = fakePlaywright(t, {
@@ -122,6 +124,53 @@ test('global setup starts the webServer with the server hook before the base NOD
     undefined,
     'restored after setup',
   );
+});
+
+// [what global setup does to NODE_OPTIONS, the setup, what the workers get after their hook]
+const setupNodeOptions: readonly (readonly [string, () => void, string])[] = [
+  [
+    'adds to it',
+    () => {
+      process.env['NODE_OPTIONS'] =
+        `${process.env['NODE_OPTIONS'] ?? ''} --import tsx`;
+    },
+    ' --no-warnings --import tsx',
+  ],
+  [
+    'replaces it',
+    () => {
+      process.env['NODE_OPTIONS'] = '--import tsx';
+    },
+    ' --import tsx',
+  ],
+  [
+    'removes it',
+    () => {
+      delete process.env['NODE_OPTIONS'];
+    },
+    '',
+  ],
+];
+
+setupNodeOptions.forEach(([change, setup, after]) => {
+  test(`the workers get the NODE_OPTIONS global setup leaves when it ${change}, without the server hook`, async (t) => {
+    const fake = serverFake(t, {
+      globalSetup: () => {
+        setup();
+
+        return 'passed';
+      },
+    });
+    const { shell } = fake.runner();
+
+    await shell.init();
+    await shell.dryRun(dryRunOptions());
+
+    assert.deepEqual(
+      fake.runs.map((run) => run.env['NODE_OPTIONS']),
+      [`--import "${workerHookUrl}"${after}`],
+    );
+  });
 });
 
 test('without base NODE_OPTIONS, global setup starts the webServer with only the server hook', async (t) => {
