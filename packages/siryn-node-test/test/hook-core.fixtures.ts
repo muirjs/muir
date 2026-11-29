@@ -316,6 +316,7 @@ export function harness(
     kill: () => {
       assert.fail('the hook ended a process group');
     },
+    readFile: (path) => assert.fail(`the hook read ${path}`),
     ...overrides,
   };
 

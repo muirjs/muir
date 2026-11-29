@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { extname, resolve } from 'node:path';
 import { getCallSites, inspect } from 'node:util';
@@ -123,4 +124,5 @@ muirSirynNodeTestInstall({
   parentPid: () => process.ppid,
   // Stryker disable next-line ArrowFunction: POSIX only, as Windows has no process groups to end; the Linux run kills it
   kill: (pid, signal) => process.kill(pid, signal),
+  readFile: (path) => readFileSync(path, 'utf8'),
 });

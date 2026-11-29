@@ -126,6 +126,8 @@ export interface MuirSirynNodeTestHookDependencies
   /** `process.ppid`, read anew on each call. */
   readonly parentPid: () => number;
   readonly kill: (pid: number, signal: NodeJS.Signals) => void;
+  /** Reads the test filter's file, which the runner names in the environment. */
+  readonly readFile: (path: string) => string;
 }
 
 /** How often a test file's process asks whether its parent, the runner's process, is still there. */
@@ -157,7 +159,7 @@ export function muirSirynNodeTestWritesAllowed(
   return permission?.has('fs.write', dir) !== false;
 }
 
-function parseFilter(json: string): Set<string> {
+function parseFilter(file: string, json: string): Set<string> {
   const ids: unknown = JSON.parse(json);
 
   if (
@@ -165,7 +167,7 @@ function parseFilter(json: string): Set<string> {
     !ids.every((id): id is string => typeof id === 'string')
   ) {
     throw new Error(
-      `${muirSirynNodeTestEnvNames.filter} is no JSON array of test ids: ${json}`,
+      `The test filter ${file} (${muirSirynNodeTestEnvNames.filter}) holds no JSON array of test ids: ${json}`,
     );
   }
 
@@ -290,8 +292,10 @@ export function muirSirynNodeTestInstall(
       recordEvent(event);
       ends.reported(event);
     };
-    const filterJson = deps.env[muirSirynNodeTestEnvNames.filter];
-    const filter = filterJson ? parseFilter(filterJson) : undefined;
+    const filterFile = deps.env[muirSirynNodeTestEnvNames.filter];
+    const filter = filterFile
+      ? parseFilter(filterFile, deps.readFile(filterFile))
+      : undefined;
     const wrapped = muirSirynNodeTestWrapNodeTest({
       ns,
       testFile,

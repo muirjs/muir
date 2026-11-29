@@ -157,7 +157,7 @@ jobs:
             root: packages/siryn-node-test
             config: src
             shard: a
-            mutate: packages/siryn-node-test/src/runner.ts:1-319
+            mutate: packages/siryn-node-test/src/runner.ts:1-325
             mutated: '!packages/siryn-node-test/src/**/*.ts'
             timeout: 15
           - project: '@muirjs/siryn-node-test'
@@ -165,7 +165,7 @@ jobs:
             root: packages/siryn-node-test
             config: src
             shard: b
-            mutate: packages/siryn-node-test/src/runner.ts:320-569
+            mutate: packages/siryn-node-test/src/runner.ts:326-575
             mutated: '!packages/siryn-node-test/src/**/*.ts'
             timeout: 15
           - project: '@muirjs/siryn-node-test'
@@ -173,7 +173,7 @@ jobs:
             root: packages/siryn-node-test
             config: src
             shard: c
-            mutate: packages/siryn-node-test/src/runner.ts:570-674
+            mutate: packages/siryn-node-test/src/runner.ts:576-687
             mutated: '!packages/siryn-node-test/src/**/*.ts'
             timeout: 15
           - project: '@muirjs/siryn-node-test'
@@ -181,7 +181,7 @@ jobs:
             root: packages/siryn-node-test
             config: src
             shard: d
-            mutate: packages/siryn-node-test/src/runner.ts:675-915
+            mutate: packages/siryn-node-test/src/runner.ts:688-928
             mutated: '!packages/siryn-node-test/src/**/*.ts'
             timeout: 15
           - project: '@muirjs/siryn-node-test'
@@ -189,7 +189,7 @@ jobs:
             root: packages/siryn-node-test
             config: src
             shard: e
-            mutate: packages/siryn-node-test/src/runner.ts:916-99999
+            mutate: packages/siryn-node-test/src/runner.ts:929-99999
             mutated: '!packages/siryn-node-test/src/**/*.ts'
             timeout: 15
           - project: '@muirjs/siryn-node-test'

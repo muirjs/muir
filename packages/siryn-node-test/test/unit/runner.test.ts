@@ -32,6 +32,7 @@ import {
   MuirSirynNodeTestTestRunner,
   muirSirynNodeTestFileError,
   muirSirynNodeTestFilesFor,
+  muirSirynNodeTestFilterWithin,
   muirSirynNodeTestRunEnv,
   type MuirSirynNodeTestRunEnvInput,
   muirSirynNodeTestRunInPool,
@@ -786,12 +787,14 @@ describe('muirSirynNodeTestTestRunnerConcurrency', () => {
 describe('muirSirynNodeTestRunEnv', () => {
   const out = join('/tmp', 'out');
   const tmp = join('/tmp', 'tmp');
+  const filterFile = join('/tmp', 'filter.json');
   const envOf = (input: Partial<MuirSirynNodeTestRunEnvInput>) =>
     muirSirynNodeTestRunEnv({
       base: {},
       file,
       outDir: out,
       tmpDir: tmp,
+      filterFile,
       run: { dryRun: false, disableBail: true },
       cacheDir: undefined,
       nodeOptions: [],
@@ -904,26 +907,23 @@ describe('muirSirynNodeTestRunEnv', () => {
         [muirSirynNodeTestEnvNames.hitLimit]: '40',
         [muirSirynNodeTestEnvNames.memoryLimit]: '1500',
         [muirSirynNodeTestEnvNames.heldOpen]: '200',
-        [muirSirynNodeTestEnvNames.filter]: JSON.stringify([`${file} > test`]),
+        [muirSirynNodeTestEnvNames.filter]: filterFile,
       },
     );
   });
 
-  it("passes on only the filter's ids within the test file", () => {
+  it("keeps only the filter's ids within the test file", () => {
     const testFilter = [
       `${file} > test`,
       `${file}x > test`,
       `${file}-other > test`,
       file,
     ];
-    const env = envOf({
-      run: { dryRun: false, disableBail: true, testFilter },
-    });
 
-    assert.equal(
-      env[muirSirynNodeTestEnvNames.filter],
-      JSON.stringify([`${file} > test`, file]),
-    );
+    assert.deepEqual(muirSirynNodeTestFilterWithin(testFilter, file), [
+      `${file} > test`,
+      file,
+    ]);
   });
 
   it('activates the mutant from the start of the process, or for the hook to activate once the tests start', () => {

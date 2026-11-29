@@ -1,5 +1,11 @@
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { glob } from 'node:fs/promises';
 import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
@@ -575,6 +581,8 @@ export interface MuirSirynNodeTestRunEnvInput {
   readonly file: string;
   readonly outDir: string;
   readonly tmpDir: string;
+  /** Where the run writes the test filter for the file, as Linux refuses a variable longer than 128 KiB. */
+  readonly filterFile: string;
   readonly run: MuirSirynNodeTestRunOptions;
   readonly cacheDir: string | undefined;
   /** The consumer's NODE_OPTIONS, which follow the runner's hook, as `muirSirynNodeTestConsumerNodeOptions` gives them. */
@@ -585,11 +593,20 @@ export interface MuirSirynNodeTestRunEnvInput {
   readonly stallMs?: number | undefined;
 }
 
+/** The ids of Stryker's test filter that `file` holds, which `runEnv`'s filter file names. */
+export function muirSirynNodeTestFilterWithin(
+  testFilter: readonly string[],
+  file: string,
+): readonly string[] {
+  return testFilter.filter((id) => muirSirynNodeTestWithin(id, file));
+}
+
 export function muirSirynNodeTestRunEnv({
   base,
   file,
   outDir,
   tmpDir,
+  filterFile,
   run,
   cacheDir,
   nodeOptions,
@@ -653,12 +670,8 @@ export function muirSirynNodeTestRunEnv({
     env[muirSirynNodeTestEnvNames.heldOpen] = String(heldOpenMs);
   }
 
-  // Linux refuses a variable longer than 128 KiB. The whole filter of a widely covered mutant can pass that, and so,
-  // less often, can the ids of one file's many covering tests.
   if (run.testFilter) {
-    env[muirSirynNodeTestEnvNames.filter] = JSON.stringify(
-      run.testFilter.filter((id) => muirSirynNodeTestWithin(id, file)),
-    );
+    env[muirSirynNodeTestEnvNames.filter] = filterFile;
   }
 
   // The dry run must run every test to collect each one's coverage.
@@ -1062,20 +1075,33 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
       const runAs = copy
         ? muirSirynNodeTestRebase(file, copy.sandbox, copy.dir)
         : file;
+      const runFor: MuirSirynNodeTestRunOptions =
+        copy && !run.dryRun
+          ? {
+              ...run,
+              testFilter: run.testFilter?.map((id) =>
+                muirSirynNodeTestRebase(id, copy.sandbox, copy.dir),
+              ),
+            }
+          : run;
+      const filterFile = join(runDir, 'filter.json');
+
+      if (runFor.testFilter) {
+        writeFileSync(
+          filterFile,
+          JSON.stringify(
+            muirSirynNodeTestFilterWithin(runFor.testFilter, runAs),
+          ),
+        );
+      }
+
       const env = muirSirynNodeTestRunEnv({
         base: process.env,
         file: runAs,
         outDir,
         tmpDir,
-        run:
-          copy && !run.dryRun
-            ? {
-                ...run,
-                testFilter: run.testFilter?.map((id) =>
-                  muirSirynNodeTestRebase(id, copy.sandbox, copy.dir),
-                ),
-              }
-            : run,
+        filterFile,
+        run: runFor,
         cacheDir: this.#cacheDir,
         nodeOptions,
         memoryLimitMB,

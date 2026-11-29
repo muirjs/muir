@@ -666,13 +666,18 @@ describe('install', () => {
     );
   });
 
-  it('runs only the filtered tests', () => {
-    const { fake, wrapped } = installedHarness({
-      ...fileEnv(),
-      [muirSirynNodeTestEnvNames.filter]: JSON.stringify([
-        `${testFile} > wanted`,
-      ]),
-    });
+  it('runs only the tests in the filter file', () => {
+    const filterFile = join('run', 'filter.json');
+    const { fake, wrapped } = installedHarness(
+      { ...fileEnv(), [muirSirynNodeTestEnvNames.filter]: filterFile },
+      {
+        readFile: (path) => {
+          assert.equal(path, filterFile);
+
+          return JSON.stringify([`${testFile} > wanted`]);
+        },
+      },
+    );
     wrapped().it('wanted', () => {});
     wrapped().it('unwanted', () => {});
 
@@ -690,13 +695,13 @@ describe('install', () => {
   muirTestEach(['null', '{"0":"id"}', '["id",1]'])(
     'fails to install with the filter %s, which is no list of test ids',
     (filter) => {
-      const { deps } = harness({
-        ...fileEnv(),
-        [muirSirynNodeTestEnvNames.filter]: filter,
-      });
+      const { deps } = harness(
+        { ...fileEnv(), [muirSirynNodeTestEnvNames.filter]: 'filter.json' },
+        { readFile: () => filter },
+      );
 
       assert.throws(() => muirSirynNodeTestInstall(deps), {
-        message: `${muirSirynNodeTestEnvNames.filter} is no JSON array of test ids: ${filter}`,
+        message: `The test filter filter.json (${muirSirynNodeTestEnvNames.filter}) holds no JSON array of test ids: ${filter}`,
       });
     },
   );
