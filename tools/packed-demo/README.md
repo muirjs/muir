@@ -6,7 +6,8 @@ result. The configs are plain JavaScript versions of the demo's Vite, Playwright
 settings, without Nx.
 
 From the repo root, with `<scratch>` the absolute path of a new folder outside the repo (the three `npm pack`
-lines run from a package folder). The `rm` line drops the story file, which belongs to the component tests
+lines run from a package folder, and the `mv` lines drop the version from the tarball names, which
+`package.json` names without one). The `rm` line drops the story file, which belongs to the component tests
 that this project does not run.
 
 ```sh
@@ -19,6 +20,9 @@ cp apps/demo-app-e2e/src/*.spec.ts <scratch>/e2e/
 (cd packages/siryn-playwright && npm pack --pack-destination <scratch>/tarballs)
 (cd packages/proteus-react && npm pack --pack-destination <scratch>/tarballs)
 (cd packages/moira-mutators && npm pack --pack-destination <scratch>/tarballs)
+mv <scratch>/tarballs/muirjs-siryn-playwright-*.tgz <scratch>/tarballs/muirjs-siryn-playwright.tgz
+mv <scratch>/tarballs/muirjs-proteus-react-*.tgz <scratch>/tarballs/muirjs-proteus-react.tgz
+mv <scratch>/tarballs/muirjs-moira-mutators-*.tgz <scratch>/tarballs/muirjs-moira-mutators.tgz
 cd <scratch>
 npm install --ignore-scripts
 npx playwright install chromium

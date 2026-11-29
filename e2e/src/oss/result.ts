@@ -27,7 +27,7 @@ export interface MuirDecidingFields {
   readonly mutantTimeoutMs: number | null;
   /** muirInstalledVersions of the copy: a clone without a lockfile can install newer dependencies on a rerun. */
   readonly installedVersions: readonly string[];
-  /** sha256 of each tarball, sorted: every package is version 0.0.0, so the names cannot tell builds apart. */
+  /** sha256 of each tarball, sorted: every build of one version packs to the same name, so names cannot tell builds apart. */
   readonly tarballDigests: readonly string[];
   readonly projectSetup: MuirProjectSetup;
 }
