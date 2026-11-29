@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # One install function per mutator package, with opt-in and experimental tiers as options
 
 Each mutator package exports one install function from its main entry, and its first argument turns on mutators

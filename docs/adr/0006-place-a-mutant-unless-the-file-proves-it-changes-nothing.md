@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # The Storybook mutators place a mutant unless the story file proves it changes nothing
 
 `@muirjs/proteus-storybook` and `@muirjs/proteus-storybook-test` skip a mutant only when the story

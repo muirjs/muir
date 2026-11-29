@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # The code the Storybook packages share lives in one package, `@muirjs/moira-storybook`
 
 `@muirjs/shadowcat-storybook`, `@muirjs/pixie-storybook-vite`, `@muirjs/proteus-storybook` and

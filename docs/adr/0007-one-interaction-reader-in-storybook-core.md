@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # One interaction reader in `@muirjs/moira-storybook`
 
 `@muirjs/proteus-storybook-test` and the `muir-shadowcat-storybook` reporter in `@muirjs/shadowcat-storybook` both read

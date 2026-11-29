@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # Mutator packages patch Stryker's instrumenter, through an awaited install call
 
 StrykerJS 10.1 has no plugin kind for mutators, and a plugin cannot turn a built-in mutator off (only the user's
