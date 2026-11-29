@@ -192,7 +192,7 @@ describe('MuirSirynNodeTestTestRunner deadline', () => {
     );
   });
 
-  it('reports the error of a later file over the tests that failed before it, with bail disabled', async (t) => {
+  it('reports the tests that failed before a later file that errors as killing the mutant, with bail disabled', async (t) => {
     project(t, {
       'a.test.mjs': failing,
       'b.test.mjs': fixture("throw new Error('load failure');"),
@@ -205,7 +205,7 @@ describe('MuirSirynNodeTestTestRunner deadline', () => {
 
     assert.strictEqual(
       result.status,
-      MutantRunStatus.Error,
+      MutantRunStatus.Killed,
       JSON.stringify(result),
     );
   });

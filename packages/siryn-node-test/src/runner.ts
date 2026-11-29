@@ -1025,10 +1025,9 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
 
     for (const outcome of outcomes) {
       if ('end' in outcome) {
-        // With bail disabled, the tests that failed before a later file timed out still kill the mutant.
+        // With bail disabled, the tests that failed before a later file timed out or errored still kill the mutant.
         const killedBefore =
           !run.dryRun &&
-          outcome.end.status === DryRunStatus.Timeout &&
           tests.some((test) => test.status === TestStatus.Failed);
 
         if (!killedBefore) {
