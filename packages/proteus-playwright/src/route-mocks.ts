@@ -162,12 +162,20 @@ function isNumberBetween(node: unknown, min: number, max: number): boolean {
   return typeof value === 'number' && value >= min && value <= max;
 }
 
-/** A fulfill option value that is already empty: `{}`, `[]` or `''`. */
+/** A fulfill option value that is already empty: `{}`, `[]`, `''` or an empty template literal. */
 function isEmptyValue(node: unknown): boolean {
+  const quasis = muirMoiraMutatorsFieldOf(node, 'quasis');
+
   return (
     lengthOf(muirMoiraMutatorsFieldOf(node, 'properties')) === 0 ||
     lengthOf(muirMoiraMutatorsFieldOf(node, 'elements')) === 0 ||
-    muirMoiraMutatorsFieldOf(node, 'value') === ''
+    muirMoiraMutatorsFieldOf(node, 'value') === '' ||
+    (lengthOf(muirMoiraMutatorsFieldOf(node, 'expressions')) === 0 &&
+      Array.isArray(quasis) &&
+      muirMoiraMutatorsFieldOf(
+        muirMoiraMutatorsFieldOf(quasis[0], 'value'),
+        'cooked',
+      ) === '')
   );
 }
 

@@ -57,6 +57,25 @@ export const routeMockCases: readonly Case[] = [
     expect: [],
   },
   {
+    id: 'fulfill-body-template-text',
+    title: 'a body template literal with only text becomes an empty string',
+    source: inRoute('await route.fulfill({ body: `<p>hi</p>` });'),
+    expect: [[fulfill, '""']],
+  },
+  {
+    id: 'fulfill-body-template-expression',
+    title:
+      'a body template literal that starts with an expression becomes an empty string',
+    source: inRoute('await route.fulfill({ body: `${html}` });'),
+    expect: [[fulfill, '""']],
+  },
+  {
+    id: 'fulfill-body-empty-template',
+    title: 'a body value that is an empty template literal makes no mutant',
+    source: inRoute('await route.fulfill({ body: `` });'),
+    expect: [],
+  },
+  {
     id: 'fulfill-response-json',
     title: 'a fulfill with a response makes no mutant on its json',
     source: inRoute(

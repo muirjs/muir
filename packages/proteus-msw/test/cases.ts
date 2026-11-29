@@ -53,6 +53,25 @@ export const cases: readonly Case[] = [
     ],
   },
   {
+    id: 'template-body-text',
+    title: "a template literal body with only text is emptied to ''",
+    source: inHandler('return HttpResponse.text(`Hello`);'),
+    expect: [
+      [response, 'HttpResponse.text("")'],
+      [response, 'HttpResponse.error()'],
+    ],
+  },
+  {
+    id: 'template-body-expression',
+    title:
+      "a template literal body that starts with an expression is emptied to ''",
+    source: inHandler('return HttpResponse.text(`${name}`);'),
+    expect: [
+      [response, 'HttpResponse.text("")'],
+      [response, 'HttpResponse.error()'],
+    ],
+  },
+  {
     id: 'other-body',
     title: 'any other body becomes null',
     source: inHandler('return HttpResponse.json(user.emails);'),
@@ -77,6 +96,12 @@ export const cases: readonly Case[] = [
     id: 'empty-string-body',
     title: 'an empty string body gets no body mutant',
     source: inHandler("return HttpResponse.json('');"),
+    expect: [[response, 'HttpResponse.error()']],
+  },
+  {
+    id: 'empty-template-body',
+    title: 'an empty template literal body gets no body mutant',
+    source: inHandler('return HttpResponse.text(``);'),
     expect: [[response, 'HttpResponse.error()']],
   },
   {

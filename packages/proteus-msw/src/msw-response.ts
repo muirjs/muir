@@ -202,7 +202,9 @@ function emptyOf(
   }
 
   if (body.type === 'TemplateLiteral') {
-    return t.stringLiteral('');
+    return body.expressions.length === 0 && body.quasis[0]?.value.cooked === ''
+      ? undefined
+      : t.stringLiteral('');
   }
 
   return body.type === 'NullLiteral' ? undefined : t.nullLiteral();
