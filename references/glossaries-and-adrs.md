@@ -20,22 +20,5 @@
 
 ## ADRs
 
-- Judge the three tests in `AGENTS.md` this way. Hard to reverse: changing your mind later costs real work.
-  Surprising without context: a reader of the code would ask why it is done this way, or would "fix" it. A real
-  trade-off: there was a genuine alternative, and you picked one for a reason. Typical cases are a package boundary,
-  a plugin contract with Stryker or Playwright, a deliberate departure from the obvious approach, a constraint the
-  code cannot show, and an alternative that was rejected for a reason someone would miss.
-- Put a decision that spans contexts in `docs/adr/`, and a decision inside one context in the `docs/adr/` next to
-  that context's `GLOSSARY.md`, such as `packages/shadowcat-storybook/docs/adr/` for the Storybook context, which also
-  covers `pixie-storybook-vite`.
-- Name the file `NNNN-slug.md` with the next number in that folder. Numbers are never reused.
-- Start with a short title, then one to three sentences: the context, the decision, and why. Add a
-  `Considered Options` section only when a reader would propose the rejected option again, and `Consequences` only
-  for an effect that is not obvious.
-- State the reason in the ADR itself. Chat, uncommitted notes and planning labels are not sources a reader can
-  open.
-- To supersede, write the new ADR and add frontmatter `status: superseded by ADR-NNNN` to the old one. The old ADR
-  stays, and its decision text is not edited.
-- When the new ADR replaces only part of the old one, such as one consequence, name that part in the frontmatter:
-  `status: <part> superseded by ADR-NNNN`. Put the folder before the number when the new ADR sits in another
-  folder: `status: byte-copy consequence superseded by docs/adr ADR-0005`.
+[adr.md](adr.md) says where an ADR goes, when to write one, how to update one that a change reverses, narrows or
+widens, and the template.

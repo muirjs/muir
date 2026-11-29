@@ -1,5 +1,5 @@
 ---
-status: byte-copy consequence superseded by docs/adr ADR-0005
+status: accepted
 ---
 
 # The mock transformer is a Vite plugin in its own package, without a Stryker option
@@ -22,3 +22,6 @@ enables the mock _repairing_". The plugin runs in Vite, not in Stryker, so it li
 - `stub-shape.ts` and `stryker-record.ts` in `@muirjs/pixie-storybook-vite` are byte copies of
   `@muirjs/shadowcat-storybook`'s files, so the Vite plugin needs no dependency on a Stryker plugin package. Its
   `test/copies.test.ts` fails when a copy drifts, and its test target lists the owner's files as inputs.
+- 2026-11-11: the byte-copy consequence above is superseded by
+  [docs/adr ADR-0005](../../../../docs/adr/0005-shared-storybook-code-in-one-package.md). The shared files live in
+  `@muirjs/moira-storybook`, which both packages depend on.

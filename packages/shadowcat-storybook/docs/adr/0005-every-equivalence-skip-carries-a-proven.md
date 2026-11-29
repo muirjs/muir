@@ -1,5 +1,5 @@
 ---
-status: harness-copy consequence superseded by docs/adr ADR-0008
+status: accepted
 ---
 
 # Every equivalence skip carries a `Proven` that `@muirjs/moira-storybook` mints from root-gated layers
@@ -65,3 +65,6 @@ skip.
   that passed a body it built itself, holding the real property node, would get a real `Proven` for it. Both
   mutators pass Stryker's `program.body`; if one ever needs another body, binding the proofs to the Program is the
   way to close this.
+- 2026-11-15: the harness-copy consequence above is superseded by
+  [docs/adr ADR-0008](../../../../docs/adr/0008-mutator-packages-share-test-support-in-a-test-util-project.md). The
+  harness lives in `@muirjs/test-util-mutator-packages`, which each mutator package's tests import.

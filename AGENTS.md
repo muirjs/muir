@@ -43,8 +43,7 @@ contexts, and the `docs/adr/` next to a context's `GLOSSARY.md` for decisions in
 
 When a change makes a decision that is hard to reverse, surprising without context and the result of a real
 trade-off, write an ADR in the same commit. When it reverses, narrows or widens a decision an ADR records,
-supersede that ADR. How: [references/glossaries-and-adrs.md](references/glossaries-and-adrs.md) and
-[references/adr.md](references/adr.md).
+update that ADR. How: [references/adr.md](references/adr.md).
 
 ## Mutant skips in the Storybook mutators
 
