@@ -17,6 +17,7 @@ experimental. The package is private and not on npm yet.
 
 - `@stryker-mutator/core` 10.1, tested on 10.1.1. The install patches internals of that version's instrumenter, and
   warns when `@stryker-mutator/instrumenter` is a version other than 10.1.1.
+- `@babel/core` 8.0, the Babel of Stryker 10, as a peer dependency (`~8.0.0`): the package's types name Babel's types.
 - Storybook 10.6 or a later 10.x minor, tested on 10.6.5. The mutators read story files as source and import nothing
   from Storybook. They state the range as an optional `storybook` peer dependency (`^10.6.0`), so an install with
   another version fails.

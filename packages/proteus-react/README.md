@@ -28,6 +28,7 @@ changes and which shapes it skips. Stryker's reports show these names as the mut
 
 - `@stryker-mutator/core` 10.1, tested on 10.1.1. The plugin patches internals of that version's
   instrumenter, and warns when it finds another version.
+- `@babel/core` 8.0, the Babel of Stryker 10, as a peer dependency (`~8.0.0`): the package's types name Babel's types.
 - Node.js 22.18 or a later 22.x, 24.11 or a later 24.x, or 26.13 or a later 26.x, tested on 22.23.1 and 24.22.0 on Windows 11 arm64, and on 24.22.1 on Linux arm64.
 - React 16.14 or a later 16.x, 17, 18 or 19, with the classic or the automatic JSX transform. The tests render every
   mutant of a sample component under the oldest and the newest release of each: 16.14.0, 17.0.0, 17.0.2, 18.0.0,
