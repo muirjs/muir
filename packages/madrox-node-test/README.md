@@ -143,10 +143,10 @@ muirTestEach.skipIf(process.platform === 'win32')([['/tmp']])('reads %s', (dir) 
 
 ### Name formats
 
-| Format                                  | Prints                                                 |
-| --------------------------------------- | ------------------------------------------------------ |
-| `%s` `%d` `%i` `%f` `%j` `%o` `%O` `%c` | the next value of the case, as `util.format` prints it |
-| `%#`                                    | the index of the case                                  |
-| `%$`                                    | the number of the case, starting at 1                  |
-| `%%`                                    | a percent sign                                         |
-| `$name`, `$a.b`, `$a[0]`                | a property of an object case, by its path              |
+| Format                                  | Prints                                                        |
+| --------------------------------------- | ------------------------------------------------------------- |
+| `%s` `%d` `%i` `%f` `%j` `%o` `%O` `%c` | the next value of the case, as Vitest's `test.each` prints it |
+| `%#`                                    | the index of the case                                         |
+| `%$`                                    | the number of the case, starting at 1                         |
+| `%%`                                    | a percent sign                                                |
+| `$name`, `$a.b`, `$a[0]`                | a property of an object case, by its path                     |
