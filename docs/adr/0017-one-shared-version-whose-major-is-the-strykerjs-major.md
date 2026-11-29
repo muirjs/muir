@@ -70,6 +70,9 @@ supports the old floor. Lars ruled "Option C" (2026-11-28) for this package only
 - Nx Release versions the nineteen packages as one fixed group, tagged `v<version>` in Git, and
   `@muirjs/madrox-node-test` as a group of its own, tagged `madrox-node-test@<version>`.
 - A change to one package releases all nineteen, so most releases of a package hold no change to its code.
+- 2026-11-29: a change to `@muirjs/madrox-node-test` alone can release all nineteen too. Several of them list it as a
+  devDependency, and Nx Release bumps each dependent of a bumped project by a patch (`updateDependents` defaults to
+  `always`), which moves the whole fixed group.
 - A breaking change to a package's own API waits for the next StrykerJS major once the shared version is stable.
   Before that, in `0.x.y`, a breaking change raises the minor and a feature raises the patch.
 - A minor release of the shared version can stop `@muirjs/siryn-playwright` from installing beside an old
