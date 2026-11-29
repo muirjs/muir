@@ -297,7 +297,7 @@ export function muirSirynPlaywrightInstall(
     runBeforeCloseBrowserContext: collect,
     async runAfterCreateRequestContext(context) {
       if (tagHosts !== undefined) {
-        tagFetches(context, owningTest);
+        tagFetches(context, owningTest, tagHosts);
       }
     },
   });
@@ -335,11 +335,13 @@ function tagPageRequests(
 /**
  * Wraps fetch, which get, post and the other methods call. Playwright Test's listener fills a request
  * context's options only where they are unset, after this hook's listener (playwright 1.64.1
- * lib/index.js:128), so setting extraHTTPHeaders at creation would drop the test's own.
+ * lib/index.js:128), so setting extraHTTPHeaders at creation would drop the test's own. A relative URL goes to the
+ * context's baseURL, which the client never sees, so it gets the header like a URL of a webServer host.
  */
 function tagFetches(
   context: MuirSirynPlaywrightHookedRequestContext,
   currentTestId: () => string | undefined,
+  hosts: readonly string[],
 ) {
   const fetch = context.fetch.bind(context);
   const tagged: MuirSirynPlaywrightHookedRequestContext['fetch'] = (
@@ -347,8 +349,13 @@ function tagFetches(
     options = {},
   ) => {
     const testId = currentTestId();
+    const url = typeof target === 'string' ? target : target.url();
 
-    if (testId === undefined) {
+    if (
+      testId === undefined ||
+      (URL.canParse(url) &&
+        !hosts.includes(muirSirynPlaywrightHostKey(new URL(url))))
+    ) {
       return fetch(target, options);
     }
 

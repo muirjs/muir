@@ -222,7 +222,8 @@ The `webServer` does not get it: the runner starts the server with the `NODE_OPT
 In the dry run with `coverageAnalysis: 'perTest'`, the runner adds an `x-muir-stryker-test` header with
 the test's id to the requests that a test sends to the `webServer`. Mutant runs send no such header.
 The header goes on the page requests to the `webServer`'s host and port, and on the requests of a
-Playwright `APIRequestContext`, such as the `request` fixture. The header holds the id of the test that runs
+Playwright `APIRequestContext`, such as the `request` fixture, to that host and port. A request context
+also adds it to a relative URL, which goes to the context's `baseURL` whatever host that names. The header holds the id of the test that runs
 when the request is sent. So a context that a worker fixture or a `beforeAll` hook opens tags each test's
 requests with that test's own id. A request that a `beforeAll` or `afterAll` hook sends gets no header,
 and neither does one from a worker fixture's teardown after the worker's last test. The hook counts the

@@ -168,7 +168,7 @@ export interface MuirSirynPlaywrightFetchOptions {
 
 export interface MuirSirynPlaywrightHookedRequestContext {
   readonly fetch: (
-    target: string | { headers(): Record<string, string> },
+    target: string | { url(): string; headers(): Record<string, string> },
     options?: MuirSirynPlaywrightFetchOptions,
   ) => Promise<unknown>;
 }

@@ -979,15 +979,18 @@ test('a context opened in a beforeAll hook, or before any test, tags the page re
   ]);
 });
 
-test("a test's request fixture sends its test id with every fetch, keeping the headers it was given", async (t) => {
+test("a test's request fixture sends its test id with a fetch of a relative URL or a webServer URL, keeping the headers it was given", async (t) => {
   const hooked = installed(t, { perTest: true, testIdHosts: webServerHosts });
   hooked.setTest('t1');
   const { context, calls } = requestContext();
 
   await hooked.hooks.runAfterCreateRequestContext?.(context);
   await context.fetch('/api/total', { method: 'POST', headers: { a: '1' } });
-  await context.fetch('http://elsewhere.test/');
-  await context.fetch({ headers: () => ({ b: '2' }) });
+  await context.fetch('http://localhost:4820/api');
+  await context.fetch({
+    url: () => 'http://localhost:4820/b',
+    headers: () => ({ b: '2' }),
+  });
 
   assert.deepEqual(calls.slice(0, 2), [
     [
@@ -998,13 +1001,31 @@ test("a test's request fixture sends its test id with every fetch, keeping the h
       },
     ],
     [
-      'http://elsewhere.test/',
+      'http://localhost:4820/api',
       { headers: { [muirSirynPlaywrightTestIdHeader]: 't1' } },
     ],
   ]);
   assert.deepEqual(calls[2]?.[1], {
     headers: { b: '2', [muirSirynPlaywrightTestIdHeader]: 't1' },
   });
+});
+
+test("a test's request fixture sends no test id to a host that is not a webServer's", async (t) => {
+  const hooked = installed(t, { perTest: true, testIdHosts: webServerHosts });
+  hooked.setTest('t1');
+  const { context, calls } = requestContext();
+
+  await hooked.hooks.runAfterCreateRequestContext?.(context);
+  await context.fetch('https://billing.example.com/v1', { method: 'POST' });
+  await context.fetch({
+    url: () => 'http://localhost:4821/',
+    headers: () => ({ b: '2' }),
+  });
+
+  assert.deepEqual(
+    calls.map(([, options]) => options),
+    [{ method: 'POST' }, {}],
+  );
 });
 
 test('a request context still sends its test id when code running after the hook wraps its fetch by assignment and by redefinition', async (t) => {
