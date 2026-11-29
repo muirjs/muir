@@ -1,4 +1,4 @@
-import { lstatSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, rmSync, unlinkSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import timers from 'node:timers/promises';
@@ -114,6 +114,39 @@ export function muirSirynNodeTestDirPrefix(
 }
 
 /**
+ * Unlinks each link under `path`, then removes it: the recursive removal of a folder can follow a junction when its
+ * own removal is refused, and would then empty what the junction points at. A refused unlink throws before anything
+ * is removed.
+ */
+export function muirSirynNodeTestRemoveTree(
+  path: string,
+  {
+    unlink = unlinkSync,
+    removeDir = (dir: string) => {
+      rmSync(dir, { recursive: true });
+    },
+  }: {
+    unlink?: (link: string) => void;
+    removeDir?: (path: string) => void;
+  } = {},
+): void {
+  const unlinkIn = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const entryPath = join(dir, entry.name);
+
+      if (entry.isSymbolicLink()) {
+        unlink(entryPath);
+      } else if (entry.isDirectory()) {
+        unlinkIn(entryPath);
+      }
+    }
+  };
+
+  unlinkIn(path);
+  removeDir(path);
+}
+
+/**
  * Removes the directories in `dir` that runners of this user's processes that no longer run left behind; a shared
  * temporary directory holds other users' directories too. Stryker kills a worker whose run takes too long, and a
  * killed worker cannot remove its run directory, its compile cache or its copy of the sandbox. Stryker's own process
@@ -126,7 +159,7 @@ export function muirSirynNodeTestRemoveLeftDirs(
     running = muirSirynNodeTestIsRunning,
     owned = muirSirynNodeTestIsOwn,
     remove = (path: string) => {
-      rmSync(path, { recursive: true });
+      muirSirynNodeTestRemoveTree(path);
     },
   } = {},
 ): void {

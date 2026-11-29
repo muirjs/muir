@@ -4,6 +4,8 @@ import {
   mkdtempSync,
   readdirSync,
   rmSync,
+  symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,6 +20,7 @@ import {
   muirSirynNodeTestOwnDir,
   muirSirynNodeTestRemoveDir,
   muirSirynNodeTestRemoveLeftDirs,
+  muirSirynNodeTestRemoveTree,
 } from '../../src/dirs.ts';
 import { logger, noProcess } from '../runner.fixtures.ts';
 import { muirSirynNodeTestDryRunDir } from '../../src/dry-run-store.ts';
@@ -341,6 +344,58 @@ describe('removeLeftDirs', () => {
     });
 
     assert.deepEqual(removed.sort(), names.slice(1));
+  });
+});
+
+describe('removeTree', () => {
+  it('leaves the directory when a link in it cannot be unlinked, so the removal cannot follow the link', (t) => {
+    const dir = tempDirWith(t, 'remove-tree-', ['copy', 'target']);
+    writeFileSync(join(dir, 'target', 'kept.txt'), '');
+    symlinkSync(
+      join(dir, 'target'),
+      join(dir, 'copy', 'node_modules'),
+      'junction',
+    );
+    const removed: string[] = [];
+
+    assert.throws(
+      () => {
+        muirSirynNodeTestRemoveTree(join(dir, 'copy'), {
+          unlink: () => {
+            throw Object.assign(new Error('in use'), { code: 'EPERM' });
+          },
+          removeDir: (path) => {
+            removed.push(path);
+          },
+        });
+      },
+      { message: 'in use' },
+    );
+    assert.deepEqual(removed, []);
+  });
+
+  it('removes the directory and keeps what a nested link points at', (t) => {
+    const dir = tempDirWith(t, 'remove-tree-', ['copy', 'target']);
+    mkdirSync(join(dir, 'copy', 'packages'));
+    writeFileSync(join(dir, 'copy', 'packages', 'index.js'), '');
+    writeFileSync(join(dir, 'target', 'kept.txt'), '');
+    symlinkSync(
+      join(dir, 'target'),
+      join(dir, 'copy', 'packages', 'node_modules'),
+      'junction',
+    );
+    const unlinked: string[] = [];
+
+    muirSirynNodeTestRemoveTree(join(dir, 'copy'), {
+      unlink: (link) => {
+        unlinked.push(link);
+        unlinkSync(link);
+      },
+    });
+
+    assert.deepEqual(unlinked, [join(dir, 'copy', 'packages', 'node_modules')]);
+    assert.deepEqual(readdirSync(dir).sort(), ['target']);
+    assert.deepEqual(readdirSync(join(dir, 'target')), ['kept.txt']);
   });
 });
 
