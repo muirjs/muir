@@ -442,7 +442,8 @@ surviving mutant lists the tests that ran, an `npx playwright show-trace` comman
 a survivor whose result Stryker reused has no trace. Run it again with that command to record one.
 
 - The reporter empties the folder when a run starts, a run of the `npx stryker run --mutate` command
-  included: copy the folder first to keep its traces. The reporter refuses a folder that holds the project.
+  included: copy the folder first to keep its traces. It empties only a new or empty folder, or one it emptied
+  before, which it marks with a `.muir-siryn-playwright-traces` file, and refuses any other folder.
 - Without the reporter, a run with `survivorTraces` stops with an error, since nothing would empty the
   folder.
 - Add the folder to `ignorePatterns`, as above. Otherwise Stryker copies the previous run's traces into

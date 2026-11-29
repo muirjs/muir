@@ -150,7 +150,25 @@ export function muirSirynPlaywrightCopySurvivorTraces(
   return dir;
 }
 
+export const muirSirynPlaywrightTracesMarker = '.muir-siryn-playwright-traces';
+
+/** Empties `dir` when it is missing, empty or marked as cleaned by this function, and marks it; refuses any other. */
 export function muirSirynPlaywrightCleanTracesDir(dir: string): void {
+  const entries = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+
+  if (
+    entries.length > 0 &&
+    !entries.includes(muirSirynPlaywrightTracesMarker)
+  ) {
+    throw new Error(
+      `muirSirynPlaywright.survivorTraces is ${dir}, which holds files that the muir-siryn-playwright-traces ` +
+        'reporter did not write, and the reporter empties that folder. Choose a new or empty folder, such as ' +
+        'reports/muir-siryn-playwright-traces.',
+    );
+  }
+
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
+  // Stryker disable next-line StringLiteral: only the marker's presence is read, never its content
+  fs.writeFileSync(path.join(dir, muirSirynPlaywrightTracesMarker), '');
 }

@@ -13,6 +13,7 @@ import {
   muirSirynPlaywrightReadTracesTarget,
   muirSirynPlaywrightReportFileName,
   muirSirynPlaywrightTracesDirEnv,
+  muirSirynPlaywrightTracesMarker,
 } from '../src/survivor-traces.ts';
 import { addAttempt, fakeTestCase, tempTree } from './support/doubles.ts';
 
@@ -132,17 +133,45 @@ test('a survivor gets one trace per attempt of every test that ran, and a mutant
   );
 });
 
-test('cleaning the traces folder empties it, or creates it when it is missing', (t) => {
+test('cleaning the traces folder empties one it cleaned before, or an empty one, or creates it, and marks it', (t) => {
   const tmp = tempTree(t, 'muir-traces-test-', {
+    [`traces/${muirSirynPlaywrightTracesMarker}`]: '',
     'traces/old/mutant.json': '{}',
+    'traces/index.html': '',
   });
-  const fresh = path.join(tmp, 'new', 'traces');
+  fs.mkdirSync(path.join(tmp, 'empty'));
+  const dirs = [
+    path.join(tmp, 'traces'),
+    path.join(tmp, 'empty'),
+    path.join(tmp, 'new', 'traces'),
+  ];
 
-  muirSirynPlaywrightCleanTracesDir(path.join(tmp, 'traces'));
-  muirSirynPlaywrightCleanTracesDir(fresh);
+  dirs.forEach((dir) => {
+    muirSirynPlaywrightCleanTracesDir(dir);
+  });
 
-  assert.deepEqual(fs.readdirSync(path.join(tmp, 'traces')), []);
-  assert.deepEqual(fs.readdirSync(fresh), []);
+  assert.deepEqual(
+    dirs.map((dir) => fs.readdirSync(dir)),
+    dirs.map(() => [muirSirynPlaywrightTracesMarker]),
+  );
+});
+
+test('cleaning the traces folder refuses a folder it did not clean before, and removes nothing', (t) => {
+  const tmp = tempTree(t, 'muir-traces-test-', { 'src/index.ts': '' });
+  const dir = path.join(tmp, 'src');
+
+  assert.throws(
+    () => {
+      muirSirynPlaywrightCleanTracesDir(dir);
+    },
+    {
+      message:
+        `muirSirynPlaywright.survivorTraces is ${dir}, which holds files that the muir-siryn-playwright-traces ` +
+        'reporter did not write, and the reporter empties that folder. Choose a new or empty folder, such as ' +
+        'reports/muir-siryn-playwright-traces.',
+    },
+  );
+  assert.deepEqual(fs.readdirSync(dir), ['index.ts']);
 });
 
 test('the runner reads the traces folder and project root that the reporter passed, not its own sandbox', () => {

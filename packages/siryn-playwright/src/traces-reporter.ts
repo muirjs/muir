@@ -50,15 +50,6 @@ export class MuirSirynPlaywrightTracesReporter implements Reporter {
     }
 
     this.#dir = path.resolve(survivorTraces);
-    const toProject = path.relative(this.#dir, process.cwd());
-
-    if (!path.isAbsolute(toProject) && toProject.split(path.sep)[0] !== '..') {
-      throw new Error(
-        `muirSirynPlaywright.survivorTraces is ${this.#dir}, which holds the project, and the muir-siryn-playwright-traces ` +
-          'reporter empties that folder. Choose a folder inside the project, such as reports/muir-siryn-playwright-traces.',
-      );
-    }
-
     muirSirynPlaywrightCleanTracesDir(this.#dir);
     process.env[muirSirynPlaywrightTracesDirEnv] = this.#dir;
     process.env[muirSirynPlaywrightProjectRootEnv] = process.cwd();

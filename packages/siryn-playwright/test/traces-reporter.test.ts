@@ -10,6 +10,7 @@ import {
   muirSirynPlaywrightCopySurvivorTraces,
   muirSirynPlaywrightProjectRootEnv,
   muirSirynPlaywrightTracesDirEnv,
+  muirSirynPlaywrightTracesMarker,
 } from '../src/survivor-traces.ts';
 import { MuirSirynPlaywrightTracesReporter } from '../src/traces-reporter.ts';
 import { logger, strykerOptions, tempTree } from './support/doubles.ts';
@@ -58,13 +59,16 @@ function tracedReporter(survivorTraces: string) {
 test('with survivorTraces, the reporter empties the folder', (t) => {
   isolateEnv(t);
   const dir = path.join(
-    tempTree(t, 'muir-traces-reporter-', { 'traces/stale.zip': '' }),
+    tempTree(t, 'muir-traces-reporter-', {
+      [`traces/${muirSirynPlaywrightTracesMarker}`]: '',
+      'traces/stale.zip': '',
+    }),
     'traces',
   );
 
   tracedReporter(dir);
 
-  assert.deepEqual(fs.readdirSync(dir), []);
+  assert.deepEqual(fs.readdirSync(dir), [muirSirynPlaywrightTracesMarker]);
 });
 
 test('with survivorTraces, the reporter hands the folder and the project root to the test runner processes', (t) => {
@@ -108,7 +112,7 @@ for (const survivorTraces of ['', '.', '..', path.parse(process.cwd()).root]) {
           strykerOptions({ muirSirynPlaywright: { survivorTraces } }),
           log,
         ),
-      /which holds the project, and the muir-siryn-playwright-traces reporter empties that folder/,
+      /which holds files that the muir-siryn-playwright-traces reporter did not write, and the reporter empties that folder/,
     );
     assert.equal(process.env[muirSirynPlaywrightTracesDirEnv], undefined);
     assert.equal(rmSync.mock.callCount(), 0);
