@@ -78,6 +78,11 @@
       "test": {
         "dependsOn": [
           "^build"
+        ],
+        "inputs": [
+          "...",
+          "{workspaceRoot}/spikes/design-opus/sample.tsx",
+          "{workspaceRoot}/tools/react-versions/*/package.json"
         ]
       },
       "lint": {
@@ -86,7 +91,13 @@
           "{workspaceRoot}/tsconfig.base.json"
         ]
       },
-      "mutate-src": {}
+      "mutate-src": {
+        "inputs": [
+          "...",
+          "{workspaceRoot}/spikes/design-opus/sample.tsx",
+          "{workspaceRoot}/tools/react-versions/*/package.json"
+        ]
+      }
     }
   },
   "scripts": {
