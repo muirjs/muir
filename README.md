@@ -95,6 +95,9 @@ npx nx run-many -t lint typecheck build test
 npx nx run @muirjs/proteus-react:mutate-src
 ```
 
+Run `git config core.hooksPath .githooks` once in a clone to check each commit's staged files with Prettier before
+the commit, so every commit in the history passes `prettier --check` on its own.
+
 The workspace mutation tests itself with its own packages: every package's Stryker config runs its tests on
 `@muirjs/siryn-node-test` and adds the `@muirjs/proteus-node` mutators, and the test-code configs use the
 `@muirjs/proteus-node-test` mutators. Every config fails below a mutation score of 100
