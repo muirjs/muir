@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
@@ -88,6 +88,22 @@ for (const name of published) {
           (file) => !file.startsWith('dist/') || file.endsWith('.tsbuildinfo'),
         ),
         ['LICENSE', 'README.md', 'package.json'],
+      );
+    });
+
+    it('holds no built file whose source file is gone', async () => {
+      const files = await packedFiles(name);
+
+      assert.deepEqual(
+        files.filter((file) => {
+          const source = /^dist\/(.+?)\.(?:d\.ts|js)$/.exec(file)?.[1];
+
+          return (
+            source !== undefined &&
+            !existsSync(join(packagesDir, name, 'src', `${source}.ts`))
+          );
+        }),
+        [],
       );
     });
 

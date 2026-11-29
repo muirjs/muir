@@ -3,12 +3,14 @@
   "$schema": "../node_modules/nx/schemas/project-schema.json",
   "targets": {
     "test": {
-      "command": "node --conditions=@muirjs/source --test stryker-checkpoint.test.ts",
+      "command": "node --conditions=@muirjs/source --test stryker-checkpoint.test.ts clean-dist.test.ts",
       "options": { "cwd": "{projectRoot}" },
       "cache": true,
       "inputs": [
         "{projectRoot}/stryker-checkpoint.ts",
         "{projectRoot}/stryker-checkpoint.test.ts",
+        "{projectRoot}/clean-dist.ts",
+        "{projectRoot}/clean-dist.test.ts",
         { "externalDependencies": ["@stryker-mutator/api"] }
       ],
       "outputs": []

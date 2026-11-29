@@ -178,7 +178,7 @@
     },
     "version": {
       "conventionalCommits": true,
-      "preVersionCommand": "npx nx run-many -t build"
+      "preVersionCommand": "node tools/clean-dist.ts && npx nx run-many -t build --skip-nx-cache"
     }
   },
   "generators": {
