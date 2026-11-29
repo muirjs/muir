@@ -1,4 +1,4 @@
-// Checked by `npm run typecheck` and never run, as no test file imports it:
+// Checked by `npx nx run @muirjs/madrox-node-test:typecheck` and never run, as no test file imports it:
 // the callbacks get the types of the cases, as in Vitest.
 import type { TestContext } from 'node:test';
 
