@@ -111,3 +111,10 @@ The most memory that any process of a test file held in the dry run.
 What the dry run keeps per test file for every worker's mutant runs: its memory peak, its start-up and the mutants it
 reached outside tests.
 _Avoid_: cache
+
+### Packages
+
+**Init alias**:
+`@muirsiryn/nodetest`, the package that `stryker init` lists and installs in place of this runner's package. It
+depends on the runner's package, re-exports it, and gives `stryker init` the runner's settings.
+_Avoid_: wrapper package, shim

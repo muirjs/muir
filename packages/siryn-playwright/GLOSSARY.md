@@ -150,3 +150,10 @@ _Avoid_: mutant traces, failure traces
 The `index.html` that the `muir-siryn-playwright-traces` reporter writes in the `survivorTraces` folder: Stryker's
 report with each survivor's traces and the command that runs it again.
 _Avoid_: trace report
+
+### Packages
+
+**Init alias**:
+`@muirsiryn/playwright`, the package that `stryker init` lists and installs in place of this runner's package. It
+depends on the runner's package, re-exports it, and gives `stryker init` the runner's settings.
+_Avoid_: wrapper package, shim

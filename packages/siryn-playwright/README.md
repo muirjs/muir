@@ -27,12 +27,11 @@ Install the runner next to StrykerJS and Playwright:
 npm install -D @muirjs/siryn-playwright @stryker-mutator/core @playwright/test
 ```
 
-StrykerJS's initializer, `npm init stryker`, lists this runner as `@muirjs/siryn`, and lists
-`@muirjs/siryn-node-test` under the same name: StrykerJS 10.1.1 cuts a package name at its first `-`. Whichever
-of the two you pick, the initializer installs the first package of that name, which can be the node:test runner.
-If you use the initializer, check which package it installed and which `testRunner` it wrote. When it is
-`@muirjs/siryn-node-test`, install `@muirjs/siryn-playwright` by name with the command above and set the config
-below by hand.
+StrykerJS's initializer, `npm init stryker`, lists this runner as
+[`@muirsiryn/playwright`](https://github.com/muirjs/muir/tree/main/packages/muirsiryn-playwright#readme). StrykerJS
+10.1.1 lists a runner by the text before the first `-` of its package name, which is `@muirjs/siryn` for both Muir
+runners, so `@muirsiryn/playwright` stands in for this package there: it depends on this package and gives the
+initializer this package's settings. Its README says why it exists and how to move to this package.
 
 Then select it in a Stryker config file, here `stryker.config.ts`:
 

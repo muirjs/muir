@@ -22,7 +22,9 @@
     "@muirjs/shadowcat-storybook",
     "@muirjs/shadowcat-telemetry",
     "@muirjs/siryn-node-test",
-    "@muirjs/siryn-playwright"
+    "@muirjs/siryn-playwright",
+    "@muirsiryn/nodetest",
+    "@muirsiryn/playwright"
   ],
   "targets": {
     "test": {

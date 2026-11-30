@@ -40,6 +40,8 @@ between plugins in the monorepo, to ease auto-import in editors, and to help _pr
   `@muirjs/siryn-playwright` as `@muirjs/siryn`.
 - `tools/compare-mutation-reports.ts` drops a leading `Lz` or `MuirProteus` from a mutator name, so a report made
   before the rename compares with one made after it.
+- 2026-11-30: [ADR-0019](0019-stryker-init-lists-an-alias-package-for-each-runner.md) gives each runner an alias
+  package that `stryker init` lists by its full name.
 
 Evidence: the codemod run that made the rename, and the battery `npx nx run-many -t lint typecheck build test`.
 Supersedes ADR 0004.

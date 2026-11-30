@@ -74,11 +74,10 @@ describe('plugin declaration', () => {
     assert.ok(!validator()(options));
   });
 
-  it('gives stryker init the keyword it lists test runners by, a homepage, and a config that names and loads the runner', () => {
+  it('gives stryker init a homepage and a config that names and loads the runner', () => {
     // stryker init merges initStrykerConfig over the config it writes, so its fields must be Stryker options.
     const initConfig: Partial<StrykerOptions> = pkg.initStrykerConfig;
 
-    assert.ok(pkg.keywords.includes('@stryker-mutator/test-runner-plugin'));
     assert.match(
       pkg.homepage,
       /^https:\/\/github\.com\/.+\/packages\/siryn-node-test#readme$/,

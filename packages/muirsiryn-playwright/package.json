@@ -1,0 +1,64 @@
+{
+  "name": "@muirsiryn/playwright",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The name stryker init lists for @muirjs/siryn-playwright, a StrykerJS test runner for Playwright Test",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "stryker",
+    "playwright",
+    "mutation testing",
+    "@stryker-mutator/test-runner-plugin"
+  ],
+  "homepage": "https://github.com/muirjs/muir/tree/main/packages/muirsiryn-playwright#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/muirjs/muir.git",
+    "directory": "packages/muirsiryn-playwright"
+  },
+  "bugs": {
+    "url": "https://github.com/muirjs/muir/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@muirjs/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.tsbuildinfo"
+  ],
+  "engines": {
+    "node": "^22.18.0 || ^24.11.0 || ^26.13.0"
+  },
+  "scripts": {
+    "test": "node --conditions=@muirjs/source --test \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "@muirjs/siryn-playwright": "0.0.0"
+  },
+  "initStrykerConfig": {
+    "appendPlugins": [
+      "@muirjs/siryn-playwright"
+    ],
+    "testRunner": "muir-siryn-playwright",
+    "testRunner_comment": "Take a look at https://github.com/muirjs/muir/tree/main/packages/siryn-playwright#readme for information about the muir-siryn-playwright plugin.",
+    "coverageAnalysis": "perTest",
+    "concurrency": 1,
+    "timeoutMS": 11000
+  },
+  "nx": {
+    "tags": [
+      "type:lib"
+    ]
+  }
+}

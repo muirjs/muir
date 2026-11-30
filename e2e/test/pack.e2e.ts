@@ -69,7 +69,7 @@ const published = readdirSync(packagesDir).filter((name) =>
 );
 
 it('finds the packages to publish', () => {
-  assert.equal(published.length, 20);
+  assert.equal(published.length, 22);
 });
 
 for (const name of published) {

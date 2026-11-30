@@ -31,22 +31,22 @@ pnpm exec stryker run
 Answer the initializer's questions as follows:
 
 1. For the preset, pick `None/other`.
-2. For the test runner, pick `@muirjs/siryn`. The initializer of StrykerJS 10.1.1 names each runner after its
-   package: it removes `@stryker-mutator/` and the first `stryker-` from the package name, then keeps the text before
-   the first hyphen. `@muirjs/siryn-playwright` shows as `@muirjs/siryn` too, and the initializer installs and
-   configures the first package of that name, so check which package it installed and the configuration it writes:
-   it names the runner `muir-siryn-node-test` and loads `@muirjs/siryn-node-test` through `appendPlugins`. When it
-   installed the Playwright runner instead, install this runner by name, as [Install](#install) shows, and set both
-   options by hand, as [Configure Stryker](#configure-stryker) shows.
+2. For the test runner, pick `@muirsiryn/nodetest`. The initializer installs that package, which depends on this
+   one, and writes a configuration that names the runner `muir-siryn-node-test` and loads `@muirjs/siryn-node-test`
+   through `appendPlugins`. The initializer of StrykerJS 10.1.1 lists each runner by the text before the first
+   hyphen of its package name, which is `@muirjs/siryn` for both Muir runners, so it lists
+   [`@muirsiryn/nodetest`](https://github.com/muirjs/muir/tree/main/packages/muirsiryn-nodetest#readme) instead; its
+   README says why it exists and how to move to this package.
 3. For the build command, keep the default, `none`, unless your tests need a build.
 
 The other questions ask for the reporters, the package manager, and the configuration file type. Answer them as you
 like. Then read the configuration file that the initializer wrote. When the default pattern does not match your test
 files, add `muirSirynNodeTest.testFiles`, as [Configure Stryker](#configure-stryker) describes.
 
-With pnpm, the initializer also lists this package in `plugins`. Keep both `plugins` and `appendPlugins`.
+With pnpm, the initializer also lists `@muirsiryn/nodetest` in `plugins`. Keep both `plugins` and `appendPlugins`.
 
-If the initializer warns `Could not fetch additional initialization config`, it writes `testRunner: "@muirjs/siryn"`
+If the initializer warns `Could not fetch additional initialization config`, it writes
+`testRunner: "@muirsiryn/nodetest"`
 and no `appendPlugins`, and Stryker then fails with `Cannot find TestRunner plugin`. Set
 `testRunner: 'muir-siryn-node-test'` and `appendPlugins: ['@muirjs/siryn-node-test']` by hand, as
 [Configure Stryker](#configure-stryker) shows.

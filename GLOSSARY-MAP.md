@@ -3,7 +3,8 @@
 ## Contexts
 
 - [Stryker node:test runner](./packages/siryn-node-test/GLOSSARY.md): runs node:test test files for
-  StrykerJS, one fresh process per test file, and reports which tests reach which mutants
+  StrykerJS, one fresh process per test file, and reports which tests reach which mutants. Covers
+  `packages/muirsiryn-nodetest`, its init alias
 - [Table tests](./packages/madrox-node-test/GLOSSARY.md): `muirTestEach` and `muirTestFor`, Vitest-style table tests
   for node:test
 - [OSS evaluation](./e2e/GLOSSARY.md): compares this runner with Stryker's command runner on pinned open-source
@@ -12,7 +13,7 @@
   of 100
 - [Playwright runner](./packages/siryn-playwright/GLOSSARY.md): runs Playwright e2e and component tests as
   Stryker tests, with per-test coverage, and gives each run's mutant to the pages, the Playwright workers and, with
-  server support, the `webServer`.
+  server support, the `webServer`. Covers `packages/muirsiryn-playwright`, its init alias.
 - [Playwright mutators](./packages/proteus-playwright/GLOSSARY.md): mutate Playwright test code, so a
   test-code run shows which test steps no test outcome depends on.
 - [JSX mutators](./packages/proteus-react/GLOSSARY.md): mutate the parts of JSX that Playwright tests look

@@ -1,0 +1,60 @@
+{
+  "name": "@muirsiryn/nodetest",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The name stryker init lists for @muirjs/siryn-node-test, a StrykerJS test runner for node:test",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "stryker",
+    "stryker-plugin",
+    "node:test",
+    "@stryker-mutator/test-runner-plugin"
+  ],
+  "homepage": "https://github.com/muirjs/muir/tree/main/packages/muirsiryn-nodetest#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/muirjs/muir.git",
+    "directory": "packages/muirsiryn-nodetest"
+  },
+  "bugs": {
+    "url": "https://github.com/muirjs/muir/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@muirjs/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.tsbuildinfo"
+  ],
+  "engines": {
+    "node": "^22.20.0 || ^24.11.0 || ^26.13.0"
+  },
+  "scripts": {
+    "test": "node --conditions=@muirjs/source --test \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "@muirjs/siryn-node-test": "0.0.0"
+  },
+  "initStrykerConfig": {
+    "testRunner": "muir-siryn-node-test",
+    "appendPlugins": [
+      "@muirjs/siryn-node-test"
+    ]
+  },
+  "nx": {
+    "tags": [
+      "type:lib"
+    ]
+  }
+}

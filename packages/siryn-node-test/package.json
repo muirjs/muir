@@ -10,8 +10,7 @@
   "keywords": [
     "stryker",
     "stryker-plugin",
-    "node:test",
-    "@stryker-mutator/test-runner-plugin"
+    "node:test"
   ],
   "homepage": "https://github.com/muirjs/muir/tree/main/packages/siryn-node-test#readme",
   "repository": {

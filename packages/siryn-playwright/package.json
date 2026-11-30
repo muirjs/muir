@@ -6,8 +6,7 @@
   "keywords": [
     "stryker",
     "playwright",
-    "mutation testing",
-    "@stryker-mutator/test-runner-plugin"
+    "mutation testing"
   ],
   "homepage": "https://github.com/muirjs/muir/tree/main/packages/siryn-playwright#readme",
   "repository": {

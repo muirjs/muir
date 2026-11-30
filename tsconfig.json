@@ -80,6 +80,12 @@
     },
     {
       "path": "./packages/banshee-storybook-vitest"
+    },
+    {
+      "path": "./packages/muirsiryn-playwright"
+    },
+    {
+      "path": "./packages/muirsiryn-nodetest"
     }
   ]
 }
