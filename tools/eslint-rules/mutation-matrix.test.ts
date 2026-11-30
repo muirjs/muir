@@ -422,11 +422,11 @@ function statementSpans(file: string): { start: number; end: number }[] {
     .map((node) => ({ start: lineOf(node.getStart()), end: lineOf(node.end) }));
 }
 
-// The CLI runs inside this test, not as the file loads, and its cases are subtests rather than muirTestEach tables,
-// which need their rows when the file loads. The siryn-node-test runner counts what a file reaches as it loads as
-// reached outside tests, so a CLI run at load made 163 of mutation-matrix.ts's 171 mutants static, each one rerunning
-// this whole file with the CLI (1075-1510 s of the eslint-rules mutation run in CI). Inside a test, the CLI's reach is
-// credited to this test, and a mutant that a unit test above kills ends before the CLI runs (144-161 s).
+// The CLI runs inside this test, not as the file loads, and its tables are subtest tables, built from its output. The
+// siryn-node-test runner counts what a file reaches as it loads as reached outside tests, so a CLI run at load made
+// 163 of mutation-matrix.ts's 171 mutants rerun this whole file with the CLI (1079-1510 s of the eslint-rules mutation
+// run in CI). Inside a test, the CLI's reach is credited to this test, and a mutant that a unit test above kills ends
+// before the CLI runs (144-161 s).
 it("the workspace's mutation matrix", async (t) => {
   const { cliRun, cliInclude, matrix } = workspaceMatrix();
 
@@ -458,75 +458,74 @@ it("the workspace's mutation matrix", async (t) => {
     rows.some(({ shard }) => shard !== undefined),
   );
 
-  for (const [key, rows] of shardedRuns) {
-    await t.test(
-      `the shards of ${key} mutate each file of its config once`,
-      () => {
-        const config = configs.find(
-          (candidate) => muirRunKey(candidate) === key,
-        );
-        assert.ok(config, `${key} has no Stryker config`);
-        const shardMutates = rows.map(({ mutate }) => mutate?.split(',') ?? []);
-        const sharded = shardMutates.flatMap((patterns) =>
-          expandGlobs(
-            patterns.filter((pattern) => lineRangeOf(pattern) === undefined),
+  await muirTestEach(shardedRuns)(
+    'the shards of %s mutate each file of its config once',
+    { parent: t },
+    (key, rows) => {
+      const config = configs.find((candidate) => muirRunKey(candidate) === key);
+      assert.ok(config, `${key} has no Stryker config`);
+      const shardMutates = rows.map(({ mutate }) => mutate?.split(',') ?? []);
+      const sharded = shardMutates.flatMap((patterns) =>
+        expandGlobs(
+          patterns.filter((pattern) => lineRangeOf(pattern) === undefined),
+        ),
+      );
+      const split = new Set(
+        shardMutates
+          .flat()
+          .flatMap((pattern) => lineRangeOf(pattern)?.file ?? []),
+      );
+
+      assert.deepEqual(
+        [...sharded, ...split].toSorted(),
+        expandGlobs(config.mutate).toSorted(),
+      );
+    },
+  );
+
+  const fileRanges = splitFiles(matrix);
+
+  await muirTestEach(fileRanges)(
+    '%s is split into line ranges from line 1 to past its end, without a gap or an overlap',
+    { parent: t },
+    (file, ranges) => {
+      const lines = committedText(file).split('\n').length;
+
+      assert.deepEqual(
+        ranges.map(({ start }) => start),
+        [1, ...ranges.slice(0, -1).map(({ end }) => end + 1)],
+        `the line ranges of ${file} leave a gap or overlap`,
+      );
+      assert.ok(
+        (ranges.at(-1)?.end ?? 0) > lines,
+        `the last line range of ${file} ends before the file does`,
+      );
+    },
+  );
+
+  // Stryker places a mutant only when its whole node lies in one range, so a node across a cut is mutated nowhere.
+  await muirTestEach(fileRanges)(
+    '%s is cut only between two top-level statements or two members of a top-level class',
+    { parent: t },
+    (file, ranges) => {
+      const spans = statementSpans(file);
+
+      assert.deepEqual(
+        ranges
+          .slice(0, -1)
+          .flatMap(({ end: cut }) =>
+            spans
+              .filter(({ start, end }) => start <= cut && end > cut)
+              .map(
+                ({ start, end }) =>
+                  `line ${cut} is inside lines ${start}-${end}`,
+              ),
           ),
-        );
-        const split = new Set(
-          shardMutates
-            .flat()
-            .flatMap((pattern) => lineRangeOf(pattern)?.file ?? []),
-        );
-
-        assert.deepEqual(
-          [...sharded, ...split].toSorted(),
-          expandGlobs(config.mutate).toSorted(),
-        );
-      },
-    );
-  }
-
-  for (const [file, ranges] of splitFiles(matrix)) {
-    await t.test(
-      `${file} is split into line ranges from line 1 to past its end, without a gap or an overlap`,
-      () => {
-        const lines = committedText(file).split('\n').length;
-
-        assert.deepEqual(
-          ranges.map(({ start }) => start),
-          [1, ...ranges.slice(0, -1).map(({ end }) => end + 1)],
-          `the line ranges of ${file} leave a gap or overlap`,
-        );
-        assert.ok(
-          (ranges.at(-1)?.end ?? 0) > lines,
-          `the last line range of ${file} ends before the file does`,
-        );
-      },
-    );
-
-    // Stryker places a mutant only when its whole node lies in one range, so a node across a cut is mutated nowhere.
-    await t.test(
-      `${file} is cut only between two top-level statements or two members of a top-level class`,
-      () => {
-        const spans = statementSpans(file);
-
-        assert.deepEqual(
-          ranges
-            .slice(0, -1)
-            .flatMap(({ end: cut }) =>
-              spans
-                .filter(({ start, end }) => start <= cut && end > cut)
-                .map(
-                  ({ start, end }) =>
-                    `line ${cut} is inside lines ${start}-${end}`,
-                ),
-            ),
-          [],
-          `move each cut of ${file} to the last line of a statement`,
-        );
-      },
-    );
-  }
+        [],
+        `move each cut of ${file} to the last line of a statement`,
+      );
+    },
+  );
 });
 
 function fieldOf(value: unknown, ...keys: readonly string[]): unknown {
