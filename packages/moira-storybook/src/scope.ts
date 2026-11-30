@@ -135,15 +135,14 @@ const typeDeclarations: readonly unknown[] = [
 
 /** The children of `node` that may read or write a binding: not its types or labels. */
 function readChildren(node: Node): readonly Node[] {
-  const skippedKeys: readonly string[] = [
-    ...typeKeys,
-    ...(nameKeys.get(node.type) ?? []),
-    ...((muirMoiraStorybookIsComputed(node)
-      ? undefined
-      : keyNames.get(node.type)) ?? []),
-  ];
   const skipped = muirMoiraStorybookFieldsOf(node)
-    .filter(([key]) => skippedKeys.includes(key))
+    .filter(
+      ([key]) =>
+        typeKeys.includes(key) ||
+        nameKeys.get(node.type)?.includes(key) === true ||
+        (!muirMoiraStorybookIsComputed(node) &&
+          keyNames.get(node.type)?.includes(key) === true),
+    )
     .flatMap(([, value]) => muirMoiraStorybookNodesIn(value));
 
   return muirMoiraStorybookChildNodes(node).filter(

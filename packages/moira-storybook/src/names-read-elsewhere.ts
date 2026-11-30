@@ -218,12 +218,14 @@ function wholeHeldRoots(init: Node | undefined): readonly (Node | undefined)[] {
 
   const story = muirMoiraStorybookStoryArgument(current);
 
-  return (muirMoiraStorybookIsObjectLiteral(story) ? story.properties : []).map(
-    (property) =>
+  return [story]
+    .filter(muirMoiraStorybookIsObjectLiteral)
+    .flatMap(({ properties }) => properties)
+    .map((property) =>
       muirMoiraStorybookIsSpreadElement(property)
         ? muirMoiraStorybookMemberRoot(property.argument)
         : undefined,
-  );
+    );
 }
 
 const primitiveTypes: readonly unknown[] = [
@@ -252,17 +254,18 @@ function identifiersSharedBy(
     return identifiersSharedBy(current.object);
   }
 
-  return (
-    muirMoiraStorybookIsObjectLiteral(current) ? current.properties : []
-  ).flatMap((property) => {
-    if (muirMoiraStorybookIsSpreadElement(property)) {
-      return identifiersSharedBy(property.argument);
-    }
+  return [current]
+    .filter(muirMoiraStorybookIsObjectLiteral)
+    .flatMap(({ properties }) => properties)
+    .flatMap((property) => {
+      if (muirMoiraStorybookIsSpreadElement(property)) {
+        return identifiersSharedBy(property.argument);
+      }
 
-    return muirMoiraStorybookIsObjectProperty(property)
-      ? identifiersSharedBy(property.value)
-      : [];
-  });
+      return muirMoiraStorybookIsObjectProperty(property)
+        ? identifiersSharedBy(property.value)
+        : [];
+    });
 }
 
 function identifiersIgnoringScopes(

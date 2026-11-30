@@ -167,8 +167,8 @@ export function muirMoiraStorybookEquivalenceTokens(
     .forEach((node) => {
       const fields = muirMoiraStorybookFieldsOf(node)
         .filter(([key, value]) => !positionKeys.has(key) && value !== undefined)
-        .toSorted(([first], [second]) => (first < second ? -1 : 1))
-        .map(([key, value]) => `${JSON.stringify(key)}:${tokenOf(value)}`);
+        .map(([key, value]) => `${JSON.stringify(key)}:${tokenOf(value)}`)
+        .toSorted();
 
       nodeTokens.set(node, intern(`{${fields.join()}}`));
     });

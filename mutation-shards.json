@@ -48,9 +48,9 @@
   "@muirjs/moira-storybook": {
     "src": [
       ["packages/moira-storybook/src/csf.ts:1-189"],
-      ["packages/moira-storybook/src/csf.ts:190-442"],
-      ["packages/moira-storybook/src/csf.ts:443-612"],
-      ["packages/moira-storybook/src/csf.ts:613-99999"],
+      ["packages/moira-storybook/src/csf.ts:190-445"],
+      ["packages/moira-storybook/src/csf.ts:446-611"],
+      ["packages/moira-storybook/src/csf.ts:612-99999"],
       [
         "packages/moira-storybook/src/names-read-elsewhere.ts",
         "packages/moira-storybook/src/bindings.ts",

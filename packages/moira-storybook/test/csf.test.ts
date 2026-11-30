@@ -7,6 +7,7 @@ import {
   muirMoiraStorybookCsfFile,
   muirMoiraStorybookCsfShapes,
   muirMoiraStorybookMayImportItself,
+  muirMoiraStorybookNamedExports,
   muirMoiraStorybookTopLevelBindings,
 } from '../src/csf.ts';
 import { muirMoiraStorybookField } from '../src/node-field.ts';
@@ -449,6 +450,23 @@ describe('csfFile stories', () => {
         "Primary.test('t', async () => {});",
       ).stories.map(({ children }) => children),
       [[]],
+    );
+  });
+});
+
+describe('namedExports', () => {
+  it('lists no named export for a default-exported function, which exports only default', () => {
+    const body = bodyOf(
+      'export default function Primary() {}',
+      'export function Secondary() {}',
+    );
+
+    assert.deepEqual(
+      muirMoiraStorybookNamedExports(
+        body,
+        muirMoiraStorybookTopLevelBindings(body),
+      ).map(({ name }) => name),
+      ['Secondary'],
     );
   });
 });

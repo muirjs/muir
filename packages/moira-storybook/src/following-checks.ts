@@ -219,18 +219,15 @@ function isBranch(node: Node, tree: MuirMoiraStorybookTreeIndex): boolean {
 
 /**
  * A node called where it stands, or given as an argument to a call or `new`, which may run it, through any casts and
- * parentheses around it. Only a call or `new` has arguments.
+ * parentheses around it. The only other child of a call or `new`, its type arguments, is no function and names no
+ * binding, so it runs nothing either way.
  */
 function runsWhereItStands(
   node: Node,
   tree: MuirMoiraStorybookTreeIndex,
 ): boolean {
-  const outer = outermostWrapper(node, tree);
-  const parent = tree.parentOf(outer);
-
-  return (
-    muirMoiraStorybookIsCallOrNew(parent) &&
-    (parent.callee === outer || parent.arguments.includes(outer))
+  return muirMoiraStorybookIsCallOrNew(
+    tree.parentOf(outermostWrapper(node, tree)),
   );
 }
 
@@ -526,17 +523,17 @@ function functionsNamed(
 
     return [
       ...muirMoiraStorybookFunctionsOf(each),
-      ...(muirMoiraStorybookIsObjectLiteral(init)
-        ? init.properties
-        : []
-      ).flatMap((property) =>
-        [
-          property,
-          muirMoiraStorybookIsObjectProperty(property)
-            ? property.value
-            : undefined,
-        ].filter(muirMoiraStorybookIsFunction),
-      ),
+      ...[init]
+        .filter(muirMoiraStorybookIsObjectLiteral)
+        .flatMap(({ properties }) => properties)
+        .flatMap((property) =>
+          [
+            property,
+            muirMoiraStorybookIsObjectProperty(property)
+              ? property.value
+              : undefined,
+          ].filter(muirMoiraStorybookIsFunction),
+        ),
     ];
   });
 }

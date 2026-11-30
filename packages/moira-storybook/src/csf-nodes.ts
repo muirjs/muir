@@ -54,12 +54,10 @@ export function muirMoiraStorybookPrimitiveLiteralOf(
   }
 
   if (muirMoiraStorybookIsTemplateLiteral(node)) {
-    const [quasi, ...more] = node.quasis;
-    const cooked = quasi?.value.cooked;
+    // A cooked value is missing only in a tagged template, whose quasi no reader hands here.
+    const [cooked, ...more] = node.quasis.map(({ value }) => value.cooked);
 
-    return more.length === 0 && typeof cooked === 'string'
-      ? { value: cooked }
-      : undefined;
+    return more.length === 0 ? { value: cooked } : undefined;
   }
 
   return muirMoiraStorybookIsUnaryExpression(node) &&

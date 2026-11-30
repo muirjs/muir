@@ -494,12 +494,8 @@ type MaybeNamedExport = Omit<MuirMoiraStorybookNamedExport, 'name'> & {
   readonly name: string | undefined;
 };
 
-/** The declaration an `export` or `export default` statement holds. */
+/** The declaration an `export` statement holds; `export default function Foo() {}` exports only `default`, which names no story. */
 function exportedDeclarationOf(statement: Node): Node | undefined {
-  if (muirMoiraStorybookIsExportDefaultDeclaration(statement)) {
-    return statement.declaration;
-  }
-
   return muirMoiraStorybookIsExportNamedDeclaration(statement)
     ? (statement.declaration ?? undefined)
     : undefined;
