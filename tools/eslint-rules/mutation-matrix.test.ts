@@ -328,7 +328,12 @@ const cliRun = spawnSync(
     '--conditions=@muirjs/source',
     join(import.meta.dirname, 'mutation-matrix.cli.ts'),
   ],
-  { encoding: 'utf8', windowsHide: true },
+  {
+    encoding: 'utf8',
+    windowsHide: true,
+    // Nx sets FORCE_COLOR, and Node warns on stderr when NO_COLOR is set beside it.
+    env: { ...process.env, NO_COLOR: undefined },
+  },
 );
 const cliOutput: unknown =
   cliRun.status === 0 ? JSON.parse(cliRun.stdout) : undefined;
