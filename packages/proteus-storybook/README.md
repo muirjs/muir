@@ -192,6 +192,13 @@ For a block, use `// Stryker disable <name>: <reason>` and `// Stryker restore <
   test or a visual test, checks the story.
 - A story whose `args` the file changes at run time, such as `Primary.args.label = 'Next'`, keeps the mutants of its
   keys, since the file cannot show the value below.
+- `args` are evaluated when the story file loads, outside any test, so their mutants are static, the built-ins'
+  mutants of story data too. Each runs every test. With Stryker's `ignoreStatic: true`, which Stryker suggests when
+  static mutants take much of the run's time, Stryker reports each static mutant that no test covers as Ignored and
+  leaves it out of the score, so this mutator then adds nothing to the score. With `--incremental`, Stryker does not
+  see a test change that now kills a static mutant and keeps the earlier result
+  ([stryker-js#6119](https://github.com/stryker-mutator/stryker-js/issues/6119)). Run with `--force` after such a
+  change, and on the default branch in CI.
 
 ## License
 
