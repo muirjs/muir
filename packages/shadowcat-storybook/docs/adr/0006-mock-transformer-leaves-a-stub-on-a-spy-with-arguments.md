@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # The mock transformer leaves a stub on a spy call that takes arguments as written
 
 The mock transformer rewrites `fn().mockReturnValue(x)` into `fn(implementation)` form, which the mock reset keeps.

@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # In a story file, story data is app code and play functions are test code
 
 Lars: "To many component UI libraries, thier \*.stories.\* files are their equivalent to app code." Their args,

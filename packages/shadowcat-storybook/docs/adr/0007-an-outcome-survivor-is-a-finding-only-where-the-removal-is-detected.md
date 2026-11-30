@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # An outcome survivor is a stub finding only where the stub's removal is detected
 
 A surviving `MuirProteusStorybookTestSpyStubOutcome` mutant shows that no check tells a stub's success from its failure. Where

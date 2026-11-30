@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # Attribute server coverage by a test id header, with arrival time as the fallback
 
 In the `perTest` dry run the runner adds an `x-muir-stryker-test` header with the running test's id to the requests a

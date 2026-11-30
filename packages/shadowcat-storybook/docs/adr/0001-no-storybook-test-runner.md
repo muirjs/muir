@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # No Storybook test runner plugin; stories run under Stryker's Vitest runner
 
 `@muirjs/shadowcat-storybook` adds two ignorers (`muir-shadowcat-storybook-csf` and `muir-shadowcat-storybook`) and the `muir-shadowcat-storybook`

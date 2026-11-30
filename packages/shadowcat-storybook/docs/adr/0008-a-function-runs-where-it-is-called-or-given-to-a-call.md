@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # A function runs where it is called or given to a call
 
 An interaction's following checks, and what ends them, depend on which functions run at a statement. Until now only

@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # The hooks' tests install the hooks on a namespace of their own
 
 The worker hook, the server hook and the script they add to pages put accessors on Stryker's global, `__stryker__`,

@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # Stryker's 17 built-in mutators are off in Storybook play functions
 
 This package mutates story test code, so it decides each built-in mutator for play functions on its own, as the

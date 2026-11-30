@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # Host Playwright's internal TestRunner in the Stryker worker
 
 The runner loads Playwright's `TestRunner` from the undocumented `playwright/lib/runner` and keeps it in the Stryker

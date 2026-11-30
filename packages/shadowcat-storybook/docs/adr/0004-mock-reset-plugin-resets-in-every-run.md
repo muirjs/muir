@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # The mock reset plugin resets module mock spies in every run, not only Stryker's
 
 `sb.mock` spies live in one registry for the whole Vitest run, and Storybook's default mock reset only clears them,

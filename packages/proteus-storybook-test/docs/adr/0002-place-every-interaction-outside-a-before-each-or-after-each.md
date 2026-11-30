@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # The interaction mutators place every interaction outside a beforeEach or afterEach
 
 `MuirProteusStorybookTestInteraction`, `MuirProteusStorybookTestClickFocus`, `MuirProteusStorybookTestInteractionRepeat`, `MuirProteusStorybookTestInteractionTarget`

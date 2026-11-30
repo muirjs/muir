@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # `MuirProteusReactElementRole` reads a fixed union of implicit-role tables
 
 `MuirProteusReactElementRole` keeps a `role` attribute that restates a tag's implicit role, and reads those roles from a

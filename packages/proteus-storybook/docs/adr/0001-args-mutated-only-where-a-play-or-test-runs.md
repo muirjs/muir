@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # MuirProteusStorybookArgs mutates only the args a play or test function runs for
 
 Under Storybook's Vitest addon a story without a play function or a `.test()` call only renders, so a removed arg

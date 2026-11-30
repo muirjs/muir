@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # A test that passes on a retry passes, unless `failOnFlakyTests` is set
 
 Playwright's `TestRunner.runTests` sets retries to 0, so the runner raises each test's retries again to its

@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # The meta's args are an args site, and each key is judged by the played stories that take it from the meta
 
 `MuirProteusStorybookArgs` left the meta's `args` alone, so a meta key that a played story falls back to got no mutant. Lars

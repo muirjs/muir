@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # Server-side mutants are a runner option, off by default, isolated by default
 
 Code that the Playwright config's `webServer` runs (server rendering, loaders, actions, API routes) gets the active

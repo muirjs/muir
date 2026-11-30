@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # Stryker's 17 built-in mutators are off in Playwright test code
 
 This package mutates test code, which StrykerJS's docs and maintainers advise against, so it decides each built-in
