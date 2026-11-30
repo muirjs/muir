@@ -226,7 +226,8 @@ _Avoid_: test parameter, mock option
 
 **Reset branch**:
 Which mock reset a story gets from its merged reset settings: reset, clear, restore, none, or unknown when the
-settings cannot be read without running the file.
+settings cannot be read without running the file. With no setting that decides it, the branch is restore, as
+Storybook restores mocks by default.
 
 ### Verdicts and findings
 
