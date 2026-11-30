@@ -123,7 +123,6 @@ export async function packageConfig(
   return production({
     ...base,
     mutate: [`${dir}/src/**/*.ts`],
-    timeoutMS: 30000,
     tsconfigFile: `${dir}/tsconfig.lib.json`,
     incrementalFile: `reports/stryker-incremental/@muirjs/${name}.src.json`,
     ...reportFiles(`@muirjs/${name}.src`),
