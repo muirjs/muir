@@ -36,6 +36,10 @@ maintain.
   `muir-siryn-node-test` hook is removed; such a file fails to load with the hook before Node.js 22.22.3. The hook
   still redirects `require('node:test')`, which an ES module reaches through `createRequire` and a CommonJS dependency
   through `require`.
+- 2026-12-01: the `muir-siryn-node-test` hook no longer redirects `require('node:test')`. Lars: "CommonJS: We
+  intentionally only support ESM, not CommonJS". A test declared through a `require` of node:test is still reported,
+  but without its position, and what it reaches counts as reached outside every test, so the runner credits it to each
+  test of the file.
 
 Evidence: 205c182 (the ES module base configuration and engines), 0765eb3 (why the floor is 22.18), 20ea351
 ("ES modules, not CommonJS"), the "ES modules only" section of `packages/proteus-node/README.md`.

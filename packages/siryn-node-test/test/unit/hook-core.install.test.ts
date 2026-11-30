@@ -290,7 +290,7 @@ describe('install', () => {
     const [hook, ...more] = hooks;
     assert.ok(hook);
     assert.deepEqual(more, []);
-    const names = Object.keys((await importRedirected(hook, wrapped())).module);
+    const names = Object.keys(await importRedirected(hook, wrapped()));
     assert.deepEqual(
       names.sort(),
       ['default', ...Object.keys(fake.module)].sort(),

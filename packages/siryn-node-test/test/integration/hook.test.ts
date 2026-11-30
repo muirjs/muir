@@ -552,13 +552,11 @@ describe('hook', () => {
     assert.equal(record.mutantCoverage?.perTest[id]?.['fixture-1'], 1);
   });
 
-  it("attributes tests declared through node:test's default export and through require", async (t) => {
+  it("attributes tests declared through node:test's default export", async (t) => {
     const { code, testFile, record } = await runTestFile(
       t,
       [
         "import test from 'node:test';",
-        "import { createRequire } from 'node:module';",
-        "const required = createRequire(import.meta.url)('node:test');",
         'const cover = () => {',
         '  const ns = globalThis.__stryker__;',
         '  ns.mutantCoverage ??= { static: {}, perTest: {} };',
@@ -566,27 +564,20 @@ describe('hook', () => {
         '};',
         "test('default export', cover);",
         "test.describe('suite', () => { test.it('nested', cover); });",
-        "required('required', cover);",
-        "required.it('required it', cover);",
         '',
       ].join('\n'),
       { env: { [muirSirynNodeTestEnvNames.dryRun]: 'true' } },
     );
 
     assert.equal(code, 0);
-    const ids = [
-      'default export',
-      'suite > nested',
-      'required',
-      'required it',
-    ].map((name) => `${testFile} > ${name}`);
+    const ids = ['default export', 'suite > nested'].map(
+      (name) => `${testFile} > ${name}`,
+    );
     assert.deepEqual(
       record?.tests.map(({ id, startPosition }) => ({ id, startPosition })),
       [
-        { id: ids[0], startPosition: { line: 8, column: 0 } },
-        { id: ids[1], startPosition: { line: 9, column: 36 } },
-        { id: ids[2], startPosition: { line: 10, column: 0 } },
-        { id: ids[3], startPosition: { line: 11, column: 9 } },
+        { id: ids[0], startPosition: { line: 6, column: 0 } },
+        { id: ids[1], startPosition: { line: 7, column: 36 } },
       ],
     );
     assert.deepEqual(Object.keys(record.mutantCoverage?.perTest ?? {}), ids);

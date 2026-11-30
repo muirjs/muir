@@ -429,44 +429,48 @@ describe('recordEvents', () => {
 });
 
 describe('redirectNodeTest', () => {
-  it('resolves node:test to a module of its own for import and for require', () => {
+  it('resolves an import of node:test to a module of its own', () => {
     const hooks = muirSirynNodeTestRedirectNodeTest(['it']);
     const passOn = (...args: unknown[]) => ({
       url: 'passed-on',
       format: undefined,
       passedOn: args,
     });
-    const context = resolveContext(['node', 'import']);
-    const imported = hooks.resolve('node:test', context, passOn);
-    const required = hooks.resolve(
+    const imported = hooks.resolve(
       'node:test',
-      resolveContext(['node', 'require']),
+      resolveContext(['node', 'import']),
       passOn,
     );
-    const loaded = [imported, required].map(({ url }) =>
-      hooks.load(url, loadContext(['node']), passOn),
-    );
+    const loaded = hooks.load(imported.url, loadContext(['node']), passOn);
 
-    assert.deepEqual(
-      [imported.format, required.format, imported.url === required.url],
-      ['module', 'commonjs', false],
-    );
-    assert.deepEqual(
-      [imported, required].map(({ url }) => url.startsWith('node:')),
-      [false, false],
-    );
+    // Node.js takes only a URL from a resolve hook.
+    assert.ok(URL.canParse(imported.url), imported.url);
+    assert.equal(imported.url.startsWith('node:'), false);
     // Node.js requires a hook that does not pass a module on to say so.
     assert.deepEqual(
-      [imported, required, ...loaded].map(({ format, shortCircuit }) => [
+      [imported, loaded].map(({ format, shortCircuit }) => [
         format,
         shortCircuit,
       ]),
       [
         ['module', true],
-        ['commonjs', true],
         ['module', true],
-        ['commonjs', true],
       ],
+    );
+  });
+
+  it('passes a require of node:test on to the next hook, as the runner supports ES modules only', () => {
+    const hooks = muirSirynNodeTestRedirectNodeTest(['it']);
+    const passOn = (...args: unknown[]) => ({
+      url: 'passed-on',
+      format: undefined,
+      passedOn: args,
+    });
+    const context = resolveContext(['node', 'require']);
+
+    assert.deepEqual(
+      hooks.resolve('node:test', context, passOn),
+      passOn('node:test', context),
     );
   });
 
@@ -495,13 +499,13 @@ describe('redirectNodeTest', () => {
     );
   });
 
-  it('gives the wrapped module as default export and require result, and its properties as named exports', async () => {
+  it('gives the wrapped module as default export, and its properties as named exports', async () => {
     const wrapped = Object.assign(() => 'test', {
       it: () => 'it',
       mock: { name: 'mock' },
     });
 
-    const { module, commonjs } = await importRedirected(
+    const module = await importRedirected(
       muirSirynNodeTestRedirectNodeTest(['it', 'mock']),
       wrapped,
     );
@@ -510,7 +514,6 @@ describe('redirectNodeTest', () => {
       { ...module },
       { default: wrapped, it: wrapped.it, mock: wrapped.mock },
     );
-    assert.equal(commonjs, wrapped);
   });
 });
 

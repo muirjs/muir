@@ -7,7 +7,9 @@
 A [StrykerJS](https://stryker-mutator.io/) test runner for `node:test`. It runs each test file in its own `node`
 process with `node:test`, so the tests run as they do under `node --test`. It is ESM only and needs Node.js 22.20
 or a later 22.x, 24.11 or a later 24.x, or 26.13 or a later 26.x. On any other version the runner stops with an error.
-Test files are ES modules too: a CommonJS test file is not supported.
+Test files are ES modules too: a CommonJS test file is not supported. Import `node:test`: a test declared through a
+`require` of it, such as `createRequire(import.meta.url)('node:test')` or a CommonJS dependency's, has no position,
+and the runner credits what it reaches to each test of its file.
 
 - Stryker plugin name: `muir-siryn-node-test`
 - Stryker options key: `muirSirynNodeTest`

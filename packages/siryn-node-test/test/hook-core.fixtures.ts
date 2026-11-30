@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { LoadHookContext, ResolveHookContext } from 'node:module';
 import { join } from 'node:path';
-import { compileFunction } from 'node:vm';
 
 import {
   muirSirynNodeTestInstall,
@@ -374,7 +373,7 @@ export function installedHarness(
   return h;
 }
 
-/** Imports and requires node:test through `hooks`, with `wrapped`, which may be any fake, as the wrapped module. */
+/** Imports node:test through `hooks`, with `wrapped`, which may be any fake, as the wrapped module. */
 export async function importRedirected(
   hooks: MuirSirynNodeTestModuleHooks,
   wrapped: unknown,
@@ -382,25 +381,22 @@ export async function importRedirected(
   const slots: Record<symbol, unknown> = globalThis;
   const previous = slots[muirSirynNodeTestWrappedNodeTest];
   const passOn = () => assert.fail('passed node:test on');
-  const sourceFor = (conditions: string[]) => {
-    const { url } = hooks.resolve(
-      'node:test',
-      resolveContext(conditions),
-      passOn,
-    );
-    const { source } = hooks.load(url, loadContext(conditions), passOn);
+  const conditions = ['node', 'import'];
+  const { url } = hooks.resolve(
+    'node:test',
+    resolveContext(conditions),
+    passOn,
+  );
+  const loaded = hooks.load(url, loadContext(conditions), passOn).source;
 
-    if (typeof source !== 'string') {
-      throw new TypeError(`Loaded no source text: ${typeof source}`);
-    }
-
-    return source;
-  };
+  if (typeof loaded !== 'string') {
+    throw new TypeError(`Loaded no source text: ${typeof loaded}`);
+  }
 
   try {
     slots[muirSirynNodeTestWrappedNodeTest] = wrapped;
     // A comment of its own keeps the import from coming from the module cache.
-    const source = `${sourceFor(['node', 'import'])}\n// ${randomUUID()}`;
+    const source = `${loaded}\n// ${randomUUID()}`;
     const module: unknown = await import(
       `data:text/javascript,${encodeURIComponent(source)}`
     );
@@ -409,14 +405,7 @@ export async function importRedirected(
       throw new TypeError('The redirected import gave no module.');
     }
 
-    const commonjs: { exports: unknown } = { exports: undefined };
-    Reflect.apply(
-      compileFunction(sourceFor(['node', 'require']), ['module']),
-      undefined,
-      [commonjs],
-    );
-
-    return { module, commonjs: commonjs.exports };
+    return module;
   } finally {
     slots[muirSirynNodeTestWrappedNodeTest] = previous;
   }

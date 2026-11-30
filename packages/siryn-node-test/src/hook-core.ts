@@ -620,42 +620,33 @@ export interface MuirSirynNodeTestModuleHooks {
   readonly load: LoadHookSync;
 }
 
-const wrappedUrl = 'muir-siryn-node-test:node-test/';
+const wrappedUrl = 'muir-siryn-node-test:node-test';
 
 /**
- * Module hooks that make `import 'node:test'` and `require('node:test')` give the wrapped module on
- * `globalThis[wrappedNodeTest]`, with these named exports. The default export, and what `require` returns, is
- * node:test's `test` function itself, so the built-in module cannot be wrapped in place.
+ * Module hooks that make `import 'node:test'` give the wrapped module on `globalThis[wrappedNodeTest]`, with these named
+ * exports. The default export is node:test's `test` function itself, so the built-in module cannot be wrapped in place.
+ * A `require` of node:test is passed on, as the runner supports ES modules only.
  */
 export function muirSirynNodeTestRedirectNodeTest(
   names: string[],
 ): MuirSirynNodeTestModuleHooks {
   const wrapped = `globalThis[Symbol.for(${JSON.stringify(muirSirynNodeTestWrappedNodeTest.description)})]`;
-  const sources = {
-    module: `const wrapped = ${wrapped}; export default wrapped; export const { ${names.join(', ')} } = wrapped;`,
-    commonjs: `module.exports = ${wrapped};`,
-  };
+  const source = `const wrapped = ${wrapped}; export default wrapped; export const { ${names.join(', ')} } = wrapped;`;
 
   return {
     resolve: (specifier, context, nextResolve) => {
-      if (specifier !== 'node:test') {
+      if (specifier !== 'node:test' || context.conditions.includes('require')) {
         return nextResolve(specifier, context);
       }
 
-      const format = context.conditions.includes('require')
-        ? 'commonjs'
-        : 'module';
-
-      return { url: `${wrappedUrl}${format}`, format, shortCircuit: true };
+      return { url: wrappedUrl, format: 'module', shortCircuit: true };
     },
     load: (url, context, nextLoad) => {
-      if (!url.startsWith(wrappedUrl)) {
+      if (url !== wrappedUrl) {
         return nextLoad(url, context);
       }
 
-      const format = url === `${wrappedUrl}commonjs` ? 'commonjs' : 'module';
-
-      return { format, source: sources[format], shortCircuit: true };
+      return { format: 'module', source, shortCircuit: true };
     },
   };
 }
