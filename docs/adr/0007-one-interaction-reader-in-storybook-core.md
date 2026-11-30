@@ -70,3 +70,9 @@ scope reading written in core.
 - 2026-11-25: narrowed by [ADR-0016](0016-moira-storybook-loads-storybook-on-first-use.md). The package now depends
   on `@babel/parser` at run time, for the Storybook project reader's parse step in `parse.ts`. The interaction reader
   still imports no Babel module.
+- 2026-11-30: the readers in core read nodes through typed views in `node-views.ts`: TypeScript interfaces for the
+  fields they read, with type guards that check a node's `type`, and the Babel 7 and Babel 8 differences, such as a
+  call's `typeParameters` and `typeArguments` or `import()`'s two shapes, read in one place there. The views are
+  written in core rather than taken from `@babel/types`, which is not a dependency and describes one Babel major, so
+  core still has no Babel dependency beyond `@babel/parser` for `parse.ts`, and the interaction reader imports no Babel
+  module, at run time or for its types.
