@@ -31,10 +31,10 @@ import {
 } from '@stryker-mutator/api/test-runner';
 
 import { muirSirynNodeTestDirPrefix } from '../src/dirs.ts';
+import type { MuirSirynNodeTestOptions } from '../src/options.ts';
 import {
   muirSirynNodeTestShortenHeldOpen,
   MuirSirynNodeTestTestRunner,
-  type MuirSirynNodeTestOptions,
 } from '../src/runner.ts';
 
 export const activeMutant = INSTRUMENTER_CONSTANTS.ACTIVE_MUTANT_ENV_VARIABLE;

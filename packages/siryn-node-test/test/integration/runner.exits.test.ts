@@ -26,8 +26,8 @@ import {
   summary,
 } from '../runner.fixtures.ts';
 import { muirSirynNodeTestIsRunning } from '../../src/dirs.ts';
+import { muirSirynNodeTestFileError } from '../../src/file-outcome.ts';
 import { muirSirynNodeTestConsumerNodeOptions } from '../../src/node-options.ts';
-import { muirSirynNodeTestFileError } from '../../src/runner.ts';
 
 shareCompileCache();
 

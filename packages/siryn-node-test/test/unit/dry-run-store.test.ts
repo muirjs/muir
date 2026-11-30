@@ -14,6 +14,7 @@ import { muirTestFor } from '@muirjs/madrox-node-test';
 import {
   muirSirynNodeTestDryRunStore,
   muirSirynNodeTestOwnDryRun,
+  muirSirynNodeTestStoredStrings,
 } from '../../src/dry-run-store.ts';
 import { muirSirynNodeTestEnvNames } from '../../src/record.ts';
 
@@ -119,6 +120,47 @@ describe('muirSirynNodeTestOwnDryRun', () => {
       assert.equal(
         process.env[muirSirynNodeTestEnvNames.dryRunOwner],
         String(process.pid),
+      );
+    },
+  );
+});
+
+describe('muirSirynNodeTestStoredStrings', () => {
+  const key = JSON.stringify(['/repo', '*.test.mjs']);
+  const file = join('/repo', 'a.test.mjs');
+
+  it('returns no strings when the dry run stored none', () => {
+    assert.equal(
+      muirSirynNodeTestStoredStrings(key, 'files', undefined),
+      undefined,
+    );
+  });
+
+  it('returns the strings the dry run stored', () => {
+    assert.deepEqual(
+      muirSirynNodeTestStoredStrings(key, 'files', JSON.stringify([file])),
+      [file],
+    );
+  });
+
+  muirTestFor(['', '[', '{}', '[1]', 'null'])(
+    'throws, naming the store entry, for content %j',
+    (content) => {
+      assert.throws(
+        () => muirSirynNodeTestStoredStrings(key, 'outside-tests', content),
+        {
+          message: `The dry-run store's outside-tests entry ${key} is no JSON array of strings: ${content}`,
+        },
+      );
+    },
+  );
+
+  muirTestFor(['', '['])(
+    'keeps the parse error of content %j as the cause',
+    (content) => {
+      assert.throws(
+        () => muirSirynNodeTestStoredStrings(key, 'files', content),
+        (error) => error instanceof Error && error.cause instanceof SyntaxError,
       );
     },
   );

@@ -8,11 +8,11 @@ import { describe, it, type TestContext } from 'node:test';
 import { muirTestFor } from '@muirjs/madrox-node-test';
 import { logger } from '../runner.fixtures.ts';
 import { muirSirynNodeTestDryRunStore } from '../../src/dry-run-store.ts';
+import { muirSirynNodeTestToTestResults } from '../../src/file-outcome.ts';
 import {
   muirSirynNodeTestOutsideMs,
   type MuirSirynNodeTestRecordedTest,
 } from '../../src/record.ts';
-import { muirSirynNodeTestToTestResults } from '../../src/runner.ts';
 import {
   muirSirynNodeTestDeadlineMs,
   muirSirynNodeTestStartUpOf,

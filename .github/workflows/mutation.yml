@@ -17,7 +17,7 @@ on:
         default: src
         type: string
       mutate:
-        description: Optional --mutate value, such as packages/siryn-node-test/src/runner.ts:546-569
+        description: Optional --mutate value, such as packages/siryn-node-test/src/concurrency.ts:9-26
         required: false
         default: ''
         type: string

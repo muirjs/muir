@@ -1,6 +1,6 @@
+export type { MuirSirynNodeTestOptions } from './options.ts';
 export {
   MuirSirynNodeTestTestRunner,
   strykerPlugins,
   strykerValidationSchema,
-  type MuirSirynNodeTestOptions,
 } from './runner.ts';

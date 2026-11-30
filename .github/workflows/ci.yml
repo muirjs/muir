@@ -157,7 +157,9 @@ jobs:
             root: packages/siryn-node-test
             config: src
             shard: a
-            mutate: packages/siryn-node-test/src/runner.ts:1-325
+            mutate:
+              "packages/siryn-node-test/src/options.ts,packages/siryn-node-test/src/concurrency.ts,\
+              packages/siryn-node-test/src/pool.ts,packages/siryn-node-test/src/test-filter.ts"
             mutated: '!packages/siryn-node-test/src/**/*.ts'
             timeout: 15
           - project: '@muirjs/siryn-node-test'
@@ -165,7 +167,7 @@ jobs:
             root: packages/siryn-node-test
             config: src
             shard: b
-            mutate: packages/siryn-node-test/src/runner.ts:326-575
+            mutate: packages/siryn-node-test/src/file-outcome.ts
             mutated: '!packages/siryn-node-test/src/**/*.ts'
             timeout: 15
           - project: '@muirjs/siryn-node-test'
@@ -173,7 +175,7 @@ jobs:
             root: packages/siryn-node-test
             config: src
             shard: c
-            mutate: packages/siryn-node-test/src/runner.ts:576-687
+            mutate: packages/siryn-node-test/src/run-env.ts
             mutated: '!packages/siryn-node-test/src/**/*.ts'
             timeout: 15
           - project: '@muirjs/siryn-node-test'
@@ -181,15 +183,7 @@ jobs:
             root: packages/siryn-node-test
             config: src
             shard: d
-            mutate: packages/siryn-node-test/src/runner.ts:688-928
-            mutated: '!packages/siryn-node-test/src/**/*.ts'
-            timeout: 15
-          - project: '@muirjs/siryn-node-test'
-            slug: siryn-node-test
-            root: packages/siryn-node-test
-            config: src
-            shard: e
-            mutate: packages/siryn-node-test/src/runner.ts:929-99999
+            mutate: packages/siryn-node-test/src/runner.ts
             mutated: '!packages/siryn-node-test/src/**/*.ts'
             timeout: 15
           - project: '@muirjs/siryn-node-test'
@@ -273,7 +267,10 @@ jobs:
               !packages/siryn-node-test/src/wrap.ts,!packages/siryn-node-test/src/dirs.ts,\
               !packages/siryn-node-test/src/worker-copy.ts,!packages/siryn-node-test/src/node-options.ts,\
               !packages/siryn-node-test/src/hook.ts,!packages/siryn-node-test/src/dry-run-store.ts,\
-              !packages/siryn-node-test/src/start-up.ts,!packages/siryn-node-test/src/coverage.ts"
+              !packages/siryn-node-test/src/start-up.ts,!packages/siryn-node-test/src/coverage.ts,\
+              !packages/siryn-node-test/src/options.ts,!packages/siryn-node-test/src/concurrency.ts,\
+              !packages/siryn-node-test/src/pool.ts,!packages/siryn-node-test/src/test-filter.ts,\
+              !packages/siryn-node-test/src/file-outcome.ts,!packages/siryn-node-test/src/run-env.ts"
             mutated: '!packages/siryn-node-test/src/**/*.ts'
             timeout: 15
           - project: '@muirjs/siryn-node-test'

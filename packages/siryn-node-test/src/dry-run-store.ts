@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { muirSirynNodeTestDirPrefix, muirSirynNodeTestOwnDir } from './dirs.ts';
+import { muirSirynNodeTestIsStrings } from './guards.ts';
 import { muirSirynNodeTestEnvNames } from './record.ts';
 
 /**
@@ -92,4 +93,35 @@ export function muirSirynNodeTestDryRunStore(
       }
     },
   };
+}
+
+export type MuirSirynNodeTestStoredStringsKind = Extract<
+  MuirSirynNodeTestDryRunKind,
+  'files' | 'outside-tests'
+>;
+
+/** The strings of a `files` or `outside-tests` entry under `key`, or undefined when the dry run stored none. */
+export function muirSirynNodeTestStoredStrings(
+  key: string,
+  kind: MuirSirynNodeTestStoredStringsKind,
+  content: string | undefined,
+): string[] | undefined {
+  if (content === undefined) {
+    return undefined;
+  }
+
+  const message = `The dry-run store's ${kind} entry ${key} is no JSON array of strings: ${content}`;
+  let strings: unknown;
+
+  try {
+    strings = JSON.parse(content);
+  } catch (error) {
+    throw new Error(message, { cause: error });
+  }
+
+  if (!muirSirynNodeTestIsStrings(strings)) {
+    throw new Error(message);
+  }
+
+  return strings;
 }

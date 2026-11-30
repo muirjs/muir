@@ -12,7 +12,7 @@ import {
   strykerPlugins,
   strykerValidationSchema,
 } from '../../src/index.ts';
-import { muirSirynNodeTestNodeRange } from '../../src/runner.ts';
+import { muirSirynNodeTestNodeRange } from '../../src/options.ts';
 import pkg from '../../package.json' with { type: 'json' };
 
 /** Stryker validates its options with these settings, and merges the properties of each plugin's schema into its own. */

@@ -11,12 +11,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import {
-  INSTRUMENTER_CONSTANTS,
-  type CoverageAnalysis,
-  type MutantCoverage,
-  type StrykerOptions,
-} from '@stryker-mutator/api/core';
+import type { MutantCoverage, StrykerOptions } from '@stryker-mutator/api/core';
 import type { Logger } from '@stryker-mutator/api/logging';
 import {
   commonTokens,
@@ -25,13 +20,11 @@ import {
   tokens,
 } from '@stryker-mutator/api/plugin';
 import {
-  determineHitLimitReached,
   DryRunStatus,
   TestStatus,
   toMutantRunResult,
   type DryRunOptions,
   type DryRunResult,
-  type MutantActivation,
   type MutantRunOptions,
   type MutantRunResult,
   type TestResult,
@@ -39,11 +32,11 @@ import {
   type TestRunnerCapabilities,
 } from '@stryker-mutator/api/test-runner';
 
+import { muirSirynNodeTestTestRunnerConcurrency } from './concurrency.ts';
 import {
   muirSirynNodeTestMergeAsStatic,
   muirSirynNodeTestMergeCoverage,
   muirSirynNodeTestOutsideTests,
-  muirSirynNodeTestOverlapCoverage,
 } from './coverage.ts';
 import {
   muirSirynNodeTestDirPrefix,
@@ -51,19 +44,19 @@ import {
   muirSirynNodeTestRemoveLeftDirs,
 } from './dirs.ts';
 import {
-  muirSirynNodeTestIsBoolean,
-  muirSirynNodeTestIsNumber,
-  muirSirynNodeTestIsObject,
-  muirSirynNodeTestIsStrings,
-  muirSirynNodeTestOptional,
-} from './guards.ts';
-import {
   muirSirynNodeTestDryRunDir,
   muirSirynNodeTestDryRunStore,
   muirSirynNodeTestOwnDryRun,
-  type MuirSirynNodeTestDryRunKind,
+  muirSirynNodeTestStoredStrings,
   type MuirSirynNodeTestDryRunStore,
+  type MuirSirynNodeTestStoredStringsKind,
 } from './dry-run-store.ts';
+import {
+  muirSirynNodeTestFileOutcome,
+  muirSirynNodeTestNodeCommand,
+  type MuirSirynNodeTestFileOutcome,
+  type MuirSirynNodeTestFileRun,
+} from './file-outcome.ts';
 import {
   muirSirynNodeTestMemoryLimits,
   type MuirSirynNodeTestMemoryLimits,
@@ -74,27 +67,34 @@ import {
   muirSirynNodeTestWithoutReporters,
 } from './node-options.ts';
 import {
+  muirSirynNodeTestNodeRange,
+  muirSirynNodeTestOptionDefaults,
+  muirSirynNodeTestParseOptions,
+  muirSirynNodeTestSupportsNode,
+} from './options.ts';
+import { muirSirynNodeTestRunInPool } from './pool.ts';
+import {
   muirSirynNodeTestGroupOptions,
-  muirSirynNodeTestStderrTailBytes,
   muirSirynNodeTestProcessEnd,
 } from './process-end.ts';
 import {
-  muirSirynNodeTestEnvNames,
   muirSirynNodeTestIsRecordName,
-  muirSirynNodeTestNamesFile,
-  muirSirynNodeTestOutsideMs,
   muirSirynNodeTestParseRecord,
-  muirSirynNodeTestTestId,
-  muirSirynNodeTestWithin,
-  type MuirSirynNodeTestProcessRecord,
-  type MuirSirynNodeTestRecordedTest,
 } from './record.ts';
+import {
+  muirSirynNodeTestRunEnv,
+  type MuirSirynNodeTestRunOptions,
+} from './run-env.ts';
 import schema from './schema/node-test-runner-options.json' with { type: 'json' };
 import {
   muirSirynNodeTestStartUpOf,
   muirSirynNodeTestStartUps,
   type MuirSirynNodeTestStartUps,
 } from './start-up.ts';
+import {
+  muirSirynNodeTestFilesFor,
+  muirSirynNodeTestFilterWithin,
+} from './test-filter.ts';
 import {
   muirSirynNodeTestCopySandbox,
   muirSirynNodeTestRebase,
@@ -103,587 +103,23 @@ import {
   type MuirSirynNodeTestSandboxCopy,
 } from './worker-copy.ts';
 
-/** Options under `muirSirynNodeTest` in the Stryker configuration, which `schema/node-test-runner-options.json` describes. */
-export interface MuirSirynNodeTestOptions {
-  readonly testFiles?: readonly string[];
-  readonly nodeArgs?: readonly string[];
-  readonly maxMemoryMB?: number;
-  readonly experimentalWorkerCopy?: boolean;
-}
-
-const defaults = schema.properties.muirSirynNodeTest.properties;
-
-/** The Node.js major versions the runner supports, each with its oldest supported minor version. */
-const minorFloors = new Map([
-  [22, 20],
-  [24, 11],
-  [26, 13],
-]);
-
-/** The Node.js versions the runner supports, as `engines` in package.json says. */
-export const muirSirynNodeTestNodeRange = [...minorFloors]
-  .map(([major, minor]) => `^${major}.${minor}.0`)
-  .join(' || ');
-
-function supportsNode(version: string): boolean {
-  // Stryker disable next-line MuirProteusJsNumericLiteral: equivalent, as a Node.js version always has a major and a minor part
-  const [major = 0, minor = 0] = version.split('.').map(Number);
-
-  return minor >= (minorFloors.get(major) ?? Infinity);
-}
-
-export type MuirSirynNodeTestRunOptions =
-  | {
-      readonly dryRun: true;
-      readonly disableBail: boolean;
-      readonly coverageAnalysis: CoverageAnalysis;
-      /** The files Stryker instrumented, which it reprints without a source map: DryRunOptions.files. */
-      readonly instrumented?: ReadonlySet<string>;
-      readonly activeMutant?: undefined;
-      readonly mutantActivation?: undefined;
-      readonly hitLimit?: undefined;
-      readonly testFilter?: undefined;
-    }
-  | {
-      readonly dryRun: false;
-      readonly disableBail: boolean;
-      readonly coverageAnalysis?: undefined;
-      readonly instrumented?: undefined;
-      readonly activeMutant?: string;
-      readonly mutantActivation?: MutantActivation;
-      // undefined as Stryker's MutantRunOptions give them: no hit limit, every test.
-      readonly hitLimit?: number | undefined;
-      readonly testFilter?: readonly string[] | undefined;
-    };
-
 /** A mutant run's deadline, which ends a file's process once `signal` aborts, as a timeout for `reason`. */
 interface MuirSirynNodeTestDeadline {
   readonly signal: AbortSignal;
   readonly reason: string;
 }
 
-interface MuirSirynNodeTestFileRun {
-  readonly records: readonly MuirSirynNodeTestProcessRecord[];
-  readonly exitCode: number | null;
-  readonly stderr: string;
-  /** node's arguments after the runner's reporter: muirSirynNodeTest.nodeArgs and the test file. */
-  readonly fileArgs: readonly string[];
-  /** The consumer's NODE_OPTIONS that the test file ran with, as `muirSirynNodeTestConsumerNodeOptions` gives them. */
-  readonly nodeOptions: readonly string[];
-  readonly unreadable?: string;
-  /** The deadline's reason, set when the deadline of a mutant run ended the file's process while it ran. */
-  readonly killedByDeadline?: string;
-}
-
 // .ts from the source, .js from the build.
-const ext = extname(import.meta.filename);
-const hookUrl = pathToFileURL(resolve(import.meta.dirname, `hook${ext}`)).href;
 const reporterUrl = pathToFileURL(
-  resolve(import.meta.dirname, `reporter${ext}`),
+  resolve(import.meta.dirname, `reporter${extname(import.meta.filename)}`),
 ).href;
 
 const dryRunOwner = muirSirynNodeTestOwnDryRun();
-
-/**
- * A test's name leaves out the test file, which its id starts with, as Stryker's runners name tests after their suites
- * only.
- *
- * Each test's time includes the time the file's run, `fileMs`, spent outside its outermost tests, whose time includes
- * their subtests': running any test of the file runs the file's whole process. Stryker's mutant timeout scales with
- * the summed time of the tests it runs, so it then scales with the processes it starts, which Stryker's other workers
- * slow down as well. It counts a file's start-up once per covering test; `mutantRun` ends a run once each file's
- * start-up has been counted once, and Stryker's timer stays as the backstop.
- *
- * A test keeps its start position only when `positioned`: Stryker diffs each test's span in the test file's source, so a
- * position in a reprinted, instrumented copy would cut out the wrong span.
- */
-export function muirSirynNodeTestToTestResults(
-  testFile: string,
-  recorded: MuirSirynNodeTestRecordedTest[],
-  fileMs: number,
-  positioned = true,
-): TestResult[] {
-  const prefix = muirSirynNodeTestTestId(testFile, '');
-  const outside = muirSirynNodeTestOutsideMs(recorded, fileMs);
-
-  return recorded.map((test) => {
-    const base = {
-      id: test.id,
-      name: test.id.slice(prefix.length),
-      fileName: testFile,
-      timeSpentMs: Math.round(test.timeSpentMs + outside),
-      ...(positioned &&
-        test.startPosition && { startPosition: test.startPosition }),
-    };
-
-    if (test.status === 'failed') {
-      return {
-        ...base,
-        status: TestStatus.Failed,
-        failureMessage: test.failureMessage ?? 'Test failed',
-      };
-    }
-
-    return {
-      ...base,
-      status:
-        test.status === 'passed' ? TestStatus.Success : TestStatus.Skipped,
-    };
-  });
-}
-
-function nodeCommand(args: readonly string[]): string {
-  return ['node', ...args.map((arg) => `"${arg}"`)].join(' ');
-}
-
-/**
- * Reports a test file that failed outside its tests as Stryker's tap runner does: command, diagnostics, and the tail of
- * stderr that `processEnd` keeps.
- */
-export function muirSirynNodeTestFileError(
-  testFile: string,
-  {
-    records,
-    exitCode,
-    stderr,
-    fileArgs,
-    nodeOptions,
-  }: MuirSirynNodeTestFileRun,
-): string {
-  const diagnostics = records.flatMap((record) => record.diagnostics ?? []);
-  const heldOpen = records.flatMap((record) => record.heldOpen ?? []);
-  const output = stderr.trim();
-  const withNodeOptions =
-    nodeOptions.length > 0
-      ? ` with NODE_OPTIONS set to \`${nodeOptions.join(' ')}\``
-      : '';
-
-  return [
-    `Error running file "${testFile}": node exited with code ${String(exitCode)} outside any test.`,
-    `To reproduce it without the mutant, run \`${nodeCommand(['--test', ...fileArgs])}\` in ` +
-      `${process.cwd()}${withNodeOptions}, without the runner's reporter and hook.`,
-    ...(heldOpen.length > 0
-      ? [
-          `It stayed alive after its tests, held open by ${heldOpen.join(', ')}, until the runner ended it; node:test ` +
-            'reports an error raised after a test ended only when its process ends by itself.',
-        ]
-      : []),
-    ...(diagnostics.length > 0 ? ['Diagnostics:', ...diagnostics] : []),
-    ...(output
-      ? [
-          `Stderr, at most its last ${muirSirynNodeTestStderrTailBytes / 1024} KiB:`,
-          output,
-        ]
-      : []),
-  ].join('\n');
-}
-
-function notOptions(field?: string): never {
-  const message = 'not valid muirSirynNodeTest options';
-
-  throw new Error(field === undefined ? message : `${message}: ${field}`);
-}
-
-/** Stryker checks the options against the schema first; this proves the fields the runner reads. */
-function parseOptions(value: unknown): MuirSirynNodeTestOptions {
-  if (value === undefined) {
-    return {};
-  }
-
-  if (!muirSirynNodeTestIsObject(value)) {
-    notOptions();
-  }
-
-  const { testFiles, nodeArgs, maxMemoryMB, experimentalWorkerCopy } = value;
-
-  return {
-    ...muirSirynNodeTestOptional(
-      'testFiles',
-      testFiles,
-      muirSirynNodeTestIsStrings,
-      notOptions,
-    ),
-    ...muirSirynNodeTestOptional(
-      'nodeArgs',
-      nodeArgs,
-      muirSirynNodeTestIsStrings,
-      notOptions,
-    ),
-    ...muirSirynNodeTestOptional(
-      'maxMemoryMB',
-      maxMemoryMB,
-      muirSirynNodeTestIsNumber,
-      notOptions,
-    ),
-    ...muirSirynNodeTestOptional(
-      'experimentalWorkerCopy',
-      experimentalWorkerCopy,
-      muirSirynNodeTestIsBoolean,
-      notOptions,
-    ),
-  };
-}
-
-type FileOutcome =
-  | { readonly end: DryRunResult }
-  | {
-      readonly results: readonly TestResult[];
-      readonly coverages: readonly (MutantCoverage | undefined)[];
-      readonly failed: boolean;
-    };
-
-export async function muirSirynNodeTestRunInPool<T, TResult>(
-  items: T[],
-  limit: number,
-  work: (item: T) => Promise<TResult>,
-  stops: (result: TResult) => boolean,
-): Promise<TResult[]> {
-  const results: TResult[] = [];
-  // The lanes share one iterator, so each item goes to one lane; an array iterator has no `return` for a lane to close.
-  const queue = items.entries();
-  let end = items.length;
-  let failed = false;
-  const lane = async () => {
-    for (const [index, item] of queue) {
-      if (failed || index >= end) {
-        return;
-      }
-
-      try {
-        const result = await work(item);
-        results[index] = result;
-
-        if (stops(result)) {
-          end = Math.min(end, index + 1);
-        }
-      } catch (error) {
-        failed = true;
-        throw error;
-      }
-    }
-  };
-
-  const lanes = await Promise.allSettled(Array.from({ length: limit }, lane));
-  const rejected = lanes.find((settled) => settled.status === 'rejected');
-
-  if (rejected) {
-    throw rejected.reason;
-  }
-
-  return results.slice(0, end);
-}
-
-function fileOutcome(
-  file: string,
-  fileRun: MuirSirynNodeTestFileRun,
-  fileMs: number,
-  run: MuirSirynNodeTestRunOptions,
-): FileOutcome {
-  const { records, exitCode, unreadable } = fileRun;
-
-  if (fileRun.killedByDeadline !== undefined) {
-    return {
-      end: { status: DryRunStatus.Timeout, reason: fileRun.killedByDeadline },
-    };
-  }
-
-  const memoryLimitReached = records.find(
-    (record) => record.memoryLimitReached,
-  )?.memoryLimitReached;
-
-  if (memoryLimitReached) {
-    const { rssMB, limitMB } = memoryLimitReached;
-    const errorMessage =
-      `A process of "${file}" held ${rssMB} MB in the dry run, more than muirSirynNodeTest.maxMemoryMB (${limitMB} MB), so ` +
-      "its mutant runs would time out. Raise muirSirynNodeTest.maxMemoryMB, or leave it out to derive each file's limit from " +
-      'the dry run.';
-
-    return dryRunErrorElseTimeout(
-      run,
-      errorMessage,
-      `Memory limit reached (${rssMB}/${limitMB} MB)`,
-    );
-  }
-
-  if (unreadable !== undefined) {
-    return errorEnd(`Unreadable test results for "${file}": ${unreadable}`);
-  }
-
-  const main = records.find((record) => record.main);
-  const stalledMs = main?.stalledMs;
-
-  if (stalledMs !== undefined) {
-    return {
-      end: {
-        status: DryRunStatus.Timeout,
-        reason: `A test was still pending ${stalledMs} ms after its file's event loop emptied (Stryker's timeoutMS)`,
-      },
-    };
-  }
-
-  for (const record of records) {
-    const timeout = determineHitLimitReached(record.hitCount, run.hitLimit);
-
-    if (timeout) {
-      return { end: timeout };
-    }
-  }
-
-  const results = muirSirynNodeTestToTestResults(
-    file,
-    records.flatMap((record) => record.tests),
-    fileMs,
-    !run.instrumented?.has(file),
-  );
-  const failed = results.some((result) => result.status === TestStatus.Failed);
-
-  // Like Stryker's own runners, a failure that no test explains is an error, not a killed mutant.
-  if (exitCode !== 0 && !failed) {
-    return errorEnd(muirSirynNodeTestFileError(file, fileRun));
-  }
-
-  if (!main) {
-    return errorEnd(
-      `Missing test results for "${file}": its process ended without writing them. Either the Stryker hook ` +
-        'did not run in it, it left without running exit listeners (process.reallyExit, process.abort), or it ran ' +
-        'under the permission model without write access to the temporary directory.',
-    );
-  }
-
-  // The hook ended a file that something its tests opened kept alive, which `node --test` would wait for forever: in
-  // the dry run an error to fix, and in a mutant run a timeout, which the runner's deadline or Stryker's own timer
-  // reports first unless the file's tests take most of the budget.
-  if (!failed && main.heldOpen) {
-    const heldBy = main.heldOpen.join(', ');
-    const errorMessage =
-      `Test file "${file}" stayed alive after its tests and root after hooks ended, held open by ${heldBy}, so ` +
-      'node --test would not end either. Close what its tests open in an after hook, or pass --test-force-exit in ' +
-      'muirSirynNodeTest.nodeArgs, as for node --test (NODE_OPTIONS does not allow it); node:test then loses errors ' +
-      'raised after the tests and root after hooks end.';
-
-    return dryRunErrorElseTimeout(
-      run,
-      errorMessage,
-      `Test file "${file}" stayed alive, held open by ${heldBy}`,
-    );
-  }
-
-  // Stryker treats a test runner that exits during a run as crashed, whatever its exit code, and so do its runners
-  // that run the tests in their own process; the tests that node:test did not report are unknown.
-  if (!failed && main.unfinished) {
-    return errorEnd(
-      `Unfinished test results for "${file}": its process exited before node:test reported every test, as when ` +
-        'a test calls process.exit().',
-    );
-  }
-
-  return {
-    results,
-    coverages: records.map((record) =>
-      muirSirynNodeTestOverlapCoverage(record, main.testSpans),
-    ),
-    failed,
-  };
-}
 
 function hasHits({ static: hits, perTest }: MutantCoverage): boolean {
   return [hits, ...Object.values(perTest)].some(
     (ofTest) => Object.keys(ofTest).length > 0,
   );
-}
-
-function errorEnd(errorMessage: string): FileOutcome {
-  return { end: { status: DryRunStatus.Error, errorMessage } };
-}
-
-function dryRunErrorElseTimeout(
-  run: MuirSirynNodeTestRunOptions,
-  errorMessage: string,
-  reason: string,
-): FileOutcome {
-  return run.dryRun
-    ? errorEnd(errorMessage)
-    : { end: { status: DryRunStatus.Timeout, reason } };
-}
-
-export type MuirSirynNodeTestStoredStringsKind = Extract<
-  MuirSirynNodeTestDryRunKind,
-  'files' | 'outside-tests'
->;
-
-export function muirSirynNodeTestStoredStrings(
-  key: string,
-  kind: MuirSirynNodeTestStoredStringsKind,
-  content: string | undefined,
-): string[] | undefined {
-  if (content === undefined) {
-    return undefined;
-  }
-
-  const message = `The dry-run store's ${kind} entry ${key} is no JSON array of strings: ${content}`;
-  let strings: unknown;
-
-  try {
-    strings = JSON.parse(content);
-  } catch (error) {
-    throw new Error(message, { cause: error });
-  }
-
-  if (!muirSirynNodeTestIsStrings(strings)) {
-    throw new Error(message);
-  }
-
-  return strings;
-}
-
-export function muirSirynNodeTestFilesFor(
-  testFiles: string[],
-  testFilter: readonly string[] | undefined,
-): string[] {
-  if (!testFilter) {
-    return testFiles;
-  }
-
-  return testFiles.filter((file) =>
-    testFilter.some((id) => muirSirynNodeTestWithin(id, file)),
-  );
-}
-
-/**
- * How many test runner processes Stryker runs the mutants in, as `ConcurrencyTokenProvider` in `@stryker-mutator/core`
- * computes them: `concurrency` as a number or a percentage of the cores, by default one less than the cores above 4.
- * Beside checkers, Stryker splits it between checkers and test runners, at least one each, and hands the checkers'
- * share to test runners once checking is done (`freeCheckers`), so a concurrency of 1 ends with 2 test runners.
- */
-export function muirSirynNodeTestTestRunnerConcurrency(
-  concurrency: StrykerOptions['concurrency'],
-  checkers: boolean,
-  cores: number,
-): number {
-  const percentage = /^(100|[1-9]?[0-9])%$/.exec(String(concurrency))?.[1];
-  let total = cores > 4 ? cores - 1 : cores;
-
-  if (percentage !== undefined) {
-    total = Math.max(1, Math.round((cores * Number(percentage)) / 100));
-  } else if (typeof concurrency === 'number') {
-    total = concurrency;
-  }
-
-  return checkers
-    ? Math.max(Math.ceil(total / 2), 1) + Math.max(Math.floor(total / 2), 1)
-    : total;
-}
-
-/** What a test file's environment is made from: the runner's own environment, the file, and the run. */
-export interface MuirSirynNodeTestRunEnvInput {
-  /** The runner's environment; its NODE_OPTIONS gives way to the hook and `nodeOptions`. */
-  readonly base: NodeJS.ProcessEnv;
-  readonly file: string;
-  readonly outDir: string;
-  readonly tmpDir: string;
-  /** Where the run writes the test filter for the file, as Linux refuses a variable longer than 128 KiB. */
-  readonly filterFile: string;
-  readonly run: MuirSirynNodeTestRunOptions;
-  readonly cacheDir: string | undefined;
-  /** The consumer's NODE_OPTIONS, which follow the runner's hook, as `muirSirynNodeTestConsumerNodeOptions` gives them. */
-  readonly nodeOptions: readonly string[];
-  readonly memoryLimitMB?: number | undefined;
-  readonly heldOpenMs?: number | undefined;
-  /** Stryker's timeoutMS: how long a mutant run waits for a test result once a file's event loop is empty. */
-  readonly stallMs?: number | undefined;
-}
-
-/** The ids of Stryker's test filter that `file` holds, which `runEnv`'s filter file names. */
-export function muirSirynNodeTestFilterWithin(
-  testFilter: readonly string[],
-  file: string,
-): readonly string[] {
-  return testFilter.filter((id) => muirSirynNodeTestWithin(id, file));
-}
-
-export function muirSirynNodeTestRunEnv({
-  base,
-  file,
-  outDir,
-  tmpDir,
-  filterFile,
-  run,
-  cacheDir,
-  nodeOptions,
-  memoryLimitMB,
-  heldOpenMs,
-  stallMs,
-}: MuirSirynNodeTestRunEnvInput): NodeJS.ProcessEnv & { NODE_OPTIONS: string } {
-  const runState = new Set([
-    // Set when Stryker itself runs under `node --test`; node:test in the test file would then ignore `.only` and
-    // write its report to stdout for an outer runner instead of using its reporters.
-    'NODE_TEST_CONTEXT',
-    INSTRUMENTER_CONSTANTS.ACTIVE_MUTANT_ENV_VARIABLE,
-    ...Object.values(muirSirynNodeTestEnvNames),
-  ]);
-  const env: NodeJS.ProcessEnv & { NODE_OPTIONS: string } = {
-    ...Object.fromEntries(
-      Object.entries(base).filter(([key]) => !runState.has(key)),
-    ),
-    // The hook comes first, so a copy of this runner under test takes precedence over the runner running it.
-    NODE_OPTIONS: [`--import ${JSON.stringify(hookUrl)}`, ...nodeOptions].join(
-      ' ',
-    ),
-    [muirSirynNodeTestEnvNames.out]: outDir,
-    [muirSirynNodeTestEnvNames.file]: file,
-    [muirSirynNodeTestEnvNames.dryRun]: String(run.dryRun),
-    // The hook ends the file's process group once its parent is no longer this process.
-    [muirSirynNodeTestEnvNames.runner]: String(process.pid),
-    // os.tmpdir() reads TMPDIR first on POSIX and TEMP first on Windows, then TMP.
-    TMPDIR: tmpDir,
-    TEMP: tmpDir,
-    TMP: tmpDir,
-  };
-
-  if (env['NODE_COMPILE_CACHE'] === undefined && cacheDir !== undefined) {
-    env['NODE_COMPILE_CACHE'] = cacheDir;
-  }
-
-  // At runtime activation the hook activates the mutant once the tests start, so module-level code runs unmutated.
-  // Stryker names whole test files in the filter only for a mutant that runs every test, as a static mutant under
-  // --testFiles does, yet asks for runtime activation; such a mutant must be active from the start.
-  if (run.activeMutant !== undefined) {
-    const runtime =
-      run.mutantActivation === 'runtime' &&
-      !muirSirynNodeTestNamesFile(run.testFilter, file);
-    env[
-      runtime
-        ? muirSirynNodeTestEnvNames.activeMutant
-        : INSTRUMENTER_CONSTANTS.ACTIVE_MUTANT_ENV_VARIABLE
-    ] = run.activeMutant;
-  }
-
-  if (run.hitLimit !== undefined) {
-    env[muirSirynNodeTestEnvNames.hitLimit] = String(run.hitLimit);
-  }
-
-  if (memoryLimitMB !== undefined) {
-    env[muirSirynNodeTestEnvNames.memoryLimit] = String(memoryLimitMB);
-  }
-
-  if (heldOpenMs !== undefined) {
-    env[muirSirynNodeTestEnvNames.heldOpen] = String(heldOpenMs);
-  }
-
-  if (run.testFilter) {
-    env[muirSirynNodeTestEnvNames.filter] = filterFile;
-  }
-
-  // The dry run must run every test to collect each one's coverage.
-  if (!run.dryRun && !run.disableBail) {
-    env[muirSirynNodeTestEnvNames.bail] = 'true';
-  }
-
-  if (!run.dryRun && stallMs !== undefined) {
-    env[muirSirynNodeTestEnvNames.stall] = String(stallMs);
-  }
-
-  return env;
 }
 
 const shortenedHeldOpen = new WeakMap<MuirSirynNodeTestTestRunner, number>();
@@ -745,12 +181,18 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
   readonly #log: Logger;
 
   constructor(options: RunnerStrykerOptions, log: Logger) {
-    const muirSirynNodeTest = parseOptions(options.muirSirynNodeTest);
-    const patterns = muirSirynNodeTest.testFiles ?? defaults.testFiles.default;
+    const muirSirynNodeTest = muirSirynNodeTestParseOptions(
+      options.muirSirynNodeTest,
+    );
+    const patterns =
+      muirSirynNodeTest.testFiles ??
+      muirSirynNodeTestOptionDefaults.testFiles.default;
     // Only the dry run gets Stryker's --testFiles; the mutant runs of other workers must find those files too.
     this.#patterns = [...patterns, ...options.testFiles];
     this.#dryRunKey = JSON.stringify([process.cwd(), ...this.#patterns]);
-    const nodeArgs = muirSirynNodeTest.nodeArgs ?? defaults.nodeArgs.default;
+    const nodeArgs =
+      muirSirynNodeTest.nodeArgs ??
+      muirSirynNodeTestOptionDefaults.nodeArgs.default;
     this.#nodeArgs = muirSirynNodeTestWithoutReporters(nodeArgs);
     this.#reporterArgs = muirSirynNodeTestReporterArgs(nodeArgs);
     this.#dryRunConcurrency = muirSirynNodeTestTestRunnerConcurrency(
@@ -796,7 +238,7 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
   async #init(): Promise<void> {
     const { node } = process.versions;
 
-    if (!supportsNode(node)) {
+    if (!muirSirynNodeTestSupportsNode(node)) {
       throw new Error(
         `The muir-siryn-node-test test runner needs Node.js ${muirSirynNodeTestNodeRange}, and this is Node.js ${node}.`,
       );
@@ -1007,7 +449,7 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
   ): Promise<DryRunResult> {
     const tests: TestResult[] = [];
     const coverages: (MutantCoverage | undefined)[] = [];
-    const ends = (outcome: FileOutcome) =>
+    const ends = (outcome: MuirSirynNodeTestFileOutcome) =>
       'end' in outcome || (!run.disableBail && outcome.failed);
     const outcomes = await muirSirynNodeTestRunInPool(
       files,
@@ -1018,7 +460,7 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
         const fileMs = performance.now() - started;
         afterRun?.(file, fileRun, fileMs);
 
-        return fileOutcome(file, fileRun, fileMs, run);
+        return muirSirynNodeTestFileOutcome(file, fileRun, fileMs, run);
       },
       ends,
     );
@@ -1112,7 +554,9 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
       const cwd = copy?.dir ?? process.cwd();
 
       if (this.#log.isDebugEnabled()) {
-        this.#log.debug(`Running: \`${nodeCommand(args)}\` in ${cwd}`);
+        this.#log.debug(
+          `Running: \`${muirSirynNodeTestNodeCommand(args)}\` in ${cwd}`,
+        );
       }
 
       const child = spawn(process.execPath, args, {
