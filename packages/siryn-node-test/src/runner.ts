@@ -19,17 +19,12 @@ import {
   type DryRunResult,
   type MutantRunOptions,
   type MutantRunResult,
-  type TestResult,
   type TestRunner,
   type TestRunnerCapabilities,
 } from '@stryker-mutator/api/test-runner';
 
 import { muirSirynNodeTestTestRunnerConcurrency } from './concurrency.ts';
-import {
-  muirSirynNodeTestMergeAsStatic,
-  muirSirynNodeTestMergeCoverage,
-  muirSirynNodeTestOutsideTests,
-} from './coverage.ts';
+import { muirSirynNodeTestOutsideTests } from './coverage.ts';
 import {
   muirSirynNodeTestDirPrefix,
   muirSirynNodeTestRemoveDir,
@@ -43,11 +38,6 @@ import {
   type MuirSirynNodeTestDryRunStore,
   type MuirSirynNodeTestStoredStringsKind,
 } from './dry-run-store.ts';
-import {
-  muirSirynNodeTestFileOutcome,
-  type MuirSirynNodeTestFileOutcome,
-  type MuirSirynNodeTestFileRun,
-} from './file-outcome.ts';
 import {
   muirSirynNodeTestRunFile,
   type MuirSirynNodeTestFileRunContext,
@@ -66,8 +56,8 @@ import {
   muirSirynNodeTestParseOptions,
   muirSirynNodeTestSupportsNode,
 } from './options.ts';
-import { muirSirynNodeTestRunInPool } from './pool.ts';
 import type { MuirSirynNodeTestRunOptions } from './run-env.ts';
+import { muirSirynNodeTestRunFiles } from './run-files.ts';
 import schema from './schema/node-test-runner-options.json' with { type: 'json' };
 import {
   muirSirynNodeTestStartUpOf,
@@ -289,7 +279,7 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
 
     // The dry run runs as many files at once as Stryker later runs test runners for the mutants, so the test times it
     // reports, which size each mutant's timeout, include the slowdown of processes competing for the cores.
-    const result = await this.#run(
+    const result = await muirSirynNodeTestRunFiles(
       files,
       run,
       this.#dryRunConcurrency,
@@ -396,7 +386,7 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
       hitLimit: options.hitLimit,
       testFilter: options.testFilter,
     } satisfies MuirSirynNodeTestRunOptions;
-    const result = await this.#run(files, run, 1, (file) =>
+    const result = await muirSirynNodeTestRunFiles(files, run, 1, (file) =>
       this.#runFile(
         this.#fileRunContext(),
         file,
@@ -413,66 +403,6 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
     return 'duration' in mutantResult
       ? { ...mutantResult, duration: Math.round(performance.now() - started) }
       : mutantResult;
-  }
-
-  async #run(
-    files: string[],
-    run: MuirSirynNodeTestRunOptions,
-    limit: number,
-    runOne: (file: string) => Promise<MuirSirynNodeTestFileRun>,
-    /** Told of each file's run and its time, `fileMs`, the time that `muirSirynNodeTestToTestResults` spreads over the file's tests. */
-    afterRun?: (
-      file: string,
-      fileRun: MuirSirynNodeTestFileRun,
-      fileMs: number,
-    ) => void,
-  ): Promise<DryRunResult> {
-    const tests: TestResult[] = [];
-    const coverages: (MutantCoverage | undefined)[] = [];
-    const ends = (outcome: MuirSirynNodeTestFileOutcome) =>
-      'end' in outcome || (!run.disableBail && outcome.failed);
-    const outcomes = await muirSirynNodeTestRunInPool(
-      files,
-      limit,
-      async (file) => {
-        const started = performance.now();
-        const fileRun = await runOne(file);
-        const fileMs = performance.now() - started;
-        afterRun?.(file, fileRun, fileMs);
-
-        return muirSirynNodeTestFileOutcome(file, fileRun, fileMs, run);
-      },
-      ends,
-    );
-
-    for (const outcome of outcomes) {
-      if ('end' in outcome) {
-        // With bail disabled, the tests that failed before a later file timed out or errored still kill the mutant.
-        const killedBefore =
-          !run.dryRun &&
-          tests.some((test) => test.status === TestStatus.Failed);
-
-        if (!killedBefore) {
-          return outcome.end;
-        }
-
-        break;
-      }
-
-      tests.push(...outcome.results);
-      coverages.push(...outcome.coverages);
-    }
-
-    // Mutant runs leave coverageAnalysis unset and so merge coverage too; toMutantRunResult drops it.
-    return {
-      status: DryRunStatus.Complete,
-      tests,
-      ...(run.coverageAnalysis !== 'off' && {
-        mutantCoverage: (run.coverageAnalysis === 'all'
-          ? muirSirynNodeTestMergeAsStatic
-          : muirSirynNodeTestMergeCoverage)(coverages),
-      }),
-    };
   }
 }
 
