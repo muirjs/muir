@@ -171,6 +171,17 @@ export const B = { parameters: { test: { mockReset: true } } };`,
     assert.deepEqual(verdicts, ['order-dependent']);
   });
 
+  it('orders the stories as __namedExportsOrder lists them, as Storybook runs them', () => {
+    const verdicts = verdictsOf(
+      `export default { parameters: { test: { restoreMocks: false } } };
+export const A = { parameters: { test: { mockReset: true } } };
+export const B = { args: { onSave: fn().mockReturnValue(1) } };
+export const __namedExportsOrder = ['B', 'A'];`,
+    );
+
+    assert.deepEqual(verdicts, ['order-dependent']);
+  });
+
   it("does not count a stub that starts where a story's function declaration ends as that story's", () => {
     const verdicts = verdictsOf(
       `export default {};

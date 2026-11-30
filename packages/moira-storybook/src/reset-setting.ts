@@ -171,12 +171,15 @@ export function muirMoiraStorybookClassifyStubs(
   const isSelfImported = muirMoiraStorybookMayImportItself(body, fileName);
   const metaValue = evaluate(meta?.object, bindings);
   const metaTest = testSettings(member(metaValue, 'parameters'));
+  // Storybook's index lists the stories in the order its Vitest plugin runs them, which __namedExportsOrder sets.
+  const runOrder = [...index.keys()];
   const declared = exported
     .filter(({ name, tested }) => {
       const tags = index.get(name)?.tags;
 
       return tested && tags !== undefined && isTestedByTags(testTags, tags);
     })
+    .toSorted((a, b) => runOrder.indexOf(a.name) - runOrder.indexOf(b.name))
     .flatMap(
       ({
         name,
