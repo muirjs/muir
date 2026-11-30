@@ -143,23 +143,41 @@ export function muirMoiraStorybookKeyOf(member: unknown): unknown {
     : muirMoiraStorybookField(member, 'property', 'name');
 }
 
-/** Storybook 10.6.5 CsfFile indexes a `B.test('name', ...)` statement that is a plain call with a string-literal name and two or more arguments; this check also needs no spread argument, as only running the file tells which argument a spread fills. */
-export function muirMoiraStorybookIsIndexedTestCall(
+export interface MuirMoiraStorybookTestCall {
+  readonly statement: unknown;
+  readonly target: unknown;
+  readonly args: readonly unknown[];
+}
+
+/** The `B.test('name', ...)` call of `statement` when Storybook 10.6.5 CsfFile indexes it: a plain call with a string-literal name and two or more arguments, a spread counting as one. */
+export function muirMoiraStorybookIndexedTestCallOf(
   statement: unknown,
-): boolean {
+): readonly MuirMoiraStorybookTestCall[] {
   const call = muirMoiraStorybookField(statement, 'expression');
   const args = muirMoiraStorybookList(
     muirMoiraStorybookField(call, 'arguments'),
   );
 
-  return (
-    muirMoiraStorybookField(call, 'type') === 'CallExpression' &&
+  return muirMoiraStorybookField(call, 'type') === 'CallExpression' &&
     muirMoiraStorybookField(call, 'callee', 'property', 'name') === 'test' &&
     args.length >= 2 &&
-    muirMoiraStorybookField(args[0], 'type') === 'StringLiteral' &&
-    !args.some(
-      (arg) => muirMoiraStorybookField(arg, 'type') === 'SpreadElement',
-    )
+    muirMoiraStorybookField(args[0], 'type') === 'StringLiteral'
+    ? [
+        {
+          statement,
+          target: muirMoiraStorybookField(call, 'callee', 'object', 'name'),
+          args,
+        },
+      ]
+    : [];
+}
+
+/** A test call without a spread argument: only running the file tells which arguments a spread fills. */
+export function muirMoiraStorybookArgumentsAreTold({
+  args,
+}: MuirMoiraStorybookTestCall): boolean {
+  return !args.some(
+    (arg) => muirMoiraStorybookField(arg, 'type') === 'SpreadElement',
   );
 }
 

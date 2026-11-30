@@ -1,13 +1,12 @@
 import type { MuirMoiraStorybookBindings } from './bindings.ts';
 import {
-  muirMoiraStorybookIsIndexedTestCall,
+  muirMoiraStorybookIndexedTestCallOf,
   muirMoiraStorybookStoryArgument,
   muirMoiraStorybookUnwrap,
 } from './csf-nodes.ts';
 import {
   muirMoiraStorybookFirstTestCalls,
-  muirMoiraStorybookTestArguments,
-  muirMoiraStorybookTestCallOf,
+  muirMoiraStorybookTestChildOf,
   muirMoiraStorybookTopLevelValueOrSelf,
   muirMoiraStorybookUnchangedBindings,
   type MuirMoiraStorybookCsfFile,
@@ -197,17 +196,7 @@ function testCallsOn(
 ): readonly MuirMoiraStorybookTestChild[] {
   return muirMoiraStorybookFirstTestCalls(
     body
-      .flatMap(muirMoiraStorybookTestCallOf)
+      .flatMap(muirMoiraStorybookIndexedTestCallOf)
       .filter(({ target }) => target === local),
-  ).flatMap((call): readonly MuirMoiraStorybookTestChild[] => {
-    if (muirMoiraStorybookIsIndexedTestCall(call.statement)) {
-      return [muirMoiraStorybookTestArguments(call)];
-    }
-
-    return call.args.some(
-      (arg) => muirMoiraStorybookField(arg, 'type') === 'SpreadElement',
-    )
-      ? ['unmatched']
-      : [];
-  });
+  ).map(muirMoiraStorybookTestChildOf);
 }

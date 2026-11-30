@@ -1,9 +1,10 @@
 import type { MuirMoiraStorybookBindings } from './bindings.ts';
 import {
+  muirMoiraStorybookArgumentsAreTold,
   muirMoiraStorybookAssignmentOf,
   muirMoiraStorybookAssignmentRootWithoutUnwrap,
   muirMoiraStorybookDeclarationOf,
-  muirMoiraStorybookIsIndexedTestCall,
+  muirMoiraStorybookIndexedTestCallOf,
   muirMoiraStorybookIsMember,
   muirMoiraStorybookIsStoryFactoryCall,
   muirMoiraStorybookMemberRoot,
@@ -91,7 +92,9 @@ function identifiersInReadForms(statement: unknown): readonly unknown[] {
       muirMoiraStorybookField(specifier, 'local'),
       muirMoiraStorybookField(specifier, 'exported'),
     ]),
-    ...(muirMoiraStorybookIsIndexedTestCall(statement)
+    ...(muirMoiraStorybookIndexedTestCallOf(statement).some(
+      muirMoiraStorybookArgumentsAreTold,
+    )
       ? [
           muirMoiraStorybookField(statement, 'expression', 'callee', 'object'),
           ...muirMoiraStorybookList(

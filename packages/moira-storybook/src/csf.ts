@@ -5,12 +5,15 @@ import {
   type MuirMoiraStorybookBindings,
 } from './bindings.ts';
 import {
+  muirMoiraStorybookArgumentsAreTold,
   muirMoiraStorybookAssignmentOf,
   muirMoiraStorybookDeclarationOf,
+  muirMoiraStorybookIndexedTestCallOf,
   muirMoiraStorybookIsStoryFactoryCall,
   muirMoiraStorybookStoryArgument,
   muirMoiraStorybookUnwrap,
   type MuirMoiraStorybookAssignment,
+  type MuirMoiraStorybookTestCall,
 } from './csf-nodes.ts';
 import { muirMoiraStorybookNamesReadElsewhere } from './names-read-elsewhere.ts';
 import {
@@ -104,29 +107,23 @@ export function muirMoiraStorybookCsfShapes(
       (parameters) =>
         muirMoiraStorybookWrittenValue(parameters, '__id') !== undefined,
     );
-  const calls = body.flatMap(muirMoiraStorybookTestCallOf);
+  const calls = body.flatMap(muirMoiraStorybookIndexedTestCallOf);
+  // Read as written even with a spread argument: the ignorer keeps a mutant it cannot prove changes nothing.
   const testCalls = locals
     .flatMap((local) =>
       muirMoiraStorybookFirstTestCalls(
         calls.filter(({ target }) => target === local),
       ),
     )
-    .flatMap((call) => {
-      // Storybook 10.6.5 CsfFile indexes a .test() call only with two or more arguments; a spread counts as one.
-      if (call.args.length < 2) {
-        return [];
-      }
-
+    .map((call) => {
       const { options, testFunction } = muirMoiraStorybookTestArguments(call);
 
-      return [
-        {
-          statement: call.statement,
-          name: call.args[0],
-          options: followed(options, bindings),
-          testFunction: followed(testFunction, bindings),
-        },
-      ];
+      return {
+        statement: call.statement,
+        name: call.args[0],
+        options: followed(options, bindings),
+        testFunction: followed(testFunction, bindings),
+      };
     });
 
   return {
@@ -332,7 +329,7 @@ function storyExports(
   isReferencedElsewhere: (local: unknown) => boolean,
 ): readonly MuirMoiraStorybookStoryExport[] {
   const assignments = body.flatMap(muirMoiraStorybookAssignmentOf);
-  const testCalls = body.flatMap(muirMoiraStorybookTestCallOf);
+  const testCalls = body.flatMap(muirMoiraStorybookIndexedTestCallOf);
   const metaBySpecifier = isMetaObjectExportedBySpecifier(body, bindings);
 
   return muirMoiraStorybookNamedExports(body, bindings)
@@ -415,23 +412,27 @@ export function muirMoiraStorybookTestArguments({
     : { options: second, testFunction: third };
 }
 
-/** The first `.test()` call of each name, as Storybook 10.6.5 test-utils.ts `testStory` runs the first child that has the row's name; its CsfFile indexes only a call whose name is a string literal. */
+/** The first indexed `.test()` call of each name, as Storybook 10.6.5 test-utils.ts `testStory` runs the first child that has the row's name. */
 export function muirMoiraStorybookFirstTestCalls(
   calls: readonly MuirMoiraStorybookTestCall[],
 ): readonly MuirMoiraStorybookTestCall[] {
-  const named = calls.filter(
-    ({ args: [name] }) =>
-      muirMoiraStorybookField(name, 'type') === 'StringLiteral',
-  );
-
-  return named.filter(
+  return calls.filter(
     ({ args: [name] }, index) =>
-      named.findIndex(
+      calls.findIndex(
         ({ args: [other] }) =>
           muirMoiraStorybookField(other, 'value') ===
           muirMoiraStorybookField(name, 'value'),
       ) === index,
   );
+}
+
+/** The arguments of an indexed `.test()` call, `'unmatched'` when a spread hides them. */
+export function muirMoiraStorybookTestChildOf(
+  call: MuirMoiraStorybookTestCall,
+): MuirMoiraStorybookTestChild {
+  return muirMoiraStorybookArgumentsAreTold(call)
+    ? muirMoiraStorybookTestArguments(call)
+    : 'unmatched';
 }
 
 function childOf(
@@ -442,9 +443,7 @@ function childOf(
     ({ args: [name] }) => muirMoiraStorybookField(name, 'value') === testName,
   );
 
-  return call === undefined
-    ? 'unmatched'
-    : muirMoiraStorybookTestArguments(call);
+  return call === undefined ? 'unmatched' : muirMoiraStorybookTestChildOf(call);
 }
 
 const previewPath = /\/preview(.(js|jsx|mjs|ts|tsx))?$/;
@@ -675,30 +674,6 @@ function runtimeAssignments(
       ? [{ ...assignment, path: assignment.path.slice(1) }]
       : [],
   );
-}
-
-export interface MuirMoiraStorybookTestCall {
-  readonly statement: unknown;
-  readonly target: unknown;
-  readonly args: readonly unknown[];
-}
-
-export function muirMoiraStorybookTestCallOf(
-  statement: unknown,
-): readonly MuirMoiraStorybookTestCall[] {
-  const callee = muirMoiraStorybookField(statement, 'expression', 'callee');
-
-  return muirMoiraStorybookField(callee, 'property', 'name') === 'test'
-    ? [
-        {
-          statement,
-          target: muirMoiraStorybookField(callee, 'object', 'name'),
-          args: muirMoiraStorybookList(
-            muirMoiraStorybookField(statement, 'expression', 'arguments'),
-          ),
-        },
-      ]
-    : [];
 }
 
 /** The file holds a relative string literal that names this file in any letter case, loads a module whose specifier is not a string literal or is a path whose last segment names this file, or calls `import.meta.glob`. Storybook 10.6.5's Vitest transform composes each story from the file's own bindings, so a write through an import of the file itself changes what runs without naming the story. */

@@ -293,7 +293,7 @@ jobs:
             root: packages/moira-storybook
             config: src
             shard: a
-            mutate: packages/moira-storybook/src/csf.ts:1-170
+            mutate: packages/moira-storybook/src/csf.ts:1-174
             mutated: '!packages/moira-storybook/src/**/*.ts'
             timeout: 15
           - project: '@muirjs/moira-storybook'
@@ -301,7 +301,7 @@ jobs:
             root: packages/moira-storybook
             config: src
             shard: b
-            mutate: packages/moira-storybook/src/csf.ts:171-448
+            mutate: packages/moira-storybook/src/csf.ts:175-448
             mutated: '!packages/moira-storybook/src/**/*.ts'
             timeout: 15
           - project: '@muirjs/moira-storybook'
