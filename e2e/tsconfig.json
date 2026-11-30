@@ -9,6 +9,24 @@
   "include": ["src/**/*.ts", "test/**/*.ts"],
   "references": [
     {
+      "path": "../packages/proteus-storybook-test"
+    },
+    {
+      "path": "../packages/proteus-msw"
+    },
+    {
+      "path": "../packages/proteus-storybook"
+    },
+    {
+      "path": "../packages/proteus-react"
+    },
+    {
+      "path": "../packages/pixie-storybook-vite"
+    },
+    {
+      "path": "../packages/proteus-js"
+    },
+    {
       "path": "../packages/madrox-node-test"
     },
     {
@@ -16,21 +34,6 @@
     },
     {
       "path": "../packages/proteus-node"
-    },
-    {
-      "path": "../packages/pixie-storybook-vite"
-    },
-    {
-      "path": "../packages/proteus-react"
-    },
-    {
-      "path": "../packages/proteus-storybook"
-    },
-    {
-      "path": "../packages/proteus-msw"
-    },
-    {
-      "path": "../packages/proteus-storybook-test"
     }
   ]
 }
