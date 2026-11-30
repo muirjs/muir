@@ -1315,7 +1315,7 @@ describe('storybookReporter', () => {
 
     assert.deepEqual(consoleBlock().slice(2), [
       '  negative-only  src/Form.stories.tsx:5  every check after this interaction up to the next one is negative, so the play also passes when the interaction does nothing; if the control is meant to ignore it, such as a disabled one, disable the mutant, otherwise add a check that the interaction makes true',
-      '    // Stryker disable next-line MuirProteusStorybookTestInteraction: muir-banshee-storybook-vitest: negative-only: every check up to the next interaction is negative',
+      '    // Stryker disable next-line MuirProteusStorybookTestInteraction: muir-banshee-storybook-vitest: negative-only: the control ignores this interaction',
       "  click-before-type  src/Form.stories.tsx:7  the type in the next statement clicks the same target first (user-event 14's type does, unless given skipClick), so this click repeats it; disable the mutant or remove the click, unless the click itself must do something, then add a check for that before the type",
       '    // Stryker disable next-line MuirProteusStorybookTestInteraction: muir-banshee-storybook-vitest: click-before-type: the next type clicks the same target first',
       '  cleared-later  src/Form.stories.tsx:8  the next interaction clears the same target with no check between them, so nothing reads what this one leaves; disable the mutant if no handler records the input, otherwise add a check of what it records before the clear',

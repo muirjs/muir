@@ -290,7 +290,7 @@ const shapeTexts: Readonly<
     reason:
       'every check after this interaction up to the next one is negative, so the play also passes when the interaction does nothing',
     fix: 'if the control is meant to ignore it, such as a disabled one, disable the mutant, otherwise add a check that the interaction makes true',
-    short: 'every check up to the next interaction is negative',
+    short: 'the control ignores this interaction',
   },
   'click-before-type': {
     reason:
