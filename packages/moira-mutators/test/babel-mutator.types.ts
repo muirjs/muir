@@ -1,4 +1,4 @@
-// Checked by `npm run typecheck` and never run, as no test file imports it.
+// Checked by `nx run @muirjs/moira-mutators:typecheck` and never run, as no test file imports it.
 import type { NodePath, types } from '@babel/core';
 
 import type { MuirMoiraMutatorsBabelMutator } from '../src/babel-mutator.ts';

@@ -46,7 +46,7 @@ export type MuirMoiraStorybookProofReason =
   | 'overridden'
   | 'default-global';
 
-/** The proof that removing one property of a site changes nothing in any run of the site (ADR 0006). Only `sitesOf` makes one. */
+/** The proof that removing one property of a site changes nothing in any run of the site (ADR 0006). Only `muirMoiraStorybookSitesOf` makes one. */
 class MuirMoiraStorybookProven {
   readonly #property: object;
   readonly #reason: MuirMoiraStorybookProofReason;
