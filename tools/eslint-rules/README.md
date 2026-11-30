@@ -14,7 +14,9 @@ Rules, which `eslint.config.mjs` turns on:
 Checks, run as its tests:
 
 - `stryker-configs.test.ts`: every Stryker config in the workspace fails below a score of 100, mutates only its
-  listed files, writes its reports by name, and has its rows in the CI mutation matrix.
+  listed files and writes its reports by name, and every job of `ci.yml` stops within 15 minutes.
+- `mutation-matrix.test.ts`: the CI mutation matrix runs every Stryker config, the shards of a config mutate each of
+  its files once, and each line-range cut falls between two top-level statements.
 - `eslint-config.test.ts`: the guards in `eslint.config.mjs` against `.only`, against disabling the type-safety rules,
   and for `curly`.
 - `eslint-severity.test.ts`: every rule the ESLint configs turn on runs at error level.
@@ -31,7 +33,12 @@ Checks, run as its tests:
 
 Run them with `npx nx test @muirjs/eslint-rules`.
 
-Scripts that run after a mutation run:
+Scripts around a mutation run:
+
+- `mutation-matrix.cli.ts`: prints the CI mutation job's matrix as JSON, which the `plan` job in `ci.yml` runs. It
+  makes one row per Stryker config, or one per shard where `mutation-shards.json` cuts a config: that file lists
+  each shard's `mutate` patterns but the last, and the last shard takes every file of the config the others do not
+  name. To move a shard boundary or add a shard, edit `mutation-shards.json`.
 
 - `runtime-errors.cli.ts`: the RuntimeError check, which the `mutate-src` and `mutate-test-code` targets in `nx.json`
   run. It fails a mutation run whose report scored no mutant, or that holds a RuntimeError mutant that

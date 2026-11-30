@@ -41,6 +41,10 @@ leaves such mutants out of the score.
 One CI job's slice of a project's mutated files.
 _Avoid_: part
 
+**Shard cuts**:
+The `mutate` patterns of each shard of a configuration but its last, held in `mutation-shards.json`. The last shard
+takes every file of the configuration that the other shards do not name, so a new file lands in it.
+
 **Baseline**:
 The full mutation run of each configuration on every push to `main`, whose results pull requests start from.
 _Avoid_: cache

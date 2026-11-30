@@ -1,0 +1,148 @@
+{
+  "@muirjs/siryn-node-test": {
+    "src": [
+      [
+        "packages/siryn-node-test/src/options.ts",
+        "packages/siryn-node-test/src/concurrency.ts",
+        "packages/siryn-node-test/src/pool.ts",
+        "packages/siryn-node-test/src/test-filter.ts"
+      ],
+      ["packages/siryn-node-test/src/file-outcome.ts"],
+      [
+        "packages/siryn-node-test/src/run-env.ts",
+        "packages/siryn-node-test/src/hook-settings.ts"
+      ],
+      ["packages/siryn-node-test/src/runner.ts"],
+      [
+        "packages/siryn-node-test/src/file-run.ts",
+        "packages/siryn-node-test/src/run-files.ts"
+      ],
+      ["packages/siryn-node-test/src/record.ts:1-204"],
+      ["packages/siryn-node-test/src/record.ts:205-99999"],
+      ["packages/siryn-node-test/src/process-end.ts:1-54"],
+      [
+        "packages/siryn-node-test/src/process-end.ts:55-99999",
+        "packages/siryn-node-test/src/guards.ts",
+        "packages/siryn-node-test/src/watchdog.ts",
+        "packages/siryn-node-test/src/reporter.ts"
+      ],
+      [
+        "packages/siryn-node-test/src/hook-core.ts",
+        "packages/siryn-node-test/src/wrap.ts"
+      ],
+      [
+        "packages/siryn-node-test/src/dirs.ts",
+        "packages/siryn-node-test/src/worker-copy.ts"
+      ],
+      [
+        "packages/siryn-node-test/src/node-options.ts",
+        "packages/siryn-node-test/src/hook.ts",
+        "packages/siryn-node-test/src/dry-run-store.ts"
+      ],
+      [
+        "packages/siryn-node-test/src/start-up.ts",
+        "packages/siryn-node-test/src/coverage.ts"
+      ]
+    ]
+  },
+  "@muirjs/moira-storybook": {
+    "src": [
+      ["packages/moira-storybook/src/csf.ts:1-189"],
+      ["packages/moira-storybook/src/csf.ts:190-442"],
+      ["packages/moira-storybook/src/csf.ts:443-612"],
+      ["packages/moira-storybook/src/csf.ts:613-99999"],
+      [
+        "packages/moira-storybook/src/names-read-elsewhere.ts",
+        "packages/moira-storybook/src/bindings.ts",
+        "packages/moira-storybook/src/is-record.ts"
+      ],
+      ["packages/moira-storybook/src/following-checks.ts"],
+      ["packages/moira-storybook/src/interactions.ts"],
+      [
+        "packages/moira-storybook/src/scope.ts:1-193",
+        "packages/moira-storybook/src/played-stories.ts"
+      ],
+      [
+        "packages/moira-storybook/src/scope.ts:194-99999",
+        "packages/moira-storybook/src/object-value.ts"
+      ],
+      [
+        "packages/moira-storybook/src/sites.ts",
+        "packages/moira-storybook/src/initial-globals.ts"
+      ],
+      ["packages/moira-storybook/src/user-event-origin.ts"],
+      ["packages/moira-storybook/src/reset-setting.ts"],
+      ["packages/moira-storybook/src/csf-nodes.ts"],
+      ["packages/moira-storybook/src/stub-shape.ts"],
+      [
+        "packages/moira-storybook/src/node-tree.ts",
+        "packages/moira-storybook/src/stryker-record.ts"
+      ]
+    ]
+  },
+  "@muirjs/proteus-react": {
+    "src": [
+      [
+        "packages/proteus-react/src/mutators.ts",
+        "packages/proteus-react/src/install.ts",
+        "packages/proteus-react/src/span-swap.ts"
+      ]
+    ]
+  },
+  "@muirjs/proteus-playwright": {
+    "src": [
+      [
+        "packages/proteus-playwright/src/request-url.ts",
+        "packages/proteus-playwright/src/statement-removal.ts",
+        "packages/proteus-playwright/src/request-data.ts"
+      ]
+    ]
+  },
+  "@muirjs/siryn-playwright": {
+    "src": [
+      [
+        "packages/siryn-playwright/src/muir-siryn-playwright-test-runner.ts:1-678",
+        "packages/siryn-playwright/src/survivor-traces.ts"
+      ],
+      [
+        "packages/siryn-playwright/src/muir-siryn-playwright-test-runner.ts:679-99999",
+        "packages/siryn-playwright/src/server-checks.ts"
+      ],
+      [
+        "packages/siryn-playwright/src/playwright-internals.ts",
+        "packages/siryn-playwright/src/traces-index.ts"
+      ],
+      [
+        "packages/siryn-playwright/src/timeouts.ts",
+        "packages/siryn-playwright/src/server-hook.ts"
+      ],
+      [
+        "packages/siryn-playwright/src/run-result.ts",
+        "packages/siryn-playwright/src/temp-root.ts"
+      ],
+      [
+        "packages/siryn-playwright/src/server-run-switch.ts",
+        "packages/siryn-playwright/src/server-protocol.ts",
+        "packages/siryn-playwright/src/port-watch.ts"
+      ],
+      [
+        "packages/siryn-playwright/src/worker-hook.ts",
+        "packages/siryn-playwright/src/server-ports.ts"
+      ],
+      [
+        "packages/siryn-playwright/src/protocol.ts",
+        "packages/siryn-playwright/src/muir-siryn-playwright-runner-options-with-stryker-options.ts"
+      ]
+    ]
+  },
+  "e2e": {
+    "src": [
+      ["e2e/src/oss/run.ts", "e2e/src/exec.ts", "e2e/src/oss/parts.ts"],
+      [
+        "e2e/src/oss/sampler.ts",
+        "e2e/src/fixture.ts",
+        "e2e/src/oss/verdicts.ts"
+      ]
+    ]
+  }
+}

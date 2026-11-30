@@ -9,6 +9,7 @@
       "{workspaceRoot}/eslint.config.mjs",
       "{workspaceRoot}/packages/*/eslint.config.mjs",
       "{workspaceRoot}/.github/workflows/ci.yml",
+      "{workspaceRoot}/mutation-shards.json",
       "{workspaceRoot}/packages/*/src/**/*.ts",
       "{workspaceRoot}/packages/*/README.md",
       "{workspaceRoot}/packages/*/test/synthetic/**/*",
