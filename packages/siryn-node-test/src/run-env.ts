@@ -7,6 +7,7 @@ import {
 } from '@stryker-mutator/api/core';
 import type { MutantActivation } from '@stryker-mutator/api/test-runner';
 
+import { muirSirynNodeTestEncodeHookSettings } from './hook-settings.ts';
 import {
   muirSirynNodeTestEnvNames,
   muirSirynNodeTestNamesFile,
@@ -80,6 +81,12 @@ export function muirSirynNodeTestRunEnv({
     INSTRUMENTER_CONSTANTS.ACTIVE_MUTANT_ENV_VARIABLE,
     ...Object.values(muirSirynNodeTestEnvNames),
   ]);
+  // At runtime activation the hook activates the mutant once the tests start, so module-level code runs unmutated.
+  // Stryker names whole test files in the filter only for a mutant that runs every test, as a static mutant under
+  // --testFiles does, yet asks for runtime activation; such a mutant must be active from the start.
+  const runtime =
+    run.mutantActivation === 'runtime' &&
+    !muirSirynNodeTestNamesFile(run.testFilter, file);
   const env: NodeJS.ProcessEnv & { NODE_OPTIONS: string } = {
     ...Object.fromEntries(
       Object.entries(base).filter(([key]) => !runState.has(key)),
@@ -88,11 +95,21 @@ export function muirSirynNodeTestRunEnv({
     NODE_OPTIONS: [`--import ${JSON.stringify(hookUrl)}`, ...nodeOptions].join(
       ' ',
     ),
-    [muirSirynNodeTestEnvNames.out]: outDir,
-    [muirSirynNodeTestEnvNames.file]: file,
-    [muirSirynNodeTestEnvNames.dryRun]: String(run.dryRun),
-    // The hook ends the file's process group once its parent is no longer this process.
-    [muirSirynNodeTestEnvNames.runner]: String(process.pid),
+    ...muirSirynNodeTestEncodeHookSettings({
+      outDir,
+      file,
+      dryRun: run.dryRun,
+      // The hook ends the file's process group once its parent is no longer this process.
+      runnerPid: process.pid,
+      activeMutant: runtime ? run.activeMutant : undefined,
+      hitLimit: run.hitLimit,
+      memoryLimitMB,
+      heldOpenMs,
+      filterFile: run.testFilter ? filterFile : undefined,
+      // The dry run must run every test to collect each one's coverage.
+      bail: !run.dryRun && !run.disableBail,
+      stallMs: run.dryRun ? undefined : stallMs,
+    }),
     // os.tmpdir() reads TMPDIR first on POSIX and TEMP first on Windows, then TMP.
     TMPDIR: tmpDir,
     TEMP: tmpDir,
@@ -103,43 +120,8 @@ export function muirSirynNodeTestRunEnv({
     env['NODE_COMPILE_CACHE'] = cacheDir;
   }
 
-  // At runtime activation the hook activates the mutant once the tests start, so module-level code runs unmutated.
-  // Stryker names whole test files in the filter only for a mutant that runs every test, as a static mutant under
-  // --testFiles does, yet asks for runtime activation; such a mutant must be active from the start.
-  if (run.activeMutant !== undefined) {
-    const runtime =
-      run.mutantActivation === 'runtime' &&
-      !muirSirynNodeTestNamesFile(run.testFilter, file);
-    env[
-      runtime
-        ? muirSirynNodeTestEnvNames.activeMutant
-        : INSTRUMENTER_CONSTANTS.ACTIVE_MUTANT_ENV_VARIABLE
-    ] = run.activeMutant;
-  }
-
-  if (run.hitLimit !== undefined) {
-    env[muirSirynNodeTestEnvNames.hitLimit] = String(run.hitLimit);
-  }
-
-  if (memoryLimitMB !== undefined) {
-    env[muirSirynNodeTestEnvNames.memoryLimit] = String(memoryLimitMB);
-  }
-
-  if (heldOpenMs !== undefined) {
-    env[muirSirynNodeTestEnvNames.heldOpen] = String(heldOpenMs);
-  }
-
-  if (run.testFilter) {
-    env[muirSirynNodeTestEnvNames.filter] = filterFile;
-  }
-
-  // The dry run must run every test to collect each one's coverage.
-  if (!run.dryRun && !run.disableBail) {
-    env[muirSirynNodeTestEnvNames.bail] = 'true';
-  }
-
-  if (!run.dryRun && stallMs !== undefined) {
-    env[muirSirynNodeTestEnvNames.stall] = String(stallMs);
+  if (run.activeMutant !== undefined && !runtime) {
+    env[INSTRUMENTER_CONSTANTS.ACTIVE_MUTANT_ENV_VARIABLE] = run.activeMutant;
   }
 
   return env;

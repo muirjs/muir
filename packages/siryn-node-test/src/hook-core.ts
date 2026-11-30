@@ -5,6 +5,10 @@ import { fileURLToPath } from 'node:url';
 import type { InstrumenterContext, Position } from '@stryker-mutator/api/core';
 
 import {
+  muirSirynNodeTestParseFilter,
+  muirSirynNodeTestTakeHookSettings,
+} from './hook-settings.ts';
+import {
   muirSirynNodeTestAfterHookId,
   muirSirynNodeTestEnvNames,
   muirSirynNodeTestHeldOpenMs,
@@ -159,54 +163,42 @@ export function muirSirynNodeTestWritesAllowed(
   return permission?.has('fs.write', dir) !== false;
 }
 
-function parseFilter(file: string, json: string): Set<string> {
-  const ids: unknown = JSON.parse(json);
-
-  if (
-    !Array.isArray(ids) ||
-    !ids.every((id): id is string => typeof id === 'string')
-  ) {
-    throw new Error(
-      `The test filter ${file} (${muirSirynNodeTestEnvNames.filter}) holds no JSON array of test ids: ${json}`,
-    );
-  }
-
-  return new Set(ids);
-}
-
-/** The pid in `value`, or undefined when it holds none. */
-function parsePid(value: string | undefined): number | undefined {
-  const pid = Number(value);
-
-  return pid > 0 ? pid : undefined;
-}
-
 export function muirSirynNodeTestInstall(
   deps: MuirSirynNodeTestHookDependencies,
 ): boolean {
-  const outDir = deps.env[muirSirynNodeTestEnvNames.out];
-
-  if (!outDir || deps.global[muirSirynNodeTestInstalled]) {
+  if (deps.global[muirSirynNodeTestInstalled]) {
     return false;
   }
 
+  const settings = muirSirynNodeTestTakeHookSettings(deps.env);
+
+  if (!settings) {
+    return false;
+  }
+
+  const {
+    outDir,
+    file: testFile,
+    dryRun,
+    runnerPid,
+    hitLimit,
+    memoryLimitMB,
+    bail,
+  } = settings;
   deps.global[muirSirynNodeTestInstalled] = true;
   const started = deps.now();
   const ns = (deps.global.__stryker__ ??= {});
-  const hitLimit = Number(deps.env[muirSirynNodeTestEnvNames.hitLimit]);
 
-  if (hitLimit > 0) {
+  if (hitLimit !== undefined) {
     ns.hitLimit = hitLimit;
     ns.hitCount = 0;
   }
 
-  const memoryLimit = Number(deps.env[muirSirynNodeTestEnvNames.memoryLimit]);
-
-  if (memoryLimit > 0 && deps.canWatchMemory) {
+  if (memoryLimitMB !== undefined && deps.canWatchMemory) {
     const { NODE_COMPILE_CACHE: compileCache } = deps.env;
     deps.global[muirSirynNodeTestWatchdog] = deps.watchMemory({
       workerData: {
-        limitMB: memoryLimit,
+        limitMB: memoryLimitMB,
         recordPath: join(
           outDir,
           muirSirynNodeTestMemoryRecordName(deps.pid, deps.nonce),
@@ -237,15 +229,6 @@ export function muirSirynNodeTestInstall(
     }
   }
 
-  const bail = deps.env[muirSirynNodeTestEnvNames.bail] === 'true';
-  const dryRun = deps.env[muirSirynNodeTestEnvNames.dryRun] === 'true';
-  const stallMs = Number(deps.env[muirSirynNodeTestEnvNames.stall]);
-  Reflect.deleteProperty(deps.env, muirSirynNodeTestEnvNames.bail);
-  Reflect.deleteProperty(deps.env, muirSirynNodeTestEnvNames.stall);
-  const testFile = deps.env[muirSirynNodeTestEnvNames.file];
-  Reflect.deleteProperty(deps.env, muirSirynNodeTestEnvNames.file);
-  const runnerPid = parsePid(deps.env[muirSirynNodeTestEnvNames.runner]);
-  Reflect.deleteProperty(deps.env, muirSirynNodeTestEnvNames.runner);
   const tests: MuirSirynNodeTestRecordedTest[] = [];
   const currentTests = muirSirynNodeTestCurrentTests({
     ns,
@@ -266,9 +249,8 @@ export function muirSirynNodeTestInstall(
       (hook) => {
         Reflect.apply(nodeTest.after, nodeTest, [hook]);
       },
-      Number(deps.env[muirSirynNodeTestEnvNames.heldOpen]) ||
-        muirSirynNodeTestHeldOpenMs,
-      stallMs,
+      settings.heldOpenMs ?? muirSirynNodeTestHeldOpenMs,
+      settings.stallMs,
     );
     end = ends;
     // A call site names its file by URL in an ES module and by path otherwise.
@@ -292,10 +274,11 @@ export function muirSirynNodeTestInstall(
       recordEvent(event);
       ends.reported(event);
     };
-    const filterFile = deps.env[muirSirynNodeTestEnvNames.filter];
-    const filter = filterFile
-      ? parseFilter(filterFile, deps.readFile(filterFile))
-      : undefined;
+    const { filterFile } = settings;
+    const filter =
+      filterFile === undefined
+        ? undefined
+        : muirSirynNodeTestParseFilter(filterFile, deps.readFile(filterFile));
     const wrapped = muirSirynNodeTestWrapNodeTest({
       ns,
       testFile,
@@ -306,7 +289,7 @@ export function muirSirynNodeTestInstall(
         deps.execArgv,
         deps.env['NODE_OPTIONS'],
       ),
-      activeMutant: deps.env[muirSirynNodeTestEnvNames.activeMutant],
+      activeMutant: settings.activeMutant,
       env: deps.env,
       positions,
       // A source map can point at another file, such as `src/` for a test in `dist/`; the test file's own position
@@ -425,7 +408,7 @@ export function muirSirynNodeTestEnding(
   tests: MuirSirynNodeTestRecordedTest[],
   rootAfter: (hook: () => void) => void,
   graceMs: number,
-  stallMs: number,
+  stallMs: number | undefined,
 ): Ending {
   let enqueuedTopLevel = 0;
   // Stryker disable next-line MuirProteusJsNumericLiteral: equivalent, as the count is only compared with an earlier read of itself
@@ -492,8 +475,7 @@ export function muirSirynNodeTestEnding(
     armOnceSettled();
   };
 
-  // setTimeout fires at once for a delay it cannot hold.
-  if (Number.isInteger(stallMs) && stallMs > 0 && stallMs <= 2 ** 31 - 1) {
+  if (stallMs !== undefined) {
     deps.onBeforeExit(() => {
       const since = results;
       deps.later(() => {

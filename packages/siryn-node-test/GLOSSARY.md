@@ -24,6 +24,12 @@ _Avoid_: descendant, spawned process, child
 The runner's module that every process of a file run loads before its own code.
 _Avoid_: preload, loader
 
+**Hook settings**:
+What the runner tells the hook about a file run through the environment: where to write process records, the test
+file, the run's mutant, limits and test filter. The main process takes the ones that only it reads out of the
+environment, so the started processes see only the rest.
+_Avoid_: env protocol, hook options
+
 **Process record**:
 What one process or thread of a file run writes down about the tests it ran, the mutants it reached and its lifetime.
 _Avoid_: results file, record file
