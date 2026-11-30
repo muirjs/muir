@@ -292,6 +292,37 @@ export const A = { ...Base, args: { g: fn().mockReturnValue(1) } };`,
     assert.deepEqual(verdicts, ['kept']);
   });
 
+  it('reads the settings a story takes from a static member of a local object', () => {
+    const verdicts = verdictsOf(
+      `export default {};
+const Base = { parameters: { test: { restoreMocks: false } } };
+export const A = { parameters: Base.parameters, args: { g: fn().mockReturnValue(1) } };`,
+    );
+
+    assert.deepEqual(verdicts, ['kept']);
+  });
+
+  it('reads a computed member of a local object as unknown', () => {
+    const verdicts = verdictsOf(
+      `import { key } from './key';
+export default {};
+const Base = { parameters: { test: { restoreMocks: false } } };
+export const A = { parameters: Base[key], args: { g: fn().mockReturnValue(1) } };`,
+    );
+
+    assert.deepEqual(verdicts, ['unknown']);
+  });
+
+  it('reads a member of a local function as unknown', () => {
+    const verdicts = verdictsOf(
+      `export default {};
+function Base() {}
+export const A = { parameters: Base.parameters, args: { g: fn().mockReturnValue(1) } };`,
+    );
+
+    assert.deepEqual(verdicts, ['unknown']);
+  });
+
   it('reads parameters with a computed key as unknown', () => {
     const verdicts = verdictsOf(
       `import { key } from './key';

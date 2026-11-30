@@ -9,6 +9,7 @@ import {
   muirMoiraStorybookUnchangedBindings,
 } from './csf.ts';
 import {
+  muirMoiraStorybookKeyOf,
   muirMoiraStorybookStoryArgument,
   muirMoiraStorybookUnwrap,
 } from './csf-nodes.ts';
@@ -478,6 +479,17 @@ function evaluate(
           ? muirMoiraStorybookField(element, 'value')
           : unknownValue,
       );
+    }
+    case 'MemberExpression': {
+      const key = muirMoiraStorybookKeyOf(current);
+      const object = evaluate(
+        muirMoiraStorybookField(current, 'object'),
+        bindings,
+      );
+
+      return typeof key === 'string' && muirMoiraStorybookIsRecord(object)
+        ? member(object, key)
+        : unknownValue;
     }
     case 'ObjectExpression': {
       return spread(
