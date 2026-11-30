@@ -108,6 +108,43 @@ export async function muirSirynNodeTestRemoveCopy(
   await remove(copy.dir, log);
 }
 
+/** Where a runner's file runs work, and how the sandbox's paths and test ids read there and back. */
+export interface MuirSirynNodeTestPlace {
+  readonly cwd: string;
+  /** A path or test id of the sandbox as the file run sees it. */
+  readonly toRun: (text: string) => string;
+  /** A process record that the file run wrote, with its test ids in the sandbox. */
+  readonly fromRun: (
+    record: MuirSirynNodeTestProcessRecord,
+  ) => MuirSirynNodeTestProcessRecord;
+}
+
+/**
+ * The runner's worker copy of the sandbox, or, without one, the working directory, where paths and test ids stay as
+ * they are.
+ */
+export function muirSirynNodeTestPlace(
+  copy:
+    | (MuirSirynNodeTestSandboxCopy & { readonly sandbox: string })
+    | undefined,
+): MuirSirynNodeTestPlace {
+  if (!copy) {
+    return {
+      cwd: process.cwd(),
+      toRun: (text) => text,
+      fromRun: (record) => record,
+    };
+  }
+
+  const { sandbox, dir } = copy;
+
+  return {
+    cwd: dir,
+    toRun: (text) => muirSirynNodeTestRebase(text, sandbox, dir),
+    fromRun: (record) => muirSirynNodeTestRebaseRecord(record, dir, sandbox),
+  };
+}
+
 export function muirSirynNodeTestRebaseRecord(
   record: MuirSirynNodeTestProcessRecord,
   from: string,

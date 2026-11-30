@@ -19,6 +19,7 @@ import type { MuirSirynNodeTestProcessRecord } from '../../src/record.ts';
 import { logger } from '../runner.fixtures.ts';
 import {
   muirSirynNodeTestCopySandbox,
+  muirSirynNodeTestPlace,
   muirSirynNodeTestRebase,
   muirSirynNodeTestRebaseRecord,
   muirSirynNodeTestRemoveCopy,
@@ -266,5 +267,40 @@ describe('muirSirynNodeTestRebaseRecord', () => {
       },
       testSpans: { [`${join(sandbox, 'a.test.js')} > adds`]: span },
     });
+  });
+});
+
+describe('muirSirynNodeTestPlace', () => {
+  const sandbox = join('work', 'sandbox');
+  const dir = join('work', 'copy');
+  const record = (id: string): MuirSirynNodeTestProcessRecord => ({
+    tests: [{ id, status: 'passed', timeSpentMs: 1 }],
+  });
+
+  it('runs in the working directory without a worker copy, leaving paths and records as they are', () => {
+    const place = muirSirynNodeTestPlace(undefined);
+    const ran = record(`${join(sandbox, 'a.test.js')} > adds`);
+
+    assert.deepEqual(
+      [place.cwd, place.toRun(join(sandbox, 'a.test.js')), place.fromRun(ran)],
+      [process.cwd(), join(sandbox, 'a.test.js'), ran],
+    );
+  });
+
+  it("runs in the worker copy, moving the sandbox's paths there and the records' test ids back", () => {
+    const place = muirSirynNodeTestPlace({ sandbox, dir, links: [] });
+
+    assert.deepEqual(
+      [
+        place.cwd,
+        place.toRun(join(sandbox, 'a.test.js')),
+        place.fromRun(record(`${join(dir, 'a.test.js')} > adds`)),
+      ],
+      [
+        dir,
+        join(dir, 'a.test.js'),
+        record(`${join(sandbox, 'a.test.js')} > adds`),
+      ],
+    );
   });
 });

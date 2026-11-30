@@ -34,11 +34,7 @@ import {
   type MuirSirynNodeTestRunOptions,
 } from './run-env.ts';
 import { muirSirynNodeTestFilterWithin } from './test-filter.ts';
-import {
-  muirSirynNodeTestRebase,
-  muirSirynNodeTestRebaseRecord,
-  type MuirSirynNodeTestSandboxCopy,
-} from './worker-copy.ts';
+import type { MuirSirynNodeTestPlace } from './worker-copy.ts';
 
 // .ts from the source, .js from the build.
 const reporterUrl = pathToFileURL(
@@ -53,10 +49,8 @@ export interface MuirSirynNodeTestDeadline {
 
 /** What every file run of one test runner shares. */
 export interface MuirSirynNodeTestFileRunContext {
-  /** The sandbox and the runner's copy of it, in which its test files run, under experimentalWorkerCopy. */
-  readonly copy:
-    | (MuirSirynNodeTestSandboxCopy & { readonly sandbox: string })
-    | undefined;
+  /** Where the test files run: the working directory, or the runner's worker copy. */
+  readonly place: MuirSirynNodeTestPlace;
   /** muirSirynNodeTest.nodeArgs without reporters. */
   readonly nodeArgs: readonly string[];
   /** The runner's own compile cache directory, when the environment names none. */
@@ -74,7 +68,7 @@ export interface MuirSirynNodeTestFileRunContext {
  */
 export async function muirSirynNodeTestRunFile(
   {
-    copy,
+    place,
     nodeArgs,
     cacheDir,
     stallMs,
@@ -96,18 +90,10 @@ export async function muirSirynNodeTestRunFile(
     mkdirSync(outDir);
     mkdirSync(tmpDir);
     const nodeOptions = muirSirynNodeTestConsumerNodeOptions(process.env);
-    const runAs = copy
-      ? muirSirynNodeTestRebase(file, copy.sandbox, copy.dir)
-      : file;
-    const runFor: MuirSirynNodeTestRunOptions =
-      copy && !run.dryRun
-        ? {
-            ...run,
-            testFilter: run.testFilter?.map((id) =>
-              muirSirynNodeTestRebase(id, copy.sandbox, copy.dir),
-            ),
-          }
-        : run;
+    const runAs = place.toRun(file);
+    const runFor: MuirSirynNodeTestRunOptions = run.dryRun
+      ? run
+      : { ...run, testFilter: run.testFilter?.map(place.toRun) };
     const filterFile = join(runDir, 'filter.json');
 
     if (runFor.testFilter) {
@@ -132,14 +118,15 @@ export async function muirSirynNodeTestRunFile(
     });
     const fileArgs = [...nodeArgs, file];
     const args = [`--test-reporter=${reporterUrl}`, ...nodeArgs, runAs];
-    const cwd = copy?.dir ?? process.cwd();
 
     if (log.isDebugEnabled()) {
-      log.debug(`Running: \`${muirSirynNodeTestNodeCommand(args)}\` in ${cwd}`);
+      log.debug(
+        `Running: \`${muirSirynNodeTestNodeCommand(args)}\` in ${place.cwd}`,
+      );
     }
 
     const child = spawn(process.execPath, args, {
-      cwd,
+      cwd: place.cwd,
       env,
       // stdin an open pipe that never ends, as node --test gives each test file: on an ended stdin, a test that hands
       // process.stdin to a subprocess can wait forever.
@@ -175,14 +162,12 @@ export async function muirSirynNodeTestRunFile(
       .filter(muirSirynNodeTestIsRecordName)
       .flatMap((name) => {
         try {
-          const record = muirSirynNodeTestParseRecord(
-            readFileSync(join(outDir, name), 'utf8'),
-          );
-
           return [
-            copy
-              ? muirSirynNodeTestRebaseRecord(record, copy.dir, copy.sandbox)
-              : record,
+            place.fromRun(
+              muirSirynNodeTestParseRecord(
+                readFileSync(join(outDir, name), 'utf8'),
+              ),
+            ),
           ];
         } catch (error) {
           // muirSirynNodeTestWriteRecord leaves a whole record or none, so this is a file that something else wrote at a record's

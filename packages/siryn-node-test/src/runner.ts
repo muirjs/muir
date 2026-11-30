@@ -77,6 +77,7 @@ import {
 import { muirSirynNodeTestFilesFor } from './test-filter.ts';
 import {
   muirSirynNodeTestCopySandbox,
+  muirSirynNodeTestPlace,
   muirSirynNodeTestRemoveCopy,
   type MuirSirynNodeTestSandboxCopy,
 } from './worker-copy.ts';
@@ -334,7 +335,7 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
 
   #fileRunContext(): MuirSirynNodeTestFileRunContext {
     return {
-      copy: this.#copy,
+      place: muirSirynNodeTestPlace(this.#copy),
       nodeArgs: this.#nodeArgs,
       cacheDir: this.#cacheDir,
       stallMs: this.#stallMs,

@@ -37,6 +37,7 @@ import {
 } from '../src/file-run.ts';
 import type { MuirSirynNodeTestOptions } from '../src/options.ts';
 import { MuirSirynNodeTestTestRunner } from '../src/runner.ts';
+import { muirSirynNodeTestPlace } from '../src/worker-copy.ts';
 
 export const activeMutant = INSTRUMENTER_CONSTANTS.ACTIVE_MUTANT_ENV_VARIABLE;
 export const hookUrl = pathToFileURL(
@@ -185,7 +186,7 @@ export function fileRunContext(
   context: Partial<MuirSirynNodeTestFileRunContext> = {},
 ): MuirSirynNodeTestFileRunContext {
   return {
-    copy: undefined,
+    place: muirSirynNodeTestPlace(undefined),
     nodeArgs: [],
     cacheDir: undefined,
     stallMs: 5000,
