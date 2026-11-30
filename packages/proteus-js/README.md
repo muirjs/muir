@@ -108,7 +108,9 @@ Stryker's `CallExpression` removal of a call statement, removes a statement only
 `MuirProteusJsNumericLiteral` drops its mutants of a literal that another mutator also mutates, so a mutator of a
 site takes precedence, such as `MuirProteusNodeTimerDelay` on the delay of `setTimeout(f, 10)` or
 `MuirProteusNodeExitCode` on `process.exitCode = 1`. An assigned number keeps the two `MuirProteusJsNumericLiteral`
-mutants, so `x = 1;` gets those and no removal.
+mutants, so `x = 1;` gets those and no removal. So does an integer argument of a call statement: with
+`MuirProteusJsNumericLiteral` on, `retry(3);` gets its two mutants and loses Stryker's `CallExpression` removal, which
+it had with the mutator off.
 A mutant of a nearby node can still behave the same: `x > 2` moved to `x > 1` acts like Stryker's `x >= 2` for
 integers, and without the Node.js mutators `setTimeout(f, 0)` gets delays of 1 and -1, which Node.js runs like 0.
 
