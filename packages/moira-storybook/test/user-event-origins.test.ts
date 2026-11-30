@@ -191,6 +191,12 @@ const originCases: readonly KindCase[] = [
   },
   {
     title:
+      "a click on userEvent imported under another name from '@testing-library/user-event' is a user-event 14 click",
+    source: `import { userEvent as ue } from '@testing-library/user-event';\n${inPlay("await ue.click(canvas.getByRole('button'));")}`,
+    expect: ['userEvent click userEvent14'],
+  },
+  {
+    title:
       "a click on the default import of '@testing-library/user-event' under another name is a user-event 14 click",
     source: `import ue from '@testing-library/user-event';\n${inPlay("await ue.click(canvas.getByRole('button'));")}`,
     expect: ['userEvent click userEvent14'],

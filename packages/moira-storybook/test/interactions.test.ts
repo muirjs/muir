@@ -293,6 +293,12 @@ const kindCases: readonly KindCase[] = [
     expect: ['userEvent click userEvent14 arrowBody'],
   },
   {
+    title:
+      'a click in the computed key of a method stands in no statement, so it is no interaction',
+    source: inPlay('({ [userEvent.click(button)]() {} });'),
+    expect: [],
+  },
+  {
     title: 'a new expression of a user-event method is no interaction',
     source: inPlay('new userEvent.click(button);'),
     expect: [],
@@ -384,6 +390,13 @@ const kindCases: readonly KindCase[] = [
     source:
       'async function setup({ userEvent }) {\n  await userEvent.click(button);\n}\nexport default {\n  [`beforeEach`]: setup,\n};\n',
     expect: ['userEvent click unproven inHook'],
+  },
+  {
+    title:
+      'an interaction in a function given under a template literal key with an expression stands in no hook, as only running the file gives the key',
+    source:
+      "async function setup({ userEvent }) {\n  await userEvent.click(button);\n}\nexport default {\n  [`beforeEach${''}`]: setup,\n};\n",
+    expect: ['userEvent click unproven'],
   },
   {
     title:

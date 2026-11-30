@@ -148,6 +148,16 @@ describe('playedStories', () => {
     assert.equal(story?.play, 'unknown');
   });
 
+  it("gives an unknown play with no play under it to a story whose play and whose meta's play only spreads of imported objects may set", () => {
+    const [story] = played(
+      "import { Base, Shared } from './shared';",
+      "export default { title: 'a/b', ...Base };",
+      'export const A = { ...Shared };',
+    );
+
+    assert.equal(story?.play, 'unknown');
+  });
+
   it('tells both unknown plays from a play the file reads', () => {
     assert.deepEqual(
       played(

@@ -35,6 +35,21 @@ describe('sitesOf', () => {
     );
   });
 
+  it('proves no property overridden that a later spread it cannot resolve may or may not replace', () => {
+    assert.deepEqual(
+      muirMoiraStorybookSitesOf(
+        bodyOf(
+          "import { shared } from './shared';",
+          "export default { title: 'a/b' };",
+          "export const A = { args: { label: 'a', ...shared }, play: async () => {} };",
+        ),
+        'args',
+        'Button.stories.ts',
+      ).map(({ proofs }) => proofs.map(({ reason }) => reason)),
+      [[]],
+    );
+  });
+
   it('proves nothing in a file that imports itself, as a write through the import changes what a story runs with', () => {
     assert.deepEqual(
       muirMoiraStorybookSitesOf(

@@ -312,6 +312,19 @@ export { extras };`,
     assert.deepEqual(verdicts, ['unknown']);
   });
 
+  it('reads a factory story made by .story() with no argument as unknown', () => {
+    const verdicts = verdictsOf(
+      `import preview from '../.storybook/preview';
+const meta = preview.meta({
+  parameters: { test: { restoreMocks: false } },
+  args: { g: fn().mockReturnValue(1) },
+});
+export const A = meta.story();`,
+    );
+
+    assert.deepEqual(verdicts, ['unknown']);
+  });
+
   it('leaves a non-factory export of a CSF factory file out of the stories', () => {
     const verdicts = verdictsOf(
       `import preview from '../.storybook/preview';

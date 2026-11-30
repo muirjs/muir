@@ -352,6 +352,25 @@ const followingCases: readonly FollowingCase[] = [
   },
   {
     title:
+      'the window ends by maybe at a loop that holds an interaction, which is no step call',
+    source: inPlay(
+      'await userEvent.click(open);',
+      'expect(args.onOpen).toHaveBeenCalled();',
+      'for (const button of buttons) {',
+      '  await userEvent.click(button);',
+      '}',
+    ),
+    expect: [
+      {
+        checks: ['expect'],
+        end: 'maybe',
+        copy: 'expect(args.onOpen).toHaveBeenCalled();',
+      },
+      { checks: [], end: 'none' },
+    ],
+  },
+  {
+    title:
       'a statement holds no interaction in a function that is not given to a step or waitFor call',
     source: inPlay(
       'await userEvent.click(open);',

@@ -89,6 +89,20 @@ describe('csfFile written', () => {
     );
   });
 
+  it('holds the options a .test() call names when a spread fills its later arguments, which Storybook does not tell', () => {
+    assert.equal(
+      writtenNames(
+        "import preview from '../.storybook/preview';",
+        'const meta = preview.meta({});',
+        'export const Primary = meta.story({});',
+        'const options = { args: { a: 1 } };',
+        'const rest = [async () => {}];',
+        "Primary.test('t', options, ...rest);",
+      ).includes('options'),
+      true,
+    );
+  });
+
   it('leaves out the base story of an .extend() call', () => {
     assert.equal(
       writtenNames(
@@ -397,6 +411,19 @@ describe('mayImportItself', () => {
 });
 
 describe('csfFile readByOtherObjects', () => {
+  it('leaves out a story that another story spreads whole', () => {
+    assert.deepEqual(
+      [
+        ...fileOf(
+          "export default { title: 'a/b' };",
+          'export const A = { args: { a: 1 } };',
+          'export const B = { ...A, name: "b" };',
+        ).readByOtherObjects,
+      ],
+      [],
+    );
+  });
+
   it('keeps the same-as-below proof of a story that only its own object names when the file loads', () => {
     assert.deepEqual(
       muirMoiraStorybookSitesOf(
@@ -408,6 +435,20 @@ describe('csfFile readByOtherObjects', () => {
         'Button.stories.ts',
       ).map(({ proofs }) => proofs.map(({ reason }) => reason)),
       [['same-as-below'], []],
+    );
+  });
+});
+
+describe('csfFile stories', () => {
+  it('gives a factory story no .test() children without the story index, which alone lists them', () => {
+    assert.deepEqual(
+      fileOf(
+        "import preview from '../.storybook/preview';",
+        'const meta = preview.meta({});',
+        'export const Primary = meta.story({});',
+        "Primary.test('t', async () => {});",
+      ).stories.map(({ children }) => children),
+      [[]],
     );
   });
 });
