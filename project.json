@@ -1,12 +1,17 @@
 {
   "$schema": "node_modules/nx/schemas/project-schema.json",
+  "tags": ["type:tool"],
   "targets": {
     "lint": {
-      "command": "eslint *.mjs",
+      "command": "eslint *.mjs oss",
       "options": { "cwd": "{projectRoot}" },
       "cache": true,
       "inputs": [
         "{projectRoot}/*.mjs",
+        "{projectRoot}/oss/**/*.ts",
+        "{projectRoot}/tsconfig.tools.json",
+        "{projectRoot}/tsconfig.node.json",
+        "{projectRoot}/tsconfig.base.json",
         "{workspaceRoot}/tools/eslint-rules/**/*",
         "eslintPlugins"
       ]

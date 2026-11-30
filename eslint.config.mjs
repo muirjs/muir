@@ -8,56 +8,6 @@ import playwright from 'eslint-plugin-playwright';
 import jsoncParser from 'jsonc-eslint-parser';
 import tseslint from 'typescript-eslint';
 
-// The workspace joins two rule sets: the node:test projects' and the Playwright and Storybook projects'. The
-// node:test projects lint through their own eslint.config.mjs, which spreads this one, so their globs are relative to
-// the project; every other project lints through this file, so the Playwright globs are relative to the root.
-const playwrightProjects = [
-  'apps/**',
-  'oss/**',
-  'tools/*.ts',
-  'tools/packed-demo/**',
-  'packages/banshee-storybook-vitest/**',
-  'packages/moira-storybook/**',
-  'packages/pixie-storybook-vite/**',
-  'packages/proteus-react/**',
-  'packages/proteus-msw/**',
-  'packages/moira-mutators/**',
-  'packages/proteus-playwright/**',
-  'packages/siryn-playwright/**',
-  'packages/shadowcat-js/**',
-  'packages/shadowcat-react/**',
-  'packages/shadowcat-storybook/**',
-  'packages/shadowcat-storybook-vitest/**',
-  'packages/shadowcat-telemetry/**',
-  'packages/proteus-storybook/**',
-  'packages/proteus-storybook-test/**',
-  'packages/test-util-ignorer-packages/**',
-  'packages/test-util-mutator-packages/**',
-];
-
-/** Limits configs to the Playwright projects: a file must match one project glob and the config's own files. */
-function inPlaywrightProjects(configs) {
-  return configs.map(({ files, ...config }) => ({
-    ...config,
-    files: playwrightProjects.flatMap((project) =>
-      files
-        ? files.map((pattern) => [
-            project,
-            ...(Array.isArray(pattern) ? pattern : [pattern]),
-          ])
-        : [project],
-    ),
-  }));
-}
-
-/** Keeps configs off the Playwright projects. */
-function outsidePlaywrightProjects(configs) {
-  return configs.map((config) => ({
-    ...config,
-    ignores: [...(config.ignores ?? []), ...playwrightProjects],
-  }));
-}
-
 function raiseWarning(level) {
   if (level === 'warn' || level === 1) {
     return 'error';
@@ -120,13 +70,27 @@ function moduleBoundaries(testUtilTags) {
   ];
 }
 
-// node:test projects
+// Most projects lint through this file, a few through their own eslint.config.mjs, which spreads this one. A glob
+// here is relative to the config ESLint loads, so a glob that must match in both starts with **/.
 
-// Relative to the config ESLint loads: the root one or a package's, which spreads this one.
-// The workspace's ESLint rules keep their tests beside them, outside src/ and test/.
-const toolTest = ['tools/eslint-rules/*.test.ts'];
-const src = ['**/src/**/*.ts', 'tools/eslint-rules/*.ts'];
-const test = ['**/test/**/*.ts', ...toolTest];
+// Tests that sit beside their source, outside src/ and test/.
+const testsBesideSource = [
+  'tools/eslint-rules/*.test.ts',
+  'tools/eslint-rules/workspace/*.test.ts',
+  'tools/*.test.ts',
+  'oss/**/*.test.ts',
+];
+// tools/*.ts and oss/ belong to tsconfig.tools.json, which the project service cannot find.
+const toolsProgram = ['tools/*.ts', 'oss/**/*.ts'];
+const src = [
+  '**/src/**/*.ts',
+  '**/src/**/*.tsx',
+  'tools/eslint-rules/*.ts',
+  ...toolsProgram,
+];
+const test = ['**/test/**/*.ts', '**/test/**/*.tsx', ...testsBesideSource];
+// A React sample that proteus-react's tests parse; no tsconfig includes it.
+const untypedSamples = ['packages/proteus-react/test/corpus/**'];
 // Code samples the mutators' tests mutate, not tests.
 const synthetic = ['**/test/synthetic/**'];
 // Consumer projects the e2e suite installs; they break workspace rules on purpose.
@@ -187,10 +151,72 @@ const undisableableRules = [
   '@typescript-eslint/no-misused-promises',
 ];
 
-const nodeTestConfigs = [
+const playwrightRecommended = playwright.configs['flat/recommended'];
+
+/**
+ * Optional peers by which a package states the versions it supports of a tool whose files it reads as source,
+ * without importing the tool.
+ */
+const versionPeers = ['msw', 'react', 'storybook', 'vitest'];
+
+function dependencyChecks(ignoredDependencies) {
+  return [
+    'error',
+    {
+      ignoredDependencies,
+      ignoredFiles: [
+        '{projectRoot}/test/**',
+        '{projectRoot}/eslint.config.{js,cjs,mjs,ts,cts,mts}',
+      ],
+    },
+  ];
+}
+
+export default withWarningsAsErrors([
+  ...nx.configs['flat/base'],
+  ...nx.configs['flat/typescript'],
+  ...nx.configs['flat/javascript'],
   {
-    linterOptions: { reportUnusedDisableDirectives: 'error' },
+    ignores: [
+      '**/dist',
+      '**/out-tsc',
+      '**/.stryker-tmp',
+      '**/vite.config.*.timestamp*',
+      '**/test-output',
+      '**/test-results',
+      ...synthetic,
+      ...e2eFixtures,
+      // Instrumented bundles that the browser tests write before each run.
+      'packages/siryn-playwright/test/**/public/*.js',
+      'packages/siryn-playwright/test/browser/load-fixture/pages/unused.js',
+    ],
   },
+  {
+    linterOptions: {
+      reportUnusedDisableDirectives: 'error',
+      reportUnusedInlineConfigs: 'error',
+    },
+  },
+  // The React, jsx-a11y and import plugins call context methods that ESLint 10 removed; fixupConfigRules restores them.
+  ...fixupConfigRules(nx.configs['flat/react']).map((config) => ({
+    ...config,
+    files: (config.files ?? ['**/*']).map((pattern) => [
+      'apps/demo-app/**',
+      pattern,
+    ]),
+  })),
+  ...fixupConfigRules({
+    files: [
+      'apps/demo-app/**/*.ts',
+      'apps/demo-app/**/*.tsx',
+      'apps/demo-app/**/*.js',
+      'apps/demo-app/**/*.jsx',
+    ],
+    // Not flatConfigs.strict whole: its plugin object differs from the package export that flat/react
+    // registers, and ESLint refuses two objects under one plugin name.
+    plugins: { 'jsx-a11y': jsxA11y },
+    rules: jsxA11y.flatConfigs.strict.rules,
+  }),
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.mjs'],
     plugins: comments.recommended.plugins,
@@ -231,23 +257,50 @@ const nodeTestConfigs = [
     },
   },
   {
+    files: [
+      '**/*.ts',
+      '**/*.tsx',
+      '**/*.cts',
+      '**/*.mts',
+      '**/*.js',
+      '**/*.jsx',
+      '**/*.cjs',
+      '**/*.mjs',
+    ],
+    rules: {
+      // Deprecated; their replacements, no-empty-object-type and no-global-assign, are on.
+      '@typescript-eslint/no-empty-interface': 'off',
+      'no-native-reassign': 'off',
+      // Object.assign({}, proven, ...) types as a Proven (T & U) without being one; a spread does not.
+      'prefer-object-spread': 'error',
+    },
+  },
+  {
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
     rules: {
       '@nx/enforce-module-boundaries': moduleBoundaries([]),
     },
   },
   {
-    files: ['test/**/*.ts'],
+    files: ['**/test/**/*.ts'],
     rules: {
       '@nx/enforce-module-boundaries': moduleBoundaries(['type:test-util']),
     },
   },
   {
-    files: ['**/*.ts', '**/*.mjs'],
+    files: ['tools/bench-playwright-runs.ts'],
+    rules: {
+      // The benchmark reads internals of the runner that the package does not export.
+      '@nx/enforce-module-boundaries': 'off',
+    },
+  },
+  {
+    files: ['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.mjs'],
     rules: { '@nx/workspace-require-windows-hide': 'error' },
   },
   {
     files: [...src, ...test],
+    ignores: untypedSamples,
     plugins: { n },
     languageOptions: {
       parserOptions: {
@@ -319,11 +372,31 @@ const nodeTestConfigs = [
     },
   },
   {
+    files: toolsProgram,
+    languageOptions: {
+      parserOptions: {
+        projectService: false,
+        project: ['tsconfig.tools.json'],
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  },
+  {
     files: src,
-    ignores: toolTest,
+    ignores: testsBesideSource,
     rules: {
       'n/no-process-exit': 'error',
       'n/no-extraneous-import': 'error',
+      // Stricter than the preset, which allows a described @ts-expect-error; type tests need one, src does not.
+      '@typescript-eslint/ban-ts-comment': [
+        'error',
+        {
+          'ts-expect-error': true,
+          'ts-ignore': true,
+          'ts-nocheck': true,
+          'ts-check': false,
+        },
+      ],
       'no-restricted-syntax': [
         'error',
         {
@@ -340,6 +413,7 @@ const nodeTestConfigs = [
   },
   {
     files: [...src, ...test],
+    ignores: untypedSamples,
     rules: {
       'no-restricted-imports': [
         'error',
@@ -364,6 +438,7 @@ const nodeTestConfigs = [
   {
     // Test rules stay off src: @muirjs/madrox-node-test's src imports node:test as a library.
     files: test,
+    ignores: untypedSamples,
     plugins: { 'node-test': nodeTest },
     rules: {
       ...nodeTest.configs.recommended.rules,
@@ -398,11 +473,11 @@ const nodeTestConfigs = [
     },
   },
   {
-    files: ['**/test/**/*.test.ts', ...toolTest],
+    files: ['**/test/**/*.test.ts', ...testsBesideSource],
     rules: { 'node-test/no-export': 'error' },
   },
   {
-    files: ['**/*.ts'],
+    files: ['**/*.ts', '**/*.tsx', '**/*.mts'],
     rules: {
       '@typescript-eslint/consistent-type-assertions': [
         'error',
@@ -411,12 +486,10 @@ const nodeTestConfigs = [
       '@typescript-eslint/no-non-null-assertion': 'error',
       // It asks for `!` in place of `as NonNullable<T>`, both of which the two rules above report.
       '@typescript-eslint/non-nullable-type-assertion-style': 'off',
-      // Deprecated in favour of no-empty-object-type, which reports the same node.
-      '@typescript-eslint/no-empty-interface': 'off',
     },
   },
   {
-    files: ['**/*.ts', '**/*.mjs'],
+    files: ['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.mjs'],
     rules: {
       // eslint-config-prettier turns it off, but 'all' never conflicts with Prettier.
       curly: ['error', 'all'],
@@ -437,181 +510,6 @@ const nodeTestConfigs = [
       ],
     },
   },
-];
-
-// Playwright and Storybook projects
-
-const playwrightRecommended = playwright.configs['flat/recommended'];
-
-/**
- * Optional peers by which a package states the versions it supports of a tool whose files it reads as source,
- * without importing the tool.
- */
-const versionPeers = ['msw', 'react', 'storybook', 'vitest'];
-
-function dependencyChecks(ignoredDependencies) {
-  return [
-    'error',
-    {
-      ignoredDependencies,
-      ignoredFiles: [
-        '{projectRoot}/test/**',
-        '{projectRoot}/eslint.config.{js,cjs,mjs,ts,cts,mts}',
-      ],
-    },
-  ];
-}
-
-const declaredType = ':matches(TSInterfaceDeclaration, TSTypeAliasDeclaration)';
-
-const typeSafetyRules = {
-  '@typescript-eslint/no-explicit-any': 'error',
-  '@typescript-eslint/switch-exhaustiveness-check': 'error',
-  '@typescript-eslint/use-unknown-in-catch-callback-variable': 'error',
-  '@typescript-eslint/no-unsafe-assignment': 'error',
-  '@typescript-eslint/no-unsafe-member-access': 'error',
-  '@typescript-eslint/no-unsafe-call': 'error',
-  '@typescript-eslint/no-unsafe-return': 'error',
-  '@typescript-eslint/no-unsafe-argument': 'error',
-  '@typescript-eslint/consistent-type-assertions': [
-    'error',
-    { assertionStyle: 'never' },
-  ],
-  '@typescript-eslint/no-non-null-assertion': 'error',
-  '@typescript-eslint/ban-ts-comment': [
-    'error',
-    {
-      'ts-expect-error': true,
-      'ts-ignore': true,
-      'ts-nocheck': true,
-      'ts-check': false,
-    },
-  ],
-  'dot-notation': 'off',
-  '@typescript-eslint/dot-notation': 'error',
-  '@typescript-eslint/naming-convention': [
-    'error',
-    {
-      selector: 'variable',
-      format: ['camelCase', 'PascalCase'],
-      custom: { regex: '^[A-Z][A-Z0-9]+$', match: false },
-    },
-    { selector: 'variable', modifiers: ['destructured'], format: null },
-    {
-      selector: 'typeParameter',
-      format: ['PascalCase'],
-      custom: { regex: '^T([A-Z][A-Za-z0-9]*)?$', match: true },
-    },
-  ],
-  'no-restricted-syntax': [
-    'error',
-    {
-      selector: `${declaredType} TSPropertySignature:not([readonly=true])`,
-      message: 'Mark the member readonly.',
-    },
-    {
-      selector: `${declaredType} TSPropertySignature :not(TSTypeOperator[operator='readonly']) > TSArrayType`,
-      message: 'Use readonly T[] or ReadonlyArray<T>.',
-    },
-    {
-      selector: `${declaredType} TSPropertySignature TSTypeReference[typeName.name='Array']`,
-      message: 'Use readonly T[] or ReadonlyArray<T>.',
-    },
-    {
-      selector:
-        ':matches(PropertyDefinition, MethodDefinition, TSParameterProperty, AccessorProperty, TSAbstractPropertyDefinition, TSAbstractMethodDefinition)[accessibility="private"]',
-      message: 'Use a # member instead of the private modifier.',
-    },
-  ],
-};
-
-const playwrightConfigs = [
-  {
-    linterOptions: {
-      reportUnusedDisableDirectives: 'error',
-      reportUnusedInlineConfigs: 'error',
-    },
-  },
-  // The React, jsx-a11y and import plugins call context methods that ESLint 10 removed; fixupConfigRules restores them.
-  ...fixupConfigRules(nx.configs['flat/react']).map((config) => ({
-    ...config,
-    files: (config.files ?? ['**/*']).map((pattern) => [
-      'apps/demo-app/**',
-      pattern,
-    ]),
-  })),
-  {
-    files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
-    rules: {
-      '@nx/enforce-module-boundaries': moduleBoundaries([]),
-    },
-  },
-  {
-    files: ['packages/*/test/**/*.ts'],
-    rules: {
-      '@nx/enforce-module-boundaries': moduleBoundaries(['type:test-util']),
-    },
-  },
-  {
-    files: [
-      '**/*.ts',
-      '**/*.tsx',
-      '**/*.cts',
-      '**/*.mts',
-      '**/*.js',
-      '**/*.jsx',
-      '**/*.cjs',
-      '**/*.mjs',
-    ],
-    rules: {
-      // Deprecated; their replacements, no-empty-object-type and no-global-assign, are on.
-      '@typescript-eslint/no-empty-interface': 'off',
-      'no-native-reassign': 'off',
-      // Object.assign({}, proven, ...) types as a Proven (T & U) without being one; a spread does not.
-      'prefer-object-spread': 'error',
-    },
-  },
-  {
-    files: ['packages/**/*.ts', 'packages/**/*.tsx'],
-    ignores: ['packages/proteus-react/test/corpus/**'],
-    languageOptions: {
-      parserOptions: {
-        projectService: true,
-        tsconfigRootDir: import.meta.dirname,
-      },
-    },
-    rules: typeSafetyRules,
-  },
-  {
-    files: ['tools/*.ts'],
-    languageOptions: {
-      parserOptions: {
-        // The project service finds only the nearest tsconfig.json; the tools belong to tsconfig.tools.json.
-        project: ['tsconfig.tools.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-    },
-    rules: typeSafetyRules,
-  },
-  {
-    files: ['tools/bench-playwright-runs.ts'],
-    rules: {
-      // The benchmark reads internals of the runner that the package does not export.
-      '@nx/enforce-module-boundaries': 'off',
-    },
-  },
-  ...fixupConfigRules({
-    files: [
-      'apps/demo-app/**/*.ts',
-      'apps/demo-app/**/*.tsx',
-      'apps/demo-app/**/*.js',
-      'apps/demo-app/**/*.jsx',
-    ],
-    // Not flatConfigs.strict whole: its plugin object differs from the package export that flat/react
-    // registers, and ESLint refuses two objects under one plugin name.
-    plugins: { 'jsx-a11y': jsxA11y },
-    rules: jsxA11y.flatConfigs.strict.rules,
-  }),
   {
     files: ['**/*.spec.ts', '**/playwright*.config.{ts,mts}'],
     ...playwrightRecommended,
@@ -638,6 +536,69 @@ const playwrightConfigs = [
       'playwright/missing-playwright-await': [
         'error',
         { includePageLocatorMethods: true },
+      ],
+    },
+  },
+  {
+    // A child script ends its own process once it has written its result, as open handles of the code it loads
+    // (Storybook's loader) would keep it alive.
+    files: ['**/*.child.ts'],
+    rules: {
+      'n/no-process-exit': 'off',
+    },
+  },
+  {
+    // These tests call a server on the IPv6 loopback address, so they skip on a machine that has none.
+    files: ['packages/siryn-playwright/test/server-hook-self-requests.test.ts'],
+    rules: {
+      'node-test/no-skip-test': 'off',
+    },
+  },
+  {
+    // These type tests spread a class instance and read the empty type that leaves, to prove it no longer passes for
+    // the class.
+    files: [
+      'packages/moira-storybook/test/resolved-object-forgery.ts',
+      'packages/proteus-storybook/test/proven-forgery.ts',
+    ],
+    rules: {
+      '@typescript-eslint/no-misused-spread': 'off',
+      '@typescript-eslint/no-generated-empty-object-type': 'off',
+    },
+  },
+  {
+    // The corpus configs load the mutators from the workspace package, which npm links but the root package.json
+    // does not list.
+    files: ['oss/*/stryker*.config.ts'],
+    rules: {
+      'n/no-extraneous-import': [
+        'error',
+        { allowModules: ['@muirjs/proteus-react'] },
+      ],
+    },
+  },
+  {
+    // The RealWorld API double reads every request body as any and mutates its state in place; typing both takes a
+    // rewrite of its handlers. Until then it lints at every other rule of the set.
+    files: ['oss/realworld-api/*.ts'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-unsafe-argument': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-return': 'off',
+      '@typescript-eslint/restrict-template-expressions': 'off',
+      '@typescript-eslint/consistent-type-assertions': 'off',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'CallExpression[callee.name=/^set(Timeout|Interval)$/][arguments.length<2]',
+          message:
+            'Pass the delay explicitly, so MuirProteusNodeTimerDelay can mutate it.',
+        },
+        ...noPrivateModifier,
       ],
     },
   },
@@ -679,27 +640,4 @@ const playwrightConfigs = [
       ]),
     },
   },
-];
-
-export default withWarningsAsErrors([
-  ...nx.configs['flat/base'],
-  ...nx.configs['flat/typescript'],
-  ...nx.configs['flat/javascript'],
-  {
-    ignores: [
-      '**/dist',
-      '**/out-tsc',
-      '**/.stryker-tmp',
-      '**/vite.config.*.timestamp*',
-      '**/test-output',
-      '**/test-results',
-      ...synthetic,
-      ...e2eFixtures,
-      // Instrumented bundles that the browser tests write before each run.
-      'packages/siryn-playwright/test/**/public/*.js',
-      'packages/siryn-playwright/test/browser/load-fixture/pages/unused.js',
-    ],
-  },
-  ...outsidePlaywrightProjects(nodeTestConfigs),
-  ...inPlaywrightProjects(playwrightConfigs),
 ]);
