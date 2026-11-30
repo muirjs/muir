@@ -147,6 +147,7 @@ Both run the same Vitest configuration.
      ignorers: ['muir-shadowcat-storybook-csf', 'muir-shadowcat-storybook-vitest'],
      muirShadowcatStorybook: { configDir: '.storybook' },
      reporters: ['clear-text', 'html', 'muir-banshee-storybook-vitest'],
+     thresholds: { break: 80 },
    };
    ```
 
@@ -172,6 +173,7 @@ Both run the same Vitest configuration.
      muirShadowcatStorybook: { configDir: '.storybook' },
      muirShadowcatStorybookCsf: { play: 'mutate' },
      reporters: ['clear-text', 'html', 'muir-banshee-storybook-vitest'],
+     thresholds: { break: 80 },
    };
    ```
 
@@ -186,6 +188,13 @@ Both run the same Vitest configuration.
    ```
 
 `appendPlugins` loads the ignorers and the reporter. It installs no mutator: only the install calls do.
+
+Stryker's `thresholds.break` defaults to none, so a run passes at any score. Run each configuration once, then set its
+`break` to the measured score, rounded down, and raise it as the score rises. The `80` above stands for that score.
+
+Both configurations mutate `.tsx` files. Add `@stryker-mutator/typescript-checker` and `checkers: ['typescript']` to
+both, so that Stryker reports a mutant that does not compile as a compile error instead of running it and counting it
+in the score.
 
 ## Point the plugins at the Storybook config folder
 
@@ -239,6 +248,13 @@ reports the mutants of the stubs the mock reset erases as Ignored. Its
 - A story without a play function or a `.test()` call gets no mutant from the Storybook mutators, also when a
   Playwright test or a visual test checks it.
 - Static story mutants run every test, so a story file with many of them makes the run slow. The report lists them.
+  Story data, such as `args`, is evaluated when the story file loads, outside any test, so its mutants are static:
+  those of `MuirProteusStorybookArgs` and of the built-in mutators alike. When static mutants take much of the run's
+  time, Stryker suggests `ignoreStatic`. With `ignoreStatic: true`, Stryker reports each static mutant that no test
+  covers as Ignored and leaves it out of the score, so the story data then adds nothing to the score. With
+  `--incremental`, Stryker does not see a test change that now kills a static mutant and keeps the earlier result
+  ([stryker-js#6119](https://github.com/stryker-mutator/stryker-js/issues/6119)). Run with `--force` after such a
+  change, and on the default branch in CI.
 - In one open-source Storybook 10 project with Vitest 4, Stryker's dry run crashed in Vite's SSR transform with
   `Cannot split a chunk that has already been edited` at an `import.meta` expression, while the same Vitest project
   passed without Stryker. The cause is not known, and it does not come from these packages. If you see this error,
