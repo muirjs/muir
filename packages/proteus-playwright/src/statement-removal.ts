@@ -1,15 +1,12 @@
-import {
-  muirMoiraMutatorsFieldOf,
-  muirMoiraMutatorsMemberNameOf,
-} from '@muirjs/moira-mutators';
+import type { NodePath, types } from '@babel/core';
 
 import {
-  muirProteusPlaywrightAncestors,
   muirProteusPlaywrightIsCall,
-  muirProteusPlaywrightIsFunctionNode,
+  muirProteusPlaywrightIsMember,
   muirProteusPlaywrightIsNamedReceiver,
   muirProteusPlaywrightIsRequestContext,
   muirProteusPlaywrightIsTestCallee,
+  muirProteusPlaywrightMemberNameOf,
   muirProteusPlaywrightRowOf,
 } from './ast.ts';
 import type { MuirProteusPlaywrightMutator } from './mutators.ts';
@@ -21,7 +18,7 @@ export interface MuirProteusPlaywrightRemovalRow {
    * Whether the method's receiver counts, or absent when any receiver does. No row takes a call on an input device or
    * a test runner global.
    */
-  readonly receiver?: (path: unknown, object: unknown) => boolean;
+  readonly receiver?: (path: NodePath, object: types.Node) => boolean;
   /** The positions that make no mutant: teardown, or setup hooks and `finally` blocks as well. */
   readonly skip: 'teardown' | 'setupAndTeardown';
 }
@@ -144,16 +141,23 @@ export function muirProteusPlaywrightRemovalMutator<const TName extends string>(
   };
 }
 
-function removalOf(path: unknown): MuirProteusPlaywrightRemovalRow | undefined {
-  const callee = muirMoiraMutatorsFieldOf(
-    awaitedCall(muirMoiraMutatorsFieldOf(path, 'node')),
-    'callee',
-  );
+function removalOf(
+  path: NodePath,
+): MuirProteusPlaywrightRemovalRow | undefined {
+  const call = awaitedCall(path.node);
 
-  if (muirMoiraMutatorsFieldOf(callee, 'type') === 'Identifier') {
-    return isNavigationFixture(path, muirMoiraMutatorsFieldOf(callee, 'name'))
-      ? navigationRow
-      : undefined;
+  if (call === undefined) {
+    return undefined;
+  }
+
+  const { callee } = call;
+
+  if (callee.type === 'Identifier') {
+    return isNavigationFixture(path, callee.name) ? navigationRow : undefined;
+  }
+
+  if (!muirProteusPlaywrightIsMember(callee)) {
+    return undefined;
   }
 
   const found = muirProteusPlaywrightRowOf(
@@ -161,173 +165,155 @@ function removalOf(path: unknown): MuirProteusPlaywrightRemovalRow | undefined {
     awaitedMethod(callee),
   );
 
-  return found?.receiver === undefined ||
-    found.receiver(path, muirMoiraMutatorsFieldOf(callee, 'object'))
+  return found?.receiver === undefined || found.receiver(path, callee.object)
     ? found
     : undefined;
 }
 
 /** The call of an `await <call>;` statement. */
-function awaitedCall(node: unknown): unknown {
-  if (muirMoiraMutatorsFieldOf(node, 'type') !== 'ExpressionStatement') {
+function awaitedCall(
+  node: types.Node,
+): types.CallExpression | types.OptionalCallExpression | undefined {
+  if (node.type !== 'ExpressionStatement') {
     return undefined;
   }
 
-  const awaited = muirMoiraMutatorsFieldOf(node, 'expression');
-  const call = muirMoiraMutatorsFieldOf(awaited, 'argument');
+  const awaited = node.expression;
 
-  return muirMoiraMutatorsFieldOf(awaited, 'type') === 'AwaitExpression' &&
-    muirProteusPlaywrightIsCall(call)
-    ? call
+  return awaited.type === 'AwaitExpression' &&
+    muirProteusPlaywrightIsCall(awaited.argument)
+    ? awaited.argument
     : undefined;
 }
 
 /** The last member of the callee, when it is a member of something that is neither an input device nor a test runner. */
-function awaitedMethod(callee: unknown): unknown {
-  const object = muirMoiraMutatorsFieldOf(callee, 'object');
+function awaitedMethod(
+  callee: types.MemberExpression | types.OptionalMemberExpression,
+): string | undefined {
+  const { object } = callee;
 
-  return !inputDevices.includes(muirMoiraMutatorsMemberNameOf(object)) &&
-    !testRunners.includes(muirMoiraMutatorsFieldOf(object, 'name'))
-    ? muirMoiraMutatorsMemberNameOf(callee)
+  return !inputDevices.includes(muirProteusPlaywrightMemberNameOf(object)) &&
+    !(object.type === 'Identifier' && testRunners.includes(object.name))
+    ? muirProteusPlaywrightMemberNameOf(callee)
     : undefined;
 }
 
 /** `name` is in the navigation fixture list and a test, hook or fixture function around `path` destructures it. */
-function isNavigationFixture(path: unknown, name: unknown): boolean {
-  if (
-    typeof name !== 'string' ||
-    !muirProteusPlaywrightNavigationFixtures().includes(name)
-  ) {
+function isNavigationFixture(path: NodePath, name: string): boolean {
+  if (!muirProteusPlaywrightNavigationFixtures().includes(name)) {
     return false;
   }
 
-  return [...muirProteusPlaywrightAncestors(path)].some(
-    (ancestor) =>
-      isFixtureFunction(ancestor) &&
-      destructures(
-        muirMoiraMutatorsFieldOf(
-          muirMoiraMutatorsFieldOf(ancestor, 'node'),
-          'params',
-        ),
-        name,
-      ),
+  return (
+    path.findParent(
+      (ancestor) =>
+        ancestor.isFunction() &&
+        isFixtureFunction(ancestor) &&
+        destructures(ancestor.node.params, name),
+    ) !== null
   );
 }
 
 /** The first of a function's `params` is an object pattern that binds `name`. */
-function destructures(params: unknown, name: string): boolean {
-  const pattern: unknown = Array.isArray(params) ? params[0] : undefined;
-  const properties = muirMoiraMutatorsFieldOf(pattern, 'properties');
+function destructures(params: types.Function['params'], name: string): boolean {
+  const [pattern] = params;
 
   return (
-    Array.isArray(properties) &&
-    properties.some(
+    pattern?.type === 'ObjectPattern' &&
+    pattern.properties.some(
       (property) =>
-        muirMoiraMutatorsFieldOf(
-          muirMoiraMutatorsFieldOf(property, 'value'),
-          'name',
-        ) === name,
+        property.type === 'ObjectProperty' &&
+        property.value.type === 'Identifier' &&
+        property.value.name === name,
     )
   );
 }
 
 /** A function that Playwright calls with fixtures: an argument of `test(...)` or `test.<x>(...)`, or a `test.extend` fixture. */
-function isFixtureFunction(path: unknown): boolean {
-  const owner = muirMoiraMutatorsFieldOf(path, 'parent');
-  const ownerPath = muirMoiraMutatorsFieldOf(path, 'parentPath');
+function isFixtureFunction(path: NodePath): boolean {
+  const { parent: owner, parentPath: ownerPath } = path;
 
   if (muirProteusPlaywrightIsCall(owner)) {
-    return muirProteusPlaywrightIsTestCallee(
-      muirMoiraMutatorsFieldOf(owner, 'callee'),
-    );
+    return muirProteusPlaywrightIsTestCallee(owner.callee);
   }
 
   const objectPath =
-    muirMoiraMutatorsFieldOf(owner, 'type') === 'ObjectProperty'
-      ? muirMoiraMutatorsFieldOf(ownerPath, 'parentPath')
-      : ownerPath;
+    owner.type === 'ObjectProperty' ? ownerPath.parentPath : ownerPath;
 
   return (
-    muirMoiraMutatorsFieldOf(
-      muirMoiraMutatorsFieldOf(objectPath, 'node'),
-      'type',
-    ) === 'ObjectExpression' &&
-    isExtendCall(muirMoiraMutatorsFieldOf(objectPath, 'parent'))
+    objectPath.node.type === 'ObjectExpression' &&
+    isExtendCall(objectPath.parent)
   );
 }
 
-function isExtendCall(node: unknown): boolean {
+function isExtendCall(node: types.Node): boolean {
   return (
     muirProteusPlaywrightIsCall(node) &&
-    muirMoiraMutatorsMemberNameOf(muirMoiraMutatorsFieldOf(node, 'callee')) ===
-      'extend'
+    muirProteusPlaywrightMemberNameOf(node.callee) === 'extend'
   );
 }
 
 function isSkipped(
-  path: unknown,
+  path: NodePath,
   skip: MuirProteusPlaywrightRemovalRow['skip'],
 ): boolean {
   const { hooks, finallyBlocks } = skipPolicies[skip];
-  const chain = [path, ...muirProteusPlaywrightAncestors(path)];
 
-  return chain.slice(1).some((current, index) => {
-    const child = muirMoiraMutatorsFieldOf(chain[index], 'node');
+  return path.getAncestry().some((child) => {
+    const current = child.parentPath;
 
     return (
-      isHookCall(muirMoiraMutatorsFieldOf(current, 'node'), hooks) ||
-      followsUse(current, child) ||
-      (finallyBlocks && isFinalizer(current, child))
+      current !== null &&
+      (isHookCall(current.node, hooks) ||
+        followsUse(current, child.node) ||
+        (finallyBlocks && isFinalizer(current.node, child.node)))
     );
   });
 }
 
-function isHookCall(node: unknown, hooks: readonly unknown[]): boolean {
+function isHookCall(node: types.Node, hooks: readonly unknown[]): boolean {
   return (
     muirProteusPlaywrightIsCall(node) &&
-    hooks.includes(
-      muirMoiraMutatorsMemberNameOf(muirMoiraMutatorsFieldOf(node, 'callee')),
-    )
+    hooks.includes(muirProteusPlaywrightMemberNameOf(node.callee))
   );
 }
 
-/** `child` is the `finally` block of the try statement at `tryPath`. */
-function isFinalizer(tryPath: unknown, child: unknown): boolean {
-  return (
-    muirMoiraMutatorsFieldOf(
-      muirMoiraMutatorsFieldOf(tryPath, 'node'),
-      'finalizer',
-    ) === child
-  );
+/** `child` is the `finally` block of the try statement `node`. */
+function isFinalizer(node: types.Node, child: types.Node): boolean {
+  return node.type === 'TryStatement' && node.finalizer === child;
 }
 
 /** `child` sits in a function body, after a statement of that body that is `await use(...)`. */
-function followsUse(blockPath: unknown, child: unknown): boolean {
-  const block = muirMoiraMutatorsFieldOf(blockPath, 'node');
-  const body = muirMoiraMutatorsFieldOf(block, 'body');
+function followsUse(blockPath: NodePath, child: types.Node): boolean {
+  const { node: block } = blockPath;
 
-  return (
-    Array.isArray(body) &&
-    muirProteusPlaywrightIsFunctionNode(
-      muirMoiraMutatorsFieldOf(
-        muirMoiraMutatorsFieldOf(blockPath, 'parentPath'),
-        'node',
-      ),
-    ) &&
-    body.slice(0, body.indexOf(child)).some(isAwaitedUse)
-  );
+  if (block.type !== 'BlockStatement' || !blockPath.parentPath.isFunction()) {
+    return false;
+  }
+
+  const { body } = block;
+
+  return body
+    .slice(
+      0,
+      body.findIndex((statement) => statement === child),
+    )
+    .some(isAwaitedUse);
 }
 
-function isAwaitedUse(statement: unknown): boolean {
-  const awaited = muirMoiraMutatorsFieldOf(statement, 'expression');
-  const call = muirMoiraMutatorsFieldOf(awaited, 'argument');
+function isAwaitedUse(statement: types.Statement): boolean {
+  if (
+    statement.type !== 'ExpressionStatement' ||
+    statement.expression.type !== 'AwaitExpression'
+  ) {
+    return false;
+  }
+
+  const call = statement.expression.argument;
 
   return (
-    muirMoiraMutatorsFieldOf(awaited, 'type') === 'AwaitExpression' &&
     muirProteusPlaywrightIsCall(call) &&
-    muirMoiraMutatorsFieldOf(
-      muirMoiraMutatorsFieldOf(call, 'callee'),
-      'name',
-    ) === 'use'
+    call.callee.type === 'Identifier' &&
+    call.callee.name === 'use'
   );
 }

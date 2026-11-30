@@ -149,6 +149,14 @@ export const routeMockCases: readonly Case[] = [
     expect: [[fulfill, '200']],
   },
   {
+    id: 'fulfill-response-getter',
+    title: 'a fulfill with a response getter makes no mutant on its status',
+    source: inRoute(
+      'const fetched = await route.fetch();\n    await route.fulfill({ get response() { return fetched; }, status: 404 });',
+    ),
+    expect: [],
+  },
+  {
     id: 'fulfill-non-object',
     title: 'a fulfill whose argument is not an object literal makes no mutant',
     source: inRoute('await route.fulfill(options);'),

@@ -1,3 +1,4 @@
+import { types } from '@babel/core';
 import {
   muirMoiraMutatorsBuiltInNames,
   muirMoiraMutatorsMarkOf,
@@ -9,25 +10,9 @@ import type {
   MuirMoiraMutatorsMutatorSets,
 } from '@muirjs/moira-mutators';
 
-import type {
-  MuirProteusPlaywrightBabelTypes,
-  MuirProteusPlaywrightInstrumenter,
-} from '../../src/install.ts';
+import type { MuirProteusPlaywrightInstrumenter } from '../../src/install.ts';
 import type { MuirProteusPlaywrightMutator } from '../../src/mutators.ts';
 import { muirProteusPlaywrightPackageName } from '../../src/package-name.ts';
-
-export const fakeTypes: MuirProteusPlaywrightBabelTypes = {
-  emptyStatement: () => ({}),
-  cloneNode: (node) => node,
-  objectExpression: () => ({}),
-  arrayExpression: () => ({}),
-  stringLiteral: () => ({}),
-  numericLiteral: () => ({}),
-  booleanLiteral: () => ({}),
-  callExpression: () => ({}),
-  memberExpression: () => ({}),
-  identifier: () => ({}),
-};
 
 export const ownMark = muirMoiraMutatorsMarkOf(
   muirProteusPlaywrightPackageName,
@@ -79,7 +64,7 @@ export function fakeInstrumenter({
   const instrumenter: MuirProteusPlaywrightInstrumenter = {
     dir: '/stryker/instrumenter',
     version,
-    types: fakeTypes,
+    types,
     allMutators,
     async instrument(files) {
       instrumented.push([...files]);

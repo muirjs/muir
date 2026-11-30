@@ -1,16 +1,12 @@
-import {
-  muirMoiraMutatorsArgumentOf,
-  muirMoiraMutatorsBindingOf,
-  muirMoiraMutatorsFieldOf,
-  muirMoiraMutatorsMemberNameOf,
-} from '@muirjs/moira-mutators';
+import type { NodePath, types } from '@babel/core';
 
 import {
-  muirProteusPlaywrightAncestors,
   muirProteusPlaywrightHasProperty,
   muirProteusPlaywrightIsCall,
+  muirProteusPlaywrightIsMember,
   muirProteusPlaywrightIsRequestContext,
   muirProteusPlaywrightIsRequestFactory,
+  muirProteusPlaywrightMemberNameOf,
 } from './ast.ts';
 import type { MuirProteusPlaywrightMutator } from './mutators.ts';
 
@@ -27,7 +23,9 @@ function isThirdParty(url: string): boolean {
 }
 
 /** A string or template literal whose text starts with an absolute URL to a host other than this machine. */
-export function muirProteusPlaywrightNamesThirdParty(node: unknown): boolean {
+export function muirProteusPlaywrightNamesThirdParty(
+  node: types.Node | undefined,
+): boolean {
   const text = urlText(node);
 
   return text !== undefined && isThirdParty(text);
@@ -44,7 +42,7 @@ export function muirProteusPlaywrightRequestUrlMutator<
     sample,
     *mutate(path, t) {
       if (
-        isCandidate(muirMoiraMutatorsFieldOf(path, 'node')) &&
+        isCandidate(path.node) &&
         (isReadUrlArgument(path) || isLoopUrl(path))
       ) {
         yield t.stringLiteral('');
@@ -54,7 +52,7 @@ export function muirProteusPlaywrightRequestUrlMutator<
 }
 
 /** A string or template literal that is not empty and does not name a third-party host. */
-function isCandidate(node: unknown): boolean {
+function isCandidate(node: types.Node): boolean {
   const text = urlText(node);
 
   return (
@@ -65,218 +63,167 @@ function isCandidate(node: unknown): boolean {
 }
 
 /** The URL argument of a GET or HEAD request call whose result is read. */
-function isReadUrlArgument(path: unknown): boolean {
-  const call = muirMoiraMutatorsFieldOf(path, 'parent');
-  const callee = muirMoiraMutatorsFieldOf(call, 'callee');
-  const method = muirMoiraMutatorsMemberNameOf(callee);
-
-  return (
-    muirMoiraMutatorsArgumentOf(call, 0) ===
-      muirMoiraMutatorsFieldOf(path, 'node') &&
-    isRequestReceiver(path, muirMoiraMutatorsFieldOf(callee, 'object')) &&
-    getMethods.includes(method) &&
-    !(method === 'fetch' && hasMethodOption(call)) &&
-    resultIsRead(muirMoiraMutatorsFieldOf(path, 'parentPath'))
-  );
-}
-
-/** An element of the array of `for (const <x> of [...])` where `<x>` is a read URL argument in the loop. */
-function isLoopUrl(path: unknown): boolean {
-  const loop = muirMoiraMutatorsFieldOf(
-    muirMoiraMutatorsFieldOf(path, 'parentPath'),
-    'parentPath',
-  );
-  const loopNode = muirMoiraMutatorsFieldOf(loop, 'node');
-  const declarations = muirMoiraMutatorsFieldOf(
-    muirMoiraMutatorsFieldOf(loopNode, 'left'),
-    'declarations',
-  );
+function isReadUrlArgument(path: NodePath): boolean {
+  const call = path.parent;
 
   if (
-    muirMoiraMutatorsFieldOf(path, 'listKey') !== 'elements' ||
-    muirMoiraMutatorsFieldOf(loopNode, 'type') !== 'ForOfStatement' ||
-    !Array.isArray(declarations)
+    !('arguments' in call) ||
+    call.arguments[0] !== path.node ||
+    !muirProteusPlaywrightIsMember(call.callee)
   ) {
     return false;
   }
 
-  const variable = muirMoiraMutatorsFieldOf(
-    muirMoiraMutatorsFieldOf(declarations[0], 'id'),
-    'name',
-  );
-  const references = muirMoiraMutatorsFieldOf(
-    muirMoiraMutatorsBindingOf(loop, variable),
-    'referencePaths',
-  );
+  const method = muirProteusPlaywrightMemberNameOf(call.callee);
 
-  return Array.isArray(references) && references.some(isReadUrlArgument);
+  return (
+    isRequestReceiver(path, call.callee.object) &&
+    getMethods.includes(method) &&
+    !(method === 'fetch' && hasMethodOption(call.arguments[1])) &&
+    resultIsRead(path.parentPath)
+  );
+}
+
+/** An element of the array of `for (const <x> of [...])` where `<x>` is a read URL argument in the loop. */
+function isLoopUrl(path: NodePath): boolean {
+  if (path.listKey !== 'elements') {
+    return false;
+  }
+
+  const loop = path.parentPath.parentPath;
+
+  if (
+    !loop.isForOfStatement() ||
+    loop.node.left.type !== 'VariableDeclaration'
+  ) {
+    return false;
+  }
+
+  const variable = loop.node.left.declarations[0]?.id;
+
+  return (
+    variable?.type === 'Identifier' &&
+    loop.scope
+      .getBinding(variable.name)
+      ?.referencePaths.some(isReadUrlArgument) === true
+  );
 }
 
 /** The text of a string literal, or of a template literal up to its first expression. */
-function urlText(node: unknown): string | undefined {
-  const type = muirMoiraMutatorsFieldOf(node, 'type');
-
-  if (type === 'StringLiteral') {
-    return String(muirMoiraMutatorsFieldOf(node, 'value'));
+function urlText(node: types.Node | undefined): string | undefined {
+  if (node?.type === 'StringLiteral') {
+    return node.value;
   }
 
-  const quasis = muirMoiraMutatorsFieldOf(node, 'quasis');
-
-  return Array.isArray(quasis)
-    ? String(
-        muirMoiraMutatorsFieldOf(
-          muirMoiraMutatorsFieldOf(quasis[0], 'value'),
-          'cooked',
-        ),
-      )
+  return node?.type === 'TemplateLiteral'
+    ? String(node.quasis[0]?.value.cooked)
     : undefined;
 }
 
-function hasExpressions(template: unknown): boolean {
-  const expressions = muirMoiraMutatorsFieldOf(template, 'expressions');
-
-  return Array.isArray(expressions) && expressions.length > 0;
+function hasExpressions(node: types.Node): boolean {
+  return node.type === 'TemplateLiteral' && node.expressions.length > 0;
 }
 
 /** A request context: one by `isRequestContext`, or a name bound to `await <request factory>.newContext(...)`. */
-function isRequestReceiver(path: unknown, node: unknown): boolean {
+function isRequestReceiver(path: NodePath, node: types.Node): boolean {
   if (muirProteusPlaywrightIsRequestContext(path, node)) {
     return true;
   }
 
-  const binding = muirMoiraMutatorsBindingOf(
-    path,
-    muirMoiraMutatorsFieldOf(node, 'name'),
-  );
-  const assignments = muirMoiraMutatorsFieldOf(binding, 'constantViolations');
+  const binding =
+    node.type === 'Identifier' ? path.scope.getBinding(node.name) : undefined;
+
+  if (binding === undefined) {
+    return false;
+  }
+
+  const declarator = binding.path.node;
 
   return (
-    isNewContextCall(
-      muirMoiraMutatorsFieldOf(
-        muirMoiraMutatorsFieldOf(
-          muirMoiraMutatorsFieldOf(binding, 'path'),
-          'node',
-        ),
-        'init',
-      ),
-    ) ||
-    (Array.isArray(assignments) &&
-      assignments.some((assignment) =>
-        isNewContextCall(
-          muirMoiraMutatorsFieldOf(
-            muirMoiraMutatorsFieldOf(assignment, 'node'),
-            'right',
-          ),
-        ),
-      ))
-  );
-}
-
-function isNewContextCall(node: unknown): boolean {
-  const call =
-    muirMoiraMutatorsFieldOf(node, 'type') === 'AwaitExpression'
-      ? muirMoiraMutatorsFieldOf(node, 'argument')
-      : node;
-  const callee = muirMoiraMutatorsFieldOf(call, 'callee');
-
-  return (
-    muirProteusPlaywrightIsCall(call) &&
-    muirMoiraMutatorsMemberNameOf(callee) === 'newContext' &&
-    muirProteusPlaywrightIsRequestFactory(
-      muirMoiraMutatorsFieldOf(callee, 'object'),
+    (declarator.type === 'VariableDeclarator' &&
+      isNewContextCall(declarator.init)) ||
+    binding.constantViolations.some(
+      ({ node: assignment }) =>
+        'right' in assignment && isNewContextCall(assignment.right),
     )
   );
 }
 
-function resultIsRead(callPath: unknown): boolean {
-  const parentPath = muirMoiraMutatorsFieldOf(callPath, 'parentPath');
-  const userPath =
-    muirMoiraMutatorsFieldOf(
-      muirMoiraMutatorsFieldOf(parentPath, 'node'),
-      'type',
-    ) === 'AwaitExpression'
-      ? muirMoiraMutatorsFieldOf(parentPath, 'parentPath')
-      : parentPath;
-  const user = muirMoiraMutatorsFieldOf(userPath, 'node');
+function isNewContextCall(node: types.Node | null | undefined): boolean {
+  const call = node?.type === 'AwaitExpression' ? node.argument : node;
 
-  switch (muirMoiraMutatorsFieldOf(user, 'type')) {
-    case 'ExpressionStatement':
-      return false;
-    case 'UnaryExpression':
-      return muirMoiraMutatorsFieldOf(user, 'operator') !== 'void';
-    case 'AssignmentExpression': {
-      const left = muirMoiraMutatorsFieldOf(user, 'left');
+  return (
+    muirProteusPlaywrightIsCall(call) &&
+    muirProteusPlaywrightIsMember(call.callee) &&
+    muirProteusPlaywrightMemberNameOf(call.callee) === 'newContext' &&
+    muirProteusPlaywrightIsRequestFactory(call.callee.object)
+  );
+}
 
-      return (
-        muirMoiraMutatorsFieldOf(
-          muirMoiraMutatorsFieldOf(userPath, 'parent'),
-          'type',
-        ) !== 'ExpressionStatement' ||
-        muirMoiraMutatorsFieldOf(left, 'type') !== 'Identifier' ||
-        isReadVariable(userPath, left)
-      );
-    }
-    default: {
-      const id = muirMoiraMutatorsFieldOf(user, 'id');
+function resultIsRead(callPath: NodePath): boolean {
+  const { parentPath } = callPath;
+  const userPath = parentPath.isAwaitExpression()
+    ? parentPath.parentPath
+    : parentPath;
+  const user = userPath.node;
 
-      return (
-        muirMoiraMutatorsFieldOf(id, 'type') !== 'Identifier' ||
-        isReadVariable(userPath, id)
-      );
-    }
+  if (user.type === 'ExpressionStatement') {
+    return false;
   }
+
+  if (user.type === 'UnaryExpression') {
+    return user.operator !== 'void';
+  }
+
+  if (user.type === 'AssignmentExpression') {
+    const { left } = user;
+
+    return (
+      userPath.parent.type !== 'ExpressionStatement' ||
+      left.type !== 'Identifier' ||
+      isReadVariable(userPath, left)
+    );
+  }
+
+  const id = 'id' in user ? user.id : undefined;
+
+  return id?.type !== 'Identifier' || isReadVariable(userPath, id);
 }
 
 /** The variable that `identifier` names has a reference outside a console call. */
-function isReadVariable(path: unknown, identifier: unknown): boolean {
-  const references = muirMoiraMutatorsFieldOf(
-    muirMoiraMutatorsBindingOf(
-      path,
-      muirMoiraMutatorsFieldOf(identifier, 'name'),
-    ),
-    'referencePaths',
-  );
-
+function isReadVariable(path: NodePath, identifier: types.Identifier): boolean {
   return (
-    Array.isArray(references) &&
-    references.some((reference) => !isInConsoleCall(reference))
+    path.scope
+      .getBinding(identifier.name)
+      ?.referencePaths.some((reference) => !isInConsoleCall(reference)) === true
   );
 }
 
 /** Some call around `path` is `console.<x>(...)`. */
-function isInConsoleCall(path: unknown): boolean {
-  return [...muirProteusPlaywrightAncestors(path)].some(
-    (ancestor) =>
-      muirMoiraMutatorsFieldOf(
-        muirMoiraMutatorsFieldOf(
-          muirMoiraMutatorsFieldOf(
-            muirMoiraMutatorsFieldOf(ancestor, 'node'),
-            'callee',
-          ),
-          'object',
-        ),
-        'name',
-      ) === 'console',
+function isInConsoleCall(path: NodePath): boolean {
+  return (
+    path.findParent(({ node }) => {
+      if (!('callee' in node) || !muirProteusPlaywrightIsMember(node.callee)) {
+        return false;
+      }
+
+      const { object } = node.callee;
+
+      return object.type === 'Identifier' && object.name === 'console';
+    }) !== null
   );
 }
 
 /** The options argument names a method, or may: it is no object literal, or it holds a spread. `get` and `head` set
  * their own method over any option, so only `fetch` asks. */
-function hasMethodOption(call: unknown): boolean {
-  const options = muirMoiraMutatorsArgumentOf(call, 1);
-
+function hasMethodOption(options: types.Node | undefined): boolean {
   if (options === undefined) {
     return false;
   }
 
-  const properties = muirMoiraMutatorsFieldOf(options, 'properties');
-
   return (
-    !Array.isArray(properties) ||
-    properties.some(
-      (property) =>
-        muirMoiraMutatorsFieldOf(property, 'type') === 'SpreadElement',
-    ) ||
+    options.type !== 'ObjectExpression' ||
+    options.properties.some((property) => property.type === 'SpreadElement') ||
     muirProteusPlaywrightHasProperty(options, 'method')
   );
 }

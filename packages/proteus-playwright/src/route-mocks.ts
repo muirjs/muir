@@ -1,15 +1,12 @@
-import {
-  muirMoiraMutatorsArgumentOf,
-  muirMoiraMutatorsBindingOf,
-  muirMoiraMutatorsFieldOf,
-  muirMoiraMutatorsMemberNameOf,
-  muirMoiraMutatorsPropertyKey,
-} from '@muirjs/moira-mutators';
+import type { NodePath, types } from '@babel/core';
 
 import {
   muirProteusPlaywrightHasProperty,
   muirProteusPlaywrightIsCall,
+  muirProteusPlaywrightIsMember,
+  muirProteusPlaywrightMemberNameOf,
   muirProteusPlaywrightOutermost,
+  muirProteusPlaywrightPropertyKey,
   muirProteusPlaywrightRowOf,
 } from './ast.ts';
 import type { MuirProteusPlaywrightMutator } from './mutators.ts';
@@ -22,14 +19,14 @@ export function muirProteusPlaywrightFulfillMutator<const TName extends string>(
     name,
     sample,
     *mutate(path, t) {
-      const node = muirMoiraMutatorsFieldOf(path, 'node');
+      const { node } = path;
 
       if (isEmptyValue(node)) {
         return;
       }
 
       if (isFulfillOption(path, 'json')) {
-        yield muirMoiraMutatorsFieldOf(node, 'type') === 'ArrayExpression'
+        yield node.type === 'ArrayExpression'
           ? t.arrayExpression([])
           : t.objectExpression([]);
       }
@@ -66,13 +63,18 @@ export function muirProteusPlaywrightOutcomeMutator<const TName extends string>(
     name,
     sample,
     *mutate(path, t) {
-      const node = muirMoiraMutatorsFieldOf(path, 'node');
+      const { node } = path;
+
+      if (!muirProteusPlaywrightIsCall(node)) {
+        return;
+      }
+
       const flipped = muirProteusPlaywrightRowOf(
         outcomeFlips,
-        muirMoiraMutatorsMemberNameOf(muirMoiraMutatorsFieldOf(node, 'callee')),
+        muirProteusPlaywrightMemberNameOf(node.callee),
       );
 
-      if (!muirProteusPlaywrightIsCall(node) || flipped === undefined) {
+      if (flipped === undefined) {
         return;
       }
 
@@ -89,126 +91,105 @@ export function muirProteusPlaywrightOutcomeMutator<const TName extends string>(
 }
 
 /** The name of the receiver of `call`, when it is the route parameter of a handler around `path`. */
-function handlerRouteOf(path: unknown, call: unknown): string | undefined {
-  const route = muirMoiraMutatorsFieldOf(
-    muirMoiraMutatorsFieldOf(
-      muirMoiraMutatorsFieldOf(call, 'callee'),
-      'object',
-    ),
-    'name',
-  );
+function handlerRouteOf(
+  path: NodePath,
+  call: types.CallExpression | types.OptionalCallExpression,
+): string | undefined {
+  const { callee } = call;
+  const route =
+    muirProteusPlaywrightIsMember(callee) && callee.object.type === 'Identifier'
+      ? callee.object.name
+      : undefined;
 
-  return typeof route === 'string' && isInHandlerOf(path, route)
-    ? route
-    : undefined;
+  return route !== undefined && isInHandlerOf(path, route) ? route : undefined;
 }
 
 /** `route`, in the scope of `path`, is the first parameter of a route handler, named on its own or with a default. */
-function isInHandlerOf(path: unknown, route: string): boolean {
-  const paramPath = muirMoiraMutatorsFieldOf(
-    muirMoiraMutatorsBindingOf(path, route),
-    'path',
-  );
-  const handlerPath = muirMoiraMutatorsFieldOf(paramPath, 'parentPath');
-  const param = withoutDefault(muirMoiraMutatorsFieldOf(paramPath, 'node'));
+function isInHandlerOf(path: NodePath, route: string): boolean {
+  const paramPath = path.scope.getBinding(route)?.path;
+
+  if (paramPath === undefined) {
+    return false;
+  }
+
+  const param = withoutDefault(paramPath.node);
+  const handlerPath = paramPath.parentPath;
 
   return (
-    muirMoiraMutatorsFieldOf(param, 'type') === 'Identifier' &&
-    muirMoiraMutatorsFieldOf(paramPath, 'key') === 0 &&
+    param.type === 'Identifier' &&
+    paramPath.key === 0 &&
     (isRouteAnnotated(param) ||
-      isRouteCallback(
-        muirMoiraMutatorsFieldOf(handlerPath, 'parent'),
-        muirMoiraMutatorsFieldOf(handlerPath, 'node'),
-      ))
+      isRouteCallback(handlerPath.parent, handlerPath.node))
   );
 }
 
 /** The parameter `node` names: the left side of `<name> = <default>`, else `node` itself. */
-function withoutDefault(node: unknown): unknown {
-  return muirMoiraMutatorsFieldOf(node, 'type') === 'AssignmentPattern'
-    ? muirMoiraMutatorsFieldOf(node, 'left')
-    : node;
+function withoutDefault(node: types.Node): types.Node {
+  return node.type === 'AssignmentPattern' ? node.left : node;
 }
 
 /** `handler` is the second argument of `<x>.route(...)`. */
-function isRouteCallback(call: unknown, handler: unknown): boolean {
+function isRouteCallback(call: types.Node, handler: types.Node): boolean {
   return (
     muirProteusPlaywrightIsCall(call) &&
-    muirMoiraMutatorsArgumentOf(call, 1) === handler &&
-    muirMoiraMutatorsMemberNameOf(muirMoiraMutatorsFieldOf(call, 'callee')) ===
-      'route'
+    call.arguments[1] === handler &&
+    muirProteusPlaywrightMemberNameOf(call.callee) === 'route'
   );
 }
 
 /** The parameter is written `<name>: Route`. */
-function isRouteAnnotated(parameter: unknown): boolean {
-  const annotation = muirMoiraMutatorsFieldOf(
-    muirMoiraMutatorsFieldOf(parameter, 'typeAnnotation'),
-    'typeAnnotation',
-  );
+function isRouteAnnotated(parameter: types.Identifier): boolean {
+  const annotation = parameter.typeAnnotation;
 
   return (
-    muirMoiraMutatorsFieldOf(
-      muirMoiraMutatorsFieldOf(annotation, 'typeName'),
-      'name',
-    ) === 'Route'
+    annotation?.type === 'TSTypeAnnotation' &&
+    annotation.typeAnnotation.type === 'TSTypeReference' &&
+    annotation.typeAnnotation.typeName.type === 'Identifier' &&
+    annotation.typeAnnotation.typeName.name === 'Route'
   );
 }
 
 /** A numeric literal from `min` to `max`. */
-function isNumberBetween(node: unknown, min: number, max: number): boolean {
-  const value = muirMoiraMutatorsFieldOf(node, 'value');
-
-  return typeof value === 'number' && value >= min && value <= max;
-}
-
-/** A fulfill option value that is already empty: `{}`, `[]`, `''` or an empty template literal. */
-function isEmptyValue(node: unknown): boolean {
-  const quasis = muirMoiraMutatorsFieldOf(node, 'quasis');
-
+function isNumberBetween(node: types.Node, min: number, max: number): boolean {
   return (
-    lengthOf(muirMoiraMutatorsFieldOf(node, 'properties')) === 0 ||
-    lengthOf(muirMoiraMutatorsFieldOf(node, 'elements')) === 0 ||
-    muirMoiraMutatorsFieldOf(node, 'value') === '' ||
-    (lengthOf(muirMoiraMutatorsFieldOf(node, 'expressions')) === 0 &&
-      Array.isArray(quasis) &&
-      muirMoiraMutatorsFieldOf(
-        muirMoiraMutatorsFieldOf(quasis[0], 'value'),
-        'cooked',
-      ) === '')
+    node.type === 'NumericLiteral' && node.value >= min && node.value <= max
   );
 }
 
-function lengthOf(list: unknown): number | undefined {
-  return Array.isArray(list) ? list.length : undefined;
+/** A fulfill option value that is already empty: `{}`, `[]`, `''` or an empty template literal. */
+function isEmptyValue(node: types.Node): boolean {
+  return (
+    (node.type === 'ObjectExpression' && node.properties.length === 0) ||
+    (node.type === 'ArrayExpression' && node.elements.length === 0) ||
+    (node.type === 'StringLiteral' && node.value === '') ||
+    (node.type === 'TemplateLiteral' &&
+      node.expressions.length === 0 &&
+      node.quasis[0]?.value.cooked === '')
+  );
 }
 
 /** The value of the property `key` in the object literal that is the first argument of `<route>.fulfill(...)`, under
  * any type wrapper, in a handler of `<route>`. */
-function isFulfillOption(path: unknown, key: string): boolean {
-  const property = muirMoiraMutatorsFieldOf(path, 'parent');
-  const object = muirMoiraMutatorsFieldOf(
-    muirMoiraMutatorsFieldOf(path, 'parentPath'),
-    'parent',
-  );
-  const optionsPath = muirProteusPlaywrightOutermost(
-    muirMoiraMutatorsFieldOf(
-      muirMoiraMutatorsFieldOf(path, 'parentPath'),
-      'parentPath',
-    ),
-  );
-  const call = muirMoiraMutatorsFieldOf(optionsPath, 'parent');
+function isFulfillOption(path: NodePath, key: string): boolean {
+  const property = path.parent;
+
+  if (
+    property.type !== 'ObjectProperty' ||
+    muirProteusPlaywrightPropertyKey(property) !== key ||
+    property.value !== path.node
+  ) {
+    return false;
+  }
+
+  const objectPath = path.parentPath.parentPath;
+  const optionsPath = muirProteusPlaywrightOutermost(objectPath);
+  const call = optionsPath.parent;
 
   return (
-    muirMoiraMutatorsPropertyKey(property) === key &&
-    muirMoiraMutatorsFieldOf(property, 'value') ===
-      muirMoiraMutatorsFieldOf(path, 'node') &&
-    muirMoiraMutatorsArgumentOf(call, 0) ===
-      muirMoiraMutatorsFieldOf(optionsPath, 'node') &&
-    !muirProteusPlaywrightHasProperty(object, 'response') &&
     muirProteusPlaywrightIsCall(call) &&
-    muirMoiraMutatorsMemberNameOf(muirMoiraMutatorsFieldOf(call, 'callee')) ===
-      'fulfill' &&
+    call.arguments[0] === optionsPath.node &&
+    !muirProteusPlaywrightHasProperty(objectPath.node, 'response') &&
+    muirProteusPlaywrightMemberNameOf(call.callee) === 'fulfill' &&
     handlerRouteOf(path, call) !== undefined
   );
 }

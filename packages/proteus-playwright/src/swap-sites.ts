@@ -3,10 +3,9 @@ import {
   muirMoiraMutatorsFieldOf,
   muirMoiraMutatorsFirstArgumentSite,
   muirMoiraMutatorsLiteralText,
+  muirMoiraMutatorsMemberNameOf,
   type MuirMoiraMutatorsSite,
 } from '@muirjs/moira-mutators';
-
-import { muirProteusPlaywrightIsNamedReceiver } from './ast.ts';
 
 /** `Button/Primary` and `components/Button/Primary` name the same story. */
 export function muirProteusPlaywrightIsSameStory(
@@ -22,13 +21,13 @@ export function muirProteusPlaywrightMountStorySite(
   call: unknown,
 ): MuirMoiraMutatorsSite | undefined {
   const receiver = 'mount';
+  const callee = muirMoiraMutatorsFieldOf(call, 'callee');
   const argument = muirMoiraMutatorsArgumentOf(call, 0);
   const value = muirMoiraMutatorsLiteralText(argument);
 
-  return muirProteusPlaywrightIsNamedReceiver(
-    muirMoiraMutatorsFieldOf(call, 'callee'),
-    receiver,
-  ) && value !== undefined
+  return (muirMoiraMutatorsFieldOf(callee, 'name') === receiver ||
+    muirMoiraMutatorsMemberNameOf(callee) === receiver) &&
+    value !== undefined
     ? { key: receiver, value, node: argument }
     : undefined;
 }

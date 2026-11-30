@@ -1,13 +1,11 @@
-import {
-  muirMoiraMutatorsArgumentOf,
-  muirMoiraMutatorsFieldOf,
-  muirMoiraMutatorsMemberNameOf,
-  muirMoiraMutatorsPropertyKey,
-} from '@muirjs/moira-mutators';
+import type { NodePath, types } from '@babel/core';
 
 import {
+  muirProteusPlaywrightIsMember,
   muirProteusPlaywrightIsRequestContext,
+  muirProteusPlaywrightMemberNameOf,
   muirProteusPlaywrightOutermost,
+  muirProteusPlaywrightPropertyKey,
   muirProteusPlaywrightUnwrapped,
 } from './ast.ts';
 import type { MuirProteusPlaywrightMutator } from './mutators.ts';
@@ -37,80 +35,66 @@ export function muirProteusPlaywrightRequestDataMutator<
         return;
       }
 
-      const node = muirMoiraMutatorsFieldOf(path, 'node');
-      const value = muirMoiraMutatorsFieldOf(node, 'value');
-      const type = muirMoiraMutatorsFieldOf(node, 'type');
+      const { node } = path;
 
-      if (type === 'StringLiteral') {
-        yield t.stringLiteral(`${String(value)}x`);
+      if (node.type === 'StringLiteral') {
+        yield t.stringLiteral(`${node.value}x`);
       }
 
-      if (type === 'NumericLiteral') {
-        yield t.numericLiteral(Number(value) + 1);
+      if (node.type === 'NumericLiteral') {
+        yield t.numericLiteral(node.value + 1);
       }
 
-      if (type === 'BooleanLiteral') {
-        yield t.booleanLiteral(value !== true);
+      if (node.type === 'BooleanLiteral') {
+        yield t.booleanLiteral(!node.value);
       }
     },
   };
 }
 
 /** `path` sits, through object values and array elements, inside the object that is the value of a payload property. */
-function inPayload(path: unknown): boolean {
+function inPayload(path: NodePath): boolean {
   const outer = muirProteusPlaywrightOutermost(path);
+  const { parentPath } = outer;
 
-  if (muirMoiraMutatorsFieldOf(outer, 'key') === 'value') {
-    const property = muirMoiraMutatorsFieldOf(outer, 'parentPath');
-
+  if (outer.key === 'value') {
     return (
-      (muirMoiraMutatorsFieldOf(
-        muirProteusPlaywrightUnwrapped(muirMoiraMutatorsFieldOf(outer, 'node')),
-        'type',
-      ) === 'ObjectExpression' &&
-        isPayload(property)) ||
-      inPayload(muirMoiraMutatorsFieldOf(property, 'parentPath'))
+      (muirProteusPlaywrightUnwrapped(outer.node).type === 'ObjectExpression' &&
+        isPayload(parentPath)) ||
+      inPayload(parentPath.parentPath)
     );
   }
 
-  return (
-    muirMoiraMutatorsFieldOf(
-      muirMoiraMutatorsFieldOf(outer, 'parent'),
-      'type',
-    ) === 'ArrayExpression' &&
-    inPayload(muirMoiraMutatorsFieldOf(outer, 'parentPath'))
-  );
+  return outer.parent.type === 'ArrayExpression' && inPayload(parentPath);
 }
 
 /** A payload property of the options argument of a request call. */
-function isPayload(propertyPath: unknown): boolean {
-  const optionsPath = muirProteusPlaywrightOutermost(
-    muirMoiraMutatorsFieldOf(propertyPath, 'parentPath'),
-  );
-  const call = muirMoiraMutatorsFieldOf(optionsPath, 'parent');
+function isPayload(propertyPath: NodePath): boolean {
+  const optionsPath = muirProteusPlaywrightOutermost(propertyPath.parentPath);
+  const call = optionsPath.parent;
 
   return (
-    payloadKeys.includes(
-      muirMoiraMutatorsPropertyKey(
-        muirMoiraMutatorsFieldOf(propertyPath, 'node'),
-      ),
-    ) &&
-    muirMoiraMutatorsArgumentOf(call, 1) ===
-      muirMoiraMutatorsFieldOf(optionsPath, 'node') &&
+    payloadKeys.includes(muirProteusPlaywrightPropertyKey(propertyPath.node)) &&
+    'arguments' in call &&
+    call.arguments[1] === optionsPath.node &&
     isPayloadCall(optionsPath, call)
   );
 }
 
 /** A request call on a request context, unless it goes to another host, whose data a changed payload would write. */
-function isPayloadCall(path: unknown, call: unknown): boolean {
-  const callee = muirMoiraMutatorsFieldOf(call, 'callee');
+function isPayloadCall(
+  path: NodePath,
+  call:
+    | types.CallExpression
+    | types.NewExpression
+    | types.OptionalCallExpression,
+): boolean {
+  const { callee } = call;
 
   return (
-    muirProteusPlaywrightIsRequestContext(
-      path,
-      muirMoiraMutatorsFieldOf(callee, 'object'),
-    ) &&
-    payloadMethods.includes(muirMoiraMutatorsMemberNameOf(callee)) &&
-    !muirProteusPlaywrightNamesThirdParty(muirMoiraMutatorsArgumentOf(call, 0))
+    muirProteusPlaywrightIsMember(callee) &&
+    muirProteusPlaywrightIsRequestContext(path, callee.object) &&
+    payloadMethods.includes(muirProteusPlaywrightMemberNameOf(callee)) &&
+    !muirProteusPlaywrightNamesThirdParty(call.arguments[0])
   );
 }

@@ -4,7 +4,12 @@ import {
 } from '@muirjs/moira-mutators';
 import type { Ignorer } from '@stryker-mutator/api/ignore';
 
-import { muirProteusPlaywrightIsFunctionNode } from './ast.ts';
+/** A node whose type names a function or a method, such as `ArrowFunctionExpression` or `ObjectMethod`. */
+function isFunctionNode(node: unknown): boolean {
+  const type = muirMoiraMutatorsFieldOf(node, 'type');
+
+  return typeof type === 'string' && /Function|Method/.test(type);
+}
 
 const serializingMethods: readonly unknown[] = [
   'evaluate',
@@ -28,9 +33,7 @@ export const muirProteusPlaywrightSerializedIgnorer: Ignorer = {
     const method = muirMoiraMutatorsMemberNameOf(callee);
 
     if (
-      muirProteusPlaywrightIsFunctionNode(
-        muirMoiraMutatorsFieldOf(path, 'node'),
-      ) &&
+      isFunctionNode(muirMoiraMutatorsFieldOf(path, 'node')) &&
       serializingMethods.includes(method)
     ) {
       return `muir-proteus-playwright-serialized: Playwright's ${String(method)} runs this function's source text where Stryker's per-file functions do not exist`;

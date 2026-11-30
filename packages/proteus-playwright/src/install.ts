@@ -1,12 +1,13 @@
+import type { NodePath, types } from '@babel/core';
 import {
+  muirMoiraMutatorsBabelModel,
   muirMoiraMutatorsBuiltInNames,
-  muirMoiraMutatorsCorePackageJsons,
   muirMoiraMutatorsFieldOf,
-  muirMoiraMutatorsInstall,
-  muirMoiraMutatorsIsRecord,
   muirMoiraMutatorsIsSelfCheckFile,
-  muirMoiraMutatorsResolveInstrumenter,
-  type MuirMoiraMutatorsInstrumenter as CoreInstrumenter,
+  type MuirMoiraMutatorsAssertTypes,
+  type MuirMoiraMutatorsBabelInstrumenter,
+  type MuirMoiraMutatorsBabelModel,
+  type MuirMoiraMutatorsBabelTypesOf,
   type MuirMoiraMutatorsMutatorSets,
 } from '@muirjs/moira-mutators';
 
@@ -14,62 +15,41 @@ import type { MuirProteusPlaywrightMutator } from './mutators.ts';
 import { muirProteusPlaywrightPackageName } from './package-name.ts';
 import { muirProteusPlaywrightLooksLikePlaywrightTest } from './playwright-test.ts';
 
-export interface MuirProteusPlaywrightBabelTypes {
-  emptyStatement(): unknown;
-  cloneNode(node: unknown): unknown;
-  objectExpression(properties: readonly unknown[]): unknown;
-  arrayExpression(elements: readonly unknown[]): unknown;
-  stringLiteral(value: string): unknown;
-  numericLiteral(value: number): unknown;
-  booleanLiteral(value: boolean): unknown;
-  callExpression(callee: unknown, args: readonly unknown[]): unknown;
-  memberExpression(object: unknown, property: unknown): unknown;
-  identifier(name: string): unknown;
-}
+// `as const` though Stryker leaves it unmutated (https://github.com/stryker-mutator/stryker-js/issues/6208): the compiler rejects a call to a member it lacks.
+const babelTypeMembers = [
+  'arrayExpression',
+  'booleanLiteral',
+  'callExpression',
+  'cloneNode',
+  'emptyStatement',
+  'identifier',
+  'isNode',
+  'memberExpression',
+  'numericLiteral',
+  'objectExpression',
+  'stringLiteral',
+] as const satisfies readonly (keyof typeof types)[];
 
-const babelTypeMembers: Readonly<{
-  [TMember in keyof MuirProteusPlaywrightBabelTypes]: TMember;
-}> = {
-  emptyStatement: 'emptyStatement',
-  cloneNode: 'cloneNode',
-  objectExpression: 'objectExpression',
-  arrayExpression: 'arrayExpression',
-  stringLiteral: 'stringLiteral',
-  numericLiteral: 'numericLiteral',
-  booleanLiteral: 'booleanLiteral',
-  callExpression: 'callExpression',
-  memberExpression: 'memberExpression',
-  identifier: 'identifier',
-};
+export type MuirProteusPlaywrightBabelTypes = MuirMoiraMutatorsBabelTypesOf<
+  typeof babelTypeMembers
+>;
+
+const babel: MuirMoiraMutatorsBabelModel<MuirProteusPlaywrightBabelTypes> =
+  muirMoiraMutatorsBabelModel(babelTypeMembers);
 
 export type MuirProteusPlaywrightInstrumenter =
-  CoreInstrumenter<MuirProteusPlaywrightBabelTypes>;
+  MuirMoiraMutatorsBabelInstrumenter<MuirProteusPlaywrightBabelTypes>;
+
+export const muirProteusPlaywrightAssertBabelTypes: MuirMoiraMutatorsAssertTypes<MuirProteusPlaywrightBabelTypes> =
+  babel.assertTypes;
 
 export function muirProteusPlaywrightResolveFromCore(
-  corePackage: string = muirMoiraMutatorsCorePackageJsons()[0],
+  corePackage?: string,
 ): Promise<MuirProteusPlaywrightInstrumenter> {
-  return muirMoiraMutatorsResolveInstrumenter(
+  return babel.resolveInstrumenter(
     muirProteusPlaywrightPackageName,
-    muirProteusPlaywrightAssertBabelTypes,
     corePackage,
   );
-}
-
-export function muirProteusPlaywrightAssertBabelTypes(
-  value: unknown,
-  missing: (name: string) => Error,
-): asserts value is MuirProteusPlaywrightBabelTypes {
-  if (!muirMoiraMutatorsIsRecord(value)) {
-    throw missing('Babel types');
-  }
-
-  const absent = Object.values(babelTypeMembers).filter(
-    (member) => typeof value[member] !== 'function',
-  );
-
-  if (absent.length > 0) {
-    throw missing(`Babel types with ${absent.join(', ')}`);
-  }
 }
 
 export async function muirProteusPlaywrightInstall(
@@ -79,46 +59,56 @@ export async function muirProteusPlaywrightInstall(
   warn: (message: string) => void = console.warn,
   info: (message: string) => void = console.info,
 ): Promise<void> {
-  const mutators = await muirMoiraMutatorsInstall({
-    packageName: muirProteusPlaywrightPackageName,
-    installName: 'muirProteusPlaywrightMutators',
-    removeBuiltIns: true,
-    sets,
-    options,
-    resolve,
-    toListed: ({ name, mutate }, { types }) => ({
-      name,
-      mutate: (path: unknown) => {
-        warnAboutProgram(path, warn);
+  const warning = (
+    mutator: MuirProteusPlaywrightMutator,
+  ): MuirProteusPlaywrightMutator => ({
+    ...mutator,
+    mutate: (path, t) => {
+      warnAboutProgram(path, warn);
 
-        return mutate(path, types);
-      },
-    }),
-    warn,
+      return mutator.mutate(path, t);
+    },
   });
+  const warningSets = {
+    defaults: sets.defaults.map(warning),
+    optIn: sets.optIn.map(warning),
+    experimental: sets.experimental.map(warning),
+  };
+  const mutators = await babel.install(
+    {
+      packageName: muirProteusPlaywrightPackageName,
+      installName: 'muirProteusPlaywrightMutators',
+      removeBuiltIns: true,
+      sets: warningSets,
+      options,
+    },
+    resolve,
+    warn,
+  );
 
-  info(startLine(sets, mutators));
+  info(startLine(warningSets, mutators));
 }
 
 // The file names warned about in this process, whatever the number of installs.
 const warnedFiles = new Set<string>();
 
 function warnAboutProgram(
-  path: unknown,
+  path: NodePath,
   warn: (message: string) => void,
 ): void {
+  // Babel types the hub without the File that @babel/core's hub holds.
   const file = muirMoiraMutatorsFieldOf(
     muirMoiraMutatorsFieldOf(
-      muirMoiraMutatorsFieldOf(muirMoiraMutatorsFieldOf(path, 'hub'), 'file'),
+      muirMoiraMutatorsFieldOf(path.hub, 'file'),
       'opts',
     ),
     'filename',
   );
-  const node = muirMoiraMutatorsFieldOf(path, 'node');
+  const { node } = path;
 
   if (
     typeof file === 'string' &&
-    muirMoiraMutatorsFieldOf(node, 'type') === 'Program' &&
+    node.type === 'Program' &&
     !muirMoiraMutatorsIsSelfCheckFile(file) &&
     !warnedFiles.has(file) &&
     !muirProteusPlaywrightLooksLikePlaywrightTest(node)

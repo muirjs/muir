@@ -1,4 +1,4 @@
-import { muirMoiraMutatorsFieldOf } from '@muirjs/moira-mutators';
+import type { types } from '@babel/core';
 
 import {
   muirProteusPlaywrightIsCall,
@@ -6,37 +6,30 @@ import {
 } from './ast.ts';
 
 export function muirProteusPlaywrightLooksLikePlaywrightTest(
-  program: unknown,
+  program: types.Program,
 ): boolean {
-  const body = muirMoiraMutatorsFieldOf(program, 'body');
-
-  return (
-    Array.isArray(body) &&
-    body.some(
-      (statement) =>
-        isPlaywrightImport(statement) || isTopLevelTestCall(statement),
-    )
+  return program.body.some(
+    (statement) =>
+      isPlaywrightImport(statement) || isTopLevelTestCall(statement),
   );
 }
 
-function isPlaywrightImport(statement: unknown): boolean {
-  const source = muirMoiraMutatorsFieldOf(
-    muirMoiraMutatorsFieldOf(statement, 'source'),
-    'value',
-  );
-
+function isPlaywrightImport(statement: types.Statement): boolean {
   return (
-    muirMoiraMutatorsFieldOf(statement, 'type') === 'ImportDeclaration' &&
-    String(source).startsWith('@playwright/')
+    statement.type === 'ImportDeclaration' &&
+    statement.source.value.startsWith('@playwright/')
   );
 }
 
-function isTopLevelTestCall(statement: unknown): boolean {
-  const call = muirMoiraMutatorsFieldOf(statement, 'expression');
+function isTopLevelTestCall(statement: types.Statement): boolean {
+  if (statement.type !== 'ExpressionStatement') {
+    return false;
+  }
+
+  const call = statement.expression;
 
   return (
-    muirMoiraMutatorsFieldOf(statement, 'type') === 'ExpressionStatement' &&
     muirProteusPlaywrightIsCall(call) &&
-    muirProteusPlaywrightIsTestCallee(muirMoiraMutatorsFieldOf(call, 'callee'))
+    muirProteusPlaywrightIsTestCallee(call.callee)
   );
 }

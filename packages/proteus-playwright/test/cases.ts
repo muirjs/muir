@@ -453,6 +453,14 @@ export const cases: readonly Case[] = [
     expect: [[click, ';']],
   },
   {
+    id: 'after-await-other-call',
+    title:
+      'a click after an awaited call of a function other than use in a fixture is removed',
+    source:
+      "const extended = test.extend<{ ready: boolean }>({\n  ready: async ({ page }, use) => {\n    await setup(page);\n    await page.locator('#a').click();\n    await use(true);\n  },\n});",
+    expect: [[click, ';']],
+  },
+  {
     id: 'new-afterEach',
     title: 'a click in a function passed to new test.afterEach is removed',
     source:

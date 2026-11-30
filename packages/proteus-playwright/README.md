@@ -16,6 +16,7 @@ are experimental. The package is private and not on npm yet.
 
 - `@stryker-mutator/core` 10.1, tested on 10.1.1. The install patches internals of that version's instrumenter, and
   warns when `@stryker-mutator/instrumenter` is a version other than 10.1.1.
+- `@babel/core` 8.0, the Babel of Stryker 10, as a peer dependency (`~8.0.0`): the package's types name Babel's types.
 - Node.js 22.18 or a later 22.x, 24.11 or a later 24.x, or 26.13 or a later 26.x.
 - One copy of `@babel/traverse` 8 shared by `@stryker-mutator/instrumenter` and its `@babel/core`. With two copies,
   Stryker walks each file without Babel's File, and the mutators that swap one literal for another of the same file

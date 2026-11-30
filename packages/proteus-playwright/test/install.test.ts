@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { types } from '@babel/core';
 import {
   muirMoiraMutatorsBuiltInNames,
   muirMoiraMutatorsMarkOf,
@@ -14,17 +15,22 @@ import { defined } from './support/defined.ts';
 import { programOf } from './support/parse.ts';
 import {
   fakeInstrumenter,
-  fakeTypes,
   ownMark,
   sets,
 } from './support/fake-instrumenter.ts';
 
+function isIterable(value: unknown): value is Iterable<unknown> {
+  return (
+    typeof value === 'object' && value !== null && Symbol.iterator in value
+  );
+}
+
 describe('assertBabelTypes', () => {
   const missing = (name: string) => new Error(`no ${name}`);
 
-  it('accepts an object with the members the mutators call', () => {
+  it("accepts Babel's types", () => {
     assert.doesNotThrow(() =>
-      muirProteusPlaywrightAssertBabelTypes(fakeTypes, missing),
+      muirProteusPlaywrightAssertBabelTypes(types, missing),
     );
   });
 
@@ -32,7 +38,7 @@ describe('assertBabelTypes', () => {
     assert.throws(
       () =>
         muirProteusPlaywrightAssertBabelTypes(
-          { ...fakeTypes, emptyStatement: 1 },
+          { ...types, emptyStatement: 1 },
           missing,
         ),
       { message: 'no Babel types with emptyStatement' },
@@ -43,19 +49,20 @@ describe('assertBabelTypes', () => {
     assert.throws(
       () =>
         muirProteusPlaywrightAssertBabelTypes(
-          { ...fakeTypes, emptyStatement: 1, identifier: undefined },
+          { ...types, emptyStatement: 1, identifier: undefined },
           missing,
         ),
       { message: 'no Babel types with emptyStatement, identifier' },
     );
   });
 
-  it('rejects a value that is no object, through the missing-member error', () => {
+  it('names every member for a value that is no object, through the missing-member error', () => {
     for (const value of [undefined, null, 'types']) {
       assert.throws(
         () => muirProteusPlaywrightAssertBabelTypes(value, missing),
         {
-          message: 'no Babel types',
+          message:
+            'no Babel types with arrayExpression, booleanLiteral, callExpression, cloneNode, emptyStatement, identifier, isNode, memberExpression, numericLiteral, objectExpression, stringLiteral',
         },
       );
     }
@@ -82,13 +89,18 @@ async function installedMutate(warn: (message: string) => void) {
     () => undefined,
   );
 
-  return (name: string, path: unknown): unknown =>
-    Reflect.apply(
+  return (name: string, path: unknown): unknown[] => {
+    const mutants: unknown = Reflect.apply(
       defined(instrumenter.allMutators.find((listed) => listed.name === name))
         .mutate,
       undefined,
-      [path],
+      [path, { isExpressionContext: false }],
     );
+
+    assert.ok(isIterable(mutants));
+
+    return [...mutants];
+  };
 }
 
 describe('the warning for a file that is not Playwright test code', () => {
@@ -201,10 +213,15 @@ describe('install', () => {
 
   it("registers each mutator so that its mutate call gets the instrumenter's Babel types", async () => {
     const { instrumenter } = fakeInstrumenter();
+    const calls: unknown[][] = [];
     const echo = {
       name: 'MuirProteusPlaywrightEcho',
       sample: 'export const echo = 1;\n',
-      mutate: (path: unknown, t: unknown) => [path, t],
+      mutate: (path: unknown, t: unknown) => {
+        calls.push([path, t]);
+
+        return [];
+      },
     };
 
     await muirProteusPlaywrightInstall(
@@ -218,11 +235,15 @@ describe('install', () => {
     const listed = instrumenter.allMutators.find(
       ({ name }) => name === 'MuirProteusPlaywrightEcho',
     );
-    const result: unknown = Reflect.apply(defined(listed).mutate, undefined, [
-      'path',
+    const path = { node: { type: 'Identifier' } };
+    const mutants: unknown = Reflect.apply(defined(listed).mutate, undefined, [
+      path,
+      { isExpressionContext: false },
     ]);
 
-    assert.deepEqual(result, ['path', instrumenter.types]);
+    assert.ok(isIterable(mutants));
+    assert.deepEqual([...mutants], []);
+    assert.deepEqual(calls, [[path, instrumenter.types]]);
   });
 
   it('refuses a name that another mutator holds, ignoring case, and leaves the list as it was', async () => {

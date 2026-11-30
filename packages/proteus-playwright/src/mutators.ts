@@ -1,9 +1,11 @@
 import {
   muirMoiraMutatorsRoleSite,
   muirMoiraMutatorsSwapMutator,
+  type MuirMoiraMutatorsBabelMutator,
   type MuirMoiraMutatorsMutatorOptions,
   type MuirMoiraMutatorsMutatorSets,
   type MuirMoiraMutatorsSampledMutator,
+  type MuirMoiraMutatorsSiteReader,
 } from '@muirjs/moira-mutators';
 
 import type { MuirProteusPlaywrightBabelTypes } from './install.ts';
@@ -31,9 +33,29 @@ import {
   muirProteusPlaywrightTextSite,
 } from './swap-sites.ts';
 
-export interface MuirProteusPlaywrightMutator
-  extends MuirMoiraMutatorsSampledMutator {
-  mutate(path: unknown, t: MuirProteusPlaywrightBabelTypes): Iterable<unknown>;
+export type MuirProteusPlaywrightMutator = MuirMoiraMutatorsBabelMutator<
+  string,
+  MuirProteusPlaywrightBabelTypes
+>;
+
+/** moira's same-file swap, which reads the AST untyped, as a mutator of this package. */
+function swapMutator<const TName extends string>(
+  name: TName,
+  sample: string,
+  read: MuirMoiraMutatorsSiteReader,
+  excludes?: (one: string, other: string) => boolean,
+): MuirProteusPlaywrightMutator & { readonly name: TName } {
+  const swap = muirMoiraMutatorsSwapMutator(name, sample, read, excludes);
+
+  return {
+    name,
+    sample,
+    *mutate(path, t) {
+      yield* [...swap.mutate(path, { cloneNode: (node) => node })]
+        .filter((node) => t.isNode(node))
+        .map((node) => t.cloneNode(node));
+    },
+  };
 }
 
 function sampleOf(statement: string): string {
@@ -66,19 +88,19 @@ export const muirProteusPlaywrightMutatorSets = roster({
       muirProteusPlaywrightNavigationAction,
       sampleOf("await page.goto('/');"),
     ),
-    muirMoiraMutatorsSwapMutator(
+    swapMutator(
       'MuirProteusPlaywrightTestIdLocator',
       sampleOf("page.getByTestId('a');\n  page.getByTestId('b');"),
       muirProteusPlaywrightTestIdSite,
     ),
-    muirMoiraMutatorsSwapMutator(
+    swapMutator(
       'MuirProteusPlaywrightRoleLocator',
       sampleOf(
         "page.getByRole('button', { name: 'a' });\n  page.getByRole('button', { name: 'b' });",
       ),
       muirMoiraMutatorsRoleSite(['getByRole']),
     ),
-    muirMoiraMutatorsSwapMutator(
+    swapMutator(
       'MuirProteusPlaywrightTextLocator',
       sampleOf("page.getByText('a');\n  page.getByText('b');"),
       muirProteusPlaywrightTextSite,
@@ -107,7 +129,7 @@ export const muirProteusPlaywrightMutatorSets = roster({
       muirProteusPlaywrightNetworkWait,
       sampleOf("await page.waitForResponse('/a');"),
     ),
-    muirMoiraMutatorsSwapMutator(
+    swapMutator(
       'MuirProteusPlaywrightMountStory',
       sampleOf("await mount('a');\n  await mount('b');"),
       muirProteusPlaywrightMountStorySite,
