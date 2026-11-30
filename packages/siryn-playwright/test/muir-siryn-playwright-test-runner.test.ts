@@ -5,7 +5,7 @@ import { EventEmitter } from 'node:events';
 import fs, { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import { test } from 'node:test';
+import { it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { PluginKind } from '@stryker-mutator/api/plugin';
@@ -52,12 +52,17 @@ async function listening(): Promise<{ server: net.Server; port: number }> {
   const server = net.createServer();
   await new Promise<void>((resolve) => server.listen(0, 'localhost', resolve));
   const address = server.address();
-  assert.ok(typeof address === 'object' && address !== null);
+  assert.ok(address);
+  assert.ok(!isString(address));
 
   return { server, port: address.port };
 }
 
-test('the package declares the runner as the muir-siryn-playwright test runner, with its options schema', () => {
+function isString(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
+it('the package declares the runner as the muir-siryn-playwright test runner, with its options schema', () => {
   assert.deepEqual(strykerPlugins, [
     {
       kind: PluginKind.TestRunner,
@@ -76,7 +81,7 @@ test('the package declares the runner as the muir-siryn-playwright test runner, 
   );
 });
 
-test('the runner can reload its environment', () => {
+it('the runner can reload its environment', () => {
   assert.deepEqual(
     new MuirSirynPlaywrightTestRunner(
       strykerOptions({}),
@@ -86,7 +91,7 @@ test('the runner can reload its environment', () => {
   );
 });
 
-test('init creates the TestRunner on the resolved config with the run overrides, then sets up and lists', async (t) => {
+it('init creates the TestRunner on the resolved config with the run overrides, then sets up and lists', async (t) => {
   const fake = fakePlaywright(t, {
     projects: [
       { default: true, project: { name: 'chromium', timeout: 30_000 } },
@@ -101,7 +106,7 @@ test('init creates the TestRunner on the resolved config with the run overrides,
   assert.ok(first);
   const [, configLocation, overrides] = first;
   const outputDir = muirSirynPlaywrightFieldOf(overrides, 'outputDir');
-  assert.ok(typeof outputDir === 'string');
+  assert.ok(isString(outputDir));
 
   assert.deepEqual(configLocation, { resolved: fake.configFile });
   assert.deepEqual(overrides, {
@@ -118,7 +123,7 @@ test('init creates the TestRunner on the resolved config with the run overrides,
   ]);
 });
 
-test('init lists the projects the option names', async (t) => {
+it('init lists the projects the option names', async (t) => {
   const fake = fakePlaywright(t);
   const { shell } = fake.runner({
     muirSirynPlaywright: { projects: ['manual'] },
@@ -129,19 +134,15 @@ test('init lists the projects the option names', async (t) => {
   assert.deepEqual(fake.calls.at(-1), ['listTests', { projects: ['manual'] }]);
 });
 
-test('without a config file, Playwright is found from the working directory', async (t) => {
+it('without a config file, Playwright is found from the working directory', async (t) => {
   const fake = fakePlaywright(t);
-  const cwd = process.cwd();
   const { shell } = fake.runner({
     muirSirynPlaywright: { configFile: undefined },
   });
-  process.chdir(fake.dir);
+  t.mock.method(process, 'cwd', () => fake.dir);
 
-  try {
-    await shell.init();
-  } finally {
-    process.chdir(cwd);
-  }
+  await shell.init();
+  t.mock.restoreAll();
 
   const [first] = fake.calls;
   assert.ok(first);
@@ -149,7 +150,7 @@ test('without a config file, Playwright is found from the working directory', as
 });
 
 ['1.62.9', '2.0.0'].forEach((version) => {
-  test(`init refuses Playwright ${version}`, async (t) => {
+  it(`init refuses Playwright ${version}`, async (t) => {
     const fake = fakePlaywright(t, {}, version);
     const { shell } = fake.runner();
 
@@ -160,7 +161,7 @@ test('without a config file, Playwright is found from the working directory', as
   });
 });
 
-test('init refuses a Playwright whose package.json names no version', async (t) => {
+it('init refuses a Playwright whose package.json names no version', async (t) => {
   const fake = fakePlaywright(t);
   writeFileSync(
     path.join(fake.dir, 'node_modules', 'playwright', 'package.json'),
@@ -175,7 +176,7 @@ test('init refuses a Playwright whose package.json names no version', async (t) 
   assert.deepEqual(fake.calls, []);
 });
 
-test('init warns when timeoutMS is below the expect timeout plus the start and stop headroom, and only then', async (t) => {
+it('init warns when timeoutMS is below the expect timeout plus the start and stop headroom, and only then', async (t) => {
   const fake = fakePlaywright(t);
   const low = fake.runner({ timeoutMS: 10_599 });
   const enough = fake.runner({ timeoutMS: 10_600 });
@@ -210,7 +211,7 @@ function leaveDeadRoots(tmp: string, suffixes: string[]): string[] {
   });
 }
 
-test('init removes the temp roots of runners that no longer run, and says so', async (t) => {
+it('init removes the temp roots of runners that no longer run, and says so', async (t) => {
   const fake = fakePlaywright(t);
   const left = leaveDeadRoots(fake.tmp, ['abc123', 'def456']);
   const { shell, lines } = fake.runner();
@@ -232,7 +233,7 @@ test('init removes the temp roots of runners that no longer run, and says so', a
   assert.deepEqual(message.slice(prefix.length).split(', ').sort(), left);
 });
 
-test('init says which temp roots it removed before it creates its own, so a failed create keeps the line', async (t) => {
+it('init says which temp roots it removed before it creates its own, so a failed create keeps the line', async (t) => {
   const fake = fakePlaywright(t);
   const left = leaveDeadRoots(fake.tmp, ['abc123']);
   const { shell, lines } = fake.runner();
@@ -251,7 +252,7 @@ test('init says which temp roots it removed before it creates its own, so a fail
   ]);
 });
 
-test('the temp root init creates holds the namespace token its sweep matches', async (t) => {
+it('the temp root init creates holds the namespace token its sweep matches', async (t) => {
   const fake = fakePlaywright(t);
   const { shell } = fake.runner();
 
@@ -268,7 +269,7 @@ test('the temp root init creates holds the namespace token its sweep matches', a
   );
 });
 
-test('a failed global setup fails init with its errors and output, and cleans up', async (t) => {
+it('a failed global setup fails init with its errors and output, and cleans up', async (t) => {
   const fake = fakePlaywright(t, {
     globalSetup: (reporter) => {
       reporter.onError?.({ message: 'setup broke' });
@@ -277,9 +278,7 @@ test('a failed global setup fails init with its errors and output, and cleans up
 
       return 'failed';
     },
-    globalTeardown: async () => {
-      throw new Error('teardown broke too');
-    },
+    globalTeardown: () => Promise.reject(new Error('teardown broke too')),
   });
   const { shell } = fake.runner();
 
@@ -291,11 +290,9 @@ test('a failed global setup fails init with its errors and output, and cleans up
   assert.deepEqual(readdirSync(fake.tmp), []);
 });
 
-test('a TestRunner that fails to initialize fails init without a teardown, and cleans up', async (t) => {
+it('a TestRunner that fails to initialize fails init without a teardown, and cleans up', async (t) => {
   const fake = fakePlaywright(t, {
-    initialize: async () => {
-      throw new Error('no config');
-    },
+    initialize: () => Promise.reject(new Error('no config')),
   });
   const { shell } = fake.runner();
 
@@ -304,13 +301,14 @@ test('a TestRunner that fails to initialize fails init without a teardown, and c
   assert.deepEqual(readdirSync(fake.tmp), []);
 });
 
-test('a temp root that cannot be removed after a failed init leaves the init error in place', async (t) => {
+it('a temp root that cannot be removed after a failed init leaves the init error in place', async (t) => {
   const fake = fakePlaywright(t, {
-    initialize: async () => {
+    initialize: () => {
       t.mock.method(fs, 'rmSync', () => {
         throw new Error('EBUSY: resource busy or locked');
       });
-      throw new Error('no config');
+
+      return Promise.reject(new Error('no config'));
     },
   });
   const { shell } = fake.runner();
@@ -319,7 +317,7 @@ test('a temp root that cannot be removed after a failed init leaves the init err
   t.mock.restoreAll();
 });
 
-test('a run before init finished fails with a clear error', async () => {
+it('a run before init finished fails with a clear error', async () => {
   const shell = new MuirSirynPlaywrightTestRunner(
     strykerOptions({}),
     logger().log,
@@ -333,7 +331,7 @@ test('a run before init finished fails with a clear error', async () => {
   });
 });
 
-test('dispose stops the tests, tears down and removes the temp root, once', async (t) => {
+it('dispose stops the tests, tears down and removes the temp root, once', async (t) => {
   const fake = fakePlaywright(t);
   const { shell } = fake.runner();
   await shell.init();
@@ -346,19 +344,22 @@ test('dispose stops the tests, tears down and removes the temp root, once', asyn
   assert.deepEqual(readdirSync(fake.tmp), []);
 });
 
-test('dispose without init does nothing', async () => {
-  await new MuirSirynPlaywrightTestRunner(
-    strykerOptions({}),
-    logger().log,
-  ).dispose();
+it('dispose without init does nothing', async () => {
+  const { log, lines } = logger();
+
+  await new MuirSirynPlaywrightTestRunner(strykerOptions({}), log).dispose();
+
+  assert.deepEqual(lines, []);
 });
 
-test('dispose removes the run folders and output before it waits for the workers', async (t) => {
+it('dispose removes the run folders and output before it waits for the workers', async (t) => {
   let root = '';
   let seen: string[] | undefined;
   const fake = fakePlaywright(t, {
-    globalTeardown: async () => {
+    globalTeardown: () => {
       seen = readdirSync(root);
+
+      return Promise.resolve();
     },
   });
   const { shell } = fake.runner();
@@ -379,7 +380,7 @@ test('dispose removes the run folders and output before it waits for the workers
   assert.deepEqual(seen, [muirSirynPlaywrightOwnerFile]);
 });
 
-test("every run gives the workers Stryker's page scripts from the installed instrumenter", async (t) => {
+it("every run gives the workers Stryker's page scripts from the installed instrumenter", async (t) => {
   const fake = fakePlaywright(t);
   const { shell } = fake.runner();
   await shell.init();
@@ -394,7 +395,7 @@ test("every run gives the workers Stryker's page scripts from the installed inst
   );
 });
 
-test('a dry run runs every test with the hook and the run settings in the workers environment', async (t) => {
+it('a dry run runs every test with the hook and the run settings in the workers environment', async (t) => {
   const fake = fakePlaywright(t);
   const { shell } = fake.runner({
     muirSirynPlaywright: { projects: ['chromium'], workers: 3 },
@@ -440,7 +441,7 @@ test('a dry run runs every test with the hook and the run settings in the worker
   });
 });
 
-test('the hook is preloaded before the NODE_OPTIONS the runner started with, so its own copy installs first', async (t) => {
+it('the hook is preloaded before the NODE_OPTIONS the runner started with, so its own copy installs first', async (t) => {
   const fake = fakePlaywright(t);
   stubEnv(t, { NODE_OPTIONS: undefined });
   const bare = fake.runner().shell;
@@ -463,7 +464,7 @@ test('the hook is preloaded before the NODE_OPTIONS the runner started with, so 
   assert.equal(existsSync(fileURLToPath(workerHookUrl)), true);
 });
 
-test('the workers get the NODE_OPTIONS that Playwright global setup leaves, as they do under playwright test', async (t) => {
+it('the workers get the NODE_OPTIONS that Playwright global setup leaves, as they do under playwright test', async (t) => {
   stubEnv(t, { NODE_OPTIONS: '--no-warnings' });
   const fake = fakePlaywright(t, {
     globalSetup: () => {
@@ -484,7 +485,7 @@ test('the workers get the NODE_OPTIONS that Playwright global setup leaves, as t
   );
 });
 
-test('a dry run stops at the first failure unless bail is disabled, and asks for coverage only per test', async (t) => {
+it('a dry run stops at the first failure unless bail is disabled, and asks for coverage only per test', async (t) => {
   const fake = fakePlaywright(t);
   const { shell } = fake.runner();
   await shell.init();
@@ -497,9 +498,9 @@ test('a dry run stops at the first failure unless bail is disabled, and asks for
   assert.equal(run.settings.perTest, false);
 });
 
-test('a dry run logs the frames that lost or shared their coverage', async (t) => {
+it('a dry run logs the frames that lost or shared their coverage', async (t) => {
   const fake = fakePlaywright(t, {
-    runTests: async (run) => {
+    runTests: (run) => {
       run.reporter.onTestEnd(finishedTest('a', 'passed'));
       writeSnapshots(run, [
         { lost: true, outlivedItsTest: false },
@@ -510,7 +511,7 @@ test('a dry run logs the frames that lost or shared their coverage', async (t) =
         },
       ]);
 
-      return 'passed';
+      return Promise.resolve('passed');
     },
   });
   const { shell, lines } = fake.runner();
@@ -530,7 +531,7 @@ test('a dry run logs the frames that lost or shared their coverage', async (t) =
   ]);
 });
 
-test('a dry run with coverage off or no gaps logs nothing', async (t) => {
+it('a dry run with coverage off or no gaps logs nothing', async (t) => {
   const fake = fakePlaywright(t);
   const { shell, lines } = fake.runner();
   await shell.init();
@@ -541,18 +542,18 @@ test('a dry run with coverage off or no gaps logs nothing', async (t) => {
   assert.deepEqual(lines, []);
 });
 
-test('a mutant run activates the mutant and runs its tests with their serial group, in its budget', async (t) => {
+it('a mutant run activates the mutant and runs its tests with their serial group, in its budget', async (t) => {
   const serialParent = { _parallelMode: 'serial', parent: undefined };
   const listed = ['s1', 's2'].map((id) =>
     Object.assign(finishedTest(id, 'passed'), { parent: serialParent }),
   );
   const fake = fakePlaywright(t, {
     listed,
-    runTests: async (run) => {
+    runTests: (run) => {
       run.reporter.onTestEnd(finishedTest('s1', 'failed'));
       writeSnapshots(run, [{ hitCount: 3, outlivedItsTest: false }]);
 
-      return 'failed';
+      return Promise.resolve('failed');
     },
   });
   const { shell, lines } = fake.runner();
@@ -584,15 +585,13 @@ test('a mutant run activates the mutant and runs its tests with their serial gro
   assert.deepEqual(lines, [['debug', 'Mutant 7: killed, hitCount 3/5']]);
 });
 
-test('a mutant run that the deadline stops is a Timeout, and the stop is logged', async (t) => {
-  let stoppedEarly = true;
+it('a mutant run that the deadline stops is a Timeout, and the stop is logged', async (t) => {
+  const running = Promise.withResolvers<undefined>();
+  const ticked = Promise.withResolvers<undefined>();
   const fake = fakePlaywright(t, {
     runTests: async () => {
-      // The deadline is 5400 ms after the run started, less the real time init and the server
-      // probe took since then.
-      t.mock.timers.tick(5_000);
-      stoppedEarly = fake.names().includes('stopTests');
-      t.mock.timers.tick(400);
+      running.resolve(undefined);
+      await ticked.promise;
       await fake.stopped();
 
       return 'interrupted';
@@ -603,7 +602,15 @@ test('a mutant run that the deadline stops is a Timeout, and the stop is logged'
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
 
   const started = performance.now();
-  const result = await shell.mutantRun(mutantRunOptions({ timeout: 8_000 }));
+  const run = shell.mutantRun(mutantRunOptions({ timeout: 8_000 }));
+  await running.promise;
+  // The deadline is 5400 ms after the run started, less the real time init and the server
+  // probe took since then.
+  t.mock.timers.tick(5_000);
+  const stoppedEarly = fake.names().includes('stopTests');
+  t.mock.timers.tick(400);
+  ticked.resolve(undefined);
+  const result = await run;
   const took = performance.now() - started;
   t.mock.timers.reset();
 
@@ -617,14 +624,17 @@ test('a mutant run that the deadline stops is a Timeout, and the stop is logged'
   const [, stopTook] = /^deadline stop took (\d+) ms$/.exec(line[1]) ?? [];
   assert.ok(
     Number(stopTook) <= Math.ceil(took),
-    `stop took ${stopTook} ms of a ${took} ms run`,
+    `stop took ${String(stopTook)} ms of a ${took} ms run`,
   );
 });
 
-test('a run that ends on its own after the deadline fired is no deadline stop', async (t) => {
+it('a run that ends on its own after the deadline fired is no deadline stop', async (t) => {
+  const running = Promise.withResolvers<undefined>();
+  const ticked = Promise.withResolvers<undefined>();
   const fake = fakePlaywright(t, {
     runTests: async (run) => {
-      t.mock.timers.tick(5_400);
+      running.resolve(undefined);
+      await ticked.promise;
       await fake.stopped();
 
       return passAll(run);
@@ -634,14 +644,20 @@ test('a run that ends on its own after the deadline fired is no deadline stop', 
   await shell.init();
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
 
-  const result = await shell.mutantRun(mutantRunOptions({ timeout: 8_000 }));
+  const run = shell.mutantRun(mutantRunOptions({ timeout: 8_000 }));
+  await running.promise;
+  t.mock.timers.tick(5_400);
+  ticked.resolve(undefined);
+  const result = await run;
   t.mock.timers.reset();
 
   assert.equal(result.status, MutantRunStatus.Survived);
 });
 
-test('a run that someone else interrupted is no deadline stop', async (t) => {
-  const fake = fakePlaywright(t, { runTests: async () => 'interrupted' });
+it('a run that someone else interrupted is no deadline stop', async (t) => {
+  const fake = fakePlaywright(t, {
+    runTests: () => Promise.resolve('interrupted'),
+  });
   const { shell, lines } = fake.runner();
   await shell.init();
 
@@ -654,13 +670,13 @@ test('a run that someone else interrupted is no deadline stop', async (t) => {
   assert.deepEqual(lines, [['debug', 'Mutant 7: error, hitCount 0/undefined']]);
 });
 
-test('a run whose workers wrote no snapshot file reports that the hook never installed', async (t) => {
+it('a run whose workers wrote no snapshot file reports that the hook never installed', async (t) => {
   const fake = fakePlaywright(t, {
-    runTests: async (run) => {
+    runTests: (run) => {
       run.reporter.onTestEnd(finishedTest('a', 'passed'));
       writeFileSync(path.join(run.settings.outDir, 'worker-1.log'), '{}\n');
 
-      return 'passed';
+      return Promise.resolve('passed');
     },
   });
   const { shell } = fake.runner();
@@ -675,9 +691,9 @@ test('a run whose workers wrote no snapshot file reports that the hook never ins
   });
 });
 
-test('a run whose worker failed to install the hook reports the error the worker left', async (t) => {
+it('a run whose worker failed to install the hook reports the error the worker left', async (t) => {
   const fake = fakePlaywright(t, {
-    runTests: async (run) => {
+    runTests: (run) => {
       run.reporter.onTestEnd(finishedTest('a', 'failed'));
       writeFileSync(
         path.join(
@@ -687,7 +703,7 @@ test('a run whose worker failed to install the hook reports the error the worker
         'Error: no test.info()',
       );
 
-      return 'failed';
+      return Promise.resolve('failed');
     },
   });
   const { shell } = fake.runner();
@@ -702,7 +718,7 @@ test('a run whose worker failed to install the hook reports the error the worker
   });
 });
 
-test('each run gets its own run folder, removed after the run', async (t) => {
+it('each run gets its own run folder, removed after the run', async (t) => {
   const fake = fakePlaywright(t);
   const { shell } = fake.runner();
   await shell.init();
@@ -719,7 +735,7 @@ test('each run gets its own run folder, removed after the run', async (t) => {
   );
 });
 
-test('a webServer url is checked over HTTP, with its HTTPS setting', async (t) => {
+it('a webServer url is checked over HTTP, with its HTTPS setting', async (t) => {
   const fake = fakePlaywright(t, {
     webServers: [
       { url: 'http://localhost:1/a' },
@@ -742,7 +758,7 @@ test('a webServer url is checked over HTTP, with its HTTPS setting', async (t) =
   );
 });
 
-test('a webServer that died is restarted through global setup before the run, and named', async (t) => {
+it('a webServer that died is restarted through global setup before the run, and named', async (t) => {
   let up = false;
   const fake = fakePlaywright(t, {
     webServers: [
@@ -750,7 +766,7 @@ test('a webServer that died is restarted through global setup before the run, an
       { url: 'http://localhost:2/' },
       { url: 'http://localhost:3/' },
     ],
-    urlUp: async (url) => url.port === '2' || up,
+    urlUp: (url) => Promise.resolve(url.port === '2' || up),
     globalSetup: () => {
       up = true;
 
@@ -773,22 +789,22 @@ test('a webServer that died is restarted through global setup before the run, an
   ]);
 });
 
-test('a run that failed while its server died is rerun once after the restart', async (t) => {
+it('a run that failed while its server died is rerun once after the restart', async (t) => {
   let up = true;
   const fake = fakePlaywright(t, {
     webServers: [{ url: 'http://localhost:1/' }],
-    urlUp: async () => up,
+    urlUp: () => Promise.resolve(up),
     globalSetup: () => {
       up = true;
 
       return 'passed';
     },
-    runTests: async (run) => {
+    runTests: (run) => {
       if (fake.runs.length === 1) {
         up = false;
         run.reporter.onTestEnd(finishedTest('a', 'failed'));
 
-        return 'failed';
+        return Promise.resolve('failed');
       }
 
       return passAll(run);
@@ -803,14 +819,14 @@ test('a run that failed while its server died is rerun once after the restart', 
   assert.equal(result.status, MutantRunStatus.Survived);
 });
 
-test('a failed run whose server still answers is not rerun', async (t) => {
+it('a failed run whose server still answers is not rerun', async (t) => {
   const fake = fakePlaywright(t, {
     webServers: [{ url: 'http://localhost:1/' }],
-    runTests: async (run) => {
+    runTests: (run) => {
       run.reporter.onTestEnd(finishedTest('a', 'failed'));
       writeSnapshots(run, []);
 
-      return 'failed';
+      return Promise.resolve('failed');
     },
   });
   const { shell } = fake.runner();
@@ -822,11 +838,11 @@ test('a failed run whose server still answers is not rerun', async (t) => {
   assert.equal(result.status, MutantRunStatus.Killed);
 });
 
-test('a restart whose global setup fails fails the run', async (t) => {
+it('a restart whose global setup fails fails the run', async (t) => {
   let setups = 0;
   const fake = fakePlaywright(t, {
     webServers: [{ url: 'http://localhost:1/' }],
-    urlUp: async () => false,
+    urlUp: () => Promise.resolve(false),
     globalSetup: () => (++setups === 1 ? 'passed' : 'timedout'),
   });
   const { shell } = fake.runner();
@@ -838,9 +854,11 @@ test('a restart whose global setup fails fails the run', async (t) => {
   assert.equal(fake.runs.length, 0);
 });
 
-test('a webServer port is checked by connecting to it, and one without url or port is not checked', async (t) => {
+it('a webServer port is checked by connecting to it, and one without url or port is not checked', async (t) => {
   const { server, port } = await listening();
-  t.after(() => server.close());
+  t.after(() => {
+    server.close();
+  });
   const fake = fakePlaywright(t, { webServers: [{ port }, {}] });
   const { shell, lines } = fake.runner();
   await shell.init();
@@ -851,12 +869,14 @@ test('a webServer port is checked by connecting to it, and one without url or po
   assert.equal(fake.runs.length, 1);
 });
 
-test('a webServer url with a port set next to it, even a falsy one, is checked by connecting to the url port, as Playwright does', async (t) => {
+it('a webServer url with a port set next to it, even a falsy one, is checked by connecting to the url port, as Playwright does', async (t) => {
   const { server, port } = await listening();
-  t.after(() => server.close());
+  t.after(() => {
+    server.close();
+  });
   const fake = fakePlaywright(t, {
     webServers: [{ url: `http://localhost:${port}/health`, port: 0 }],
-    urlUp: async () => false,
+    urlUp: () => Promise.resolve(false),
   });
   const { shell, lines } = fake.runner();
   await shell.init();
@@ -870,7 +890,7 @@ test('a webServer url with a port set next to it, even a falsy one, is checked b
   );
 });
 
-test('a webServer port that stopped answering is restarted and named by its port', async (t) => {
+it('a webServer port that stopped answering is restarted and named by its port', async (t) => {
   const { server, port } = await listening();
   await new Promise((resolve) => server.close(resolve));
   const fake = fakePlaywright(t, { webServers: [{ port }] });
@@ -884,7 +904,7 @@ test('a webServer port that stopped answering is restarted and named by its port
   ]);
 });
 
-test('a port check that neither connects nor fails gives up at its timeout, and closes the socket', async () => {
+it('a port check that neither connects nor fails gives up at its timeout, and closes the socket', async () => {
   const socket = Object.assign(new EventEmitter(), {
     destroyed: false,
     destroy() {
@@ -909,7 +929,7 @@ test('a port check that neither connects nor fails gives up at its timeout, and 
 });
 
 ['::1', '127.0.0.1'].forEach((loopback) => {
-  test(`a port answers when only ${loopback} accepts connections on it`, async () => {
+  it(`a port answers when only ${loopback} accepts connections on it`, async () => {
     const answer = muirSirynPlaywrightAcceptsConnections(4321, (options) => {
       const socket = new net.Socket();
       setImmediate(() => {
@@ -927,7 +947,7 @@ test('a port check that neither connects nor fails gives up at its timeout, and 
   });
 });
 
-test('a port accepts connections while a server listens on it, and not after', async (t) => {
+it('a port accepts connections while a server listens on it, and not after', async (t) => {
   const { server, port } = await listening();
   t.after(() => {
     if (server.listening) {
@@ -942,12 +962,16 @@ test('a port accepts connections while a server listens on it, and not after', a
   assert.equal(await muirSirynPlaywrightAcceptsConnections(port), false);
 });
 
-test('a run leaves no run settings behind in the environment, also when it throws', async (t) => {
+it('a run leaves no run settings behind in the environment, also when it throws', async (t) => {
   stubEnv(t, { WITH_ENV_KEPT: 'before', WITH_ENV_ADDED: undefined });
 
   const seen = await muirSirynPlaywrightWithEnv(
     { WITH_ENV_KEPT: undefined, WITH_ENV_ADDED: 'during' },
-    async () => [process.env['WITH_ENV_KEPT'], process.env['WITH_ENV_ADDED']],
+    () =>
+      Promise.resolve([
+        process.env['WITH_ENV_KEPT'],
+        process.env['WITH_ENV_ADDED'],
+      ]),
   );
 
   assert.deepEqual(seen, [undefined, 'during']);
@@ -955,15 +979,15 @@ test('a run leaves no run settings behind in the environment, also when it throw
   assert.equal('WITH_ENV_ADDED' in process.env, false);
 
   await assert.rejects(
-    muirSirynPlaywrightWithEnv({ WITH_ENV_KEPT: 'during' }, async () => {
-      throw new Error('run failed');
-    }),
+    muirSirynPlaywrightWithEnv({ WITH_ENV_KEPT: 'during' }, () =>
+      Promise.reject(new Error('run failed')),
+    ),
     { message: 'run failed' },
   );
   assert.equal(process.env['WITH_ENV_KEPT'], 'before');
 });
 
-test('init refuses --testFiles before it loads the Playwright config', async () => {
+it('init refuses --testFiles before it loads the Playwright config', async () => {
   const shell = new MuirSirynPlaywrightTestRunner(
     strykerOptions({
       testFiles: ['a.spec.ts'],

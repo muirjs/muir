@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import {
   muirSirynPlaywrightHookTestNamespaceEnv,
@@ -10,9 +10,13 @@ import {
   muirSirynPlaywrightRunSettingsEnv,
   muirSirynPlaywrightSerializeSnapshot,
 } from '../src/protocol.ts';
-import { tempTree, withoutPrototypes } from './support/doubles.ts';
+import {
+  tempTree,
+  thrownMessage,
+  withoutPrototypes,
+} from './support/doubles.ts';
 
-test('a snapshot with a BigInt hit count is written as a lost frame', () => {
+it('a snapshot with a BigInt hit count is written as a lost frame', () => {
   const line = muirSirynPlaywrightSerializeSnapshot({
     hitCount: 1n,
     outlivedItsTest: true,
@@ -22,7 +26,7 @@ test('a snapshot with a BigInt hit count is written as a lost frame', () => {
   assert.equal(muirSirynPlaywrightParseSnapshotLine(line)?.lost, true);
 });
 
-test('a snapshot with cyclic coverage is written as a lost frame', () => {
+it('a snapshot with cyclic coverage is written as a lost frame', () => {
   const cyclic: Record<string, unknown> = {};
   cyclic['self'] = cyclic;
 
@@ -40,7 +44,7 @@ test('a snapshot with cyclic coverage is written as a lost frame', () => {
   );
 });
 
-test('a line that is cut off or not an object is skipped', () => {
+it('a line that is cut off or not an object is skipped', () => {
   assert.equal(
     muirSirynPlaywrightParseSnapshotLine('{"mutantCoverage":{"sta'),
     undefined,
@@ -49,7 +53,7 @@ test('a line that is cut off or not an object is skipped', () => {
   assert.equal(muirSirynPlaywrightParseSnapshotLine('null'), undefined);
 });
 
-test('a parsed line sets every flag and a valid hit count', () => {
+it('a parsed line sets every flag and a valid hit count', () => {
   assert.deepEqual(muirSirynPlaywrightParseSnapshotLine('{}'), {
     coverage: undefined,
     hitCount: 0,
@@ -87,7 +91,7 @@ test('a parsed line sets every flag and a valid hit count', () => {
   );
 });
 
-test('a parsed line keeps no coverage that is not a map', () => {
+it('a parsed line keeps no coverage that is not a map', () => {
   assert.equal(
     muirSirynPlaywrightParseSnapshotLine('{"mutantCoverage":3}')?.coverage,
     undefined,
@@ -102,7 +106,7 @@ test('a parsed line keeps no coverage that is not a map', () => {
   );
 });
 
-test("the hooks' namespace is Stryker's unless the environment names a test namespace", () => {
+it("the hooks' namespace is Stryker's unless the environment names a test namespace", () => {
   assert.equal(muirSirynPlaywrightReadHookTestNamespace({}), '__stryker__');
   assert.equal(
     muirSirynPlaywrightReadHookTestNamespace({
@@ -118,7 +122,7 @@ test("the hooks' namespace is Stryker's unless the environment names a test name
   );
 });
 
-test('the run settings are read from the environment, with a hit limit only when one is set', () => {
+it('the run settings are read from the environment, with a hit limit only when one is set', () => {
   assert.equal(muirSirynPlaywrightReadRunSettings({}), undefined);
   assert.deepEqual(
     muirSirynPlaywrightReadRunSettings({
@@ -142,7 +146,7 @@ test('the run settings are read from the environment, with a hit limit only when
   );
 });
 
-test("the run settings carry the init script with Stryker's page scripts", () => {
+it("the run settings carry the init script with Stryker's page scripts", () => {
   assert.deepEqual(
     muirSirynPlaywrightReadRunSettings({
       [muirSirynPlaywrightRunSettingsEnv]:
@@ -152,7 +156,7 @@ test("the run settings carry the init script with Stryker's page scripts", () =>
   );
 });
 
-test("a run folder's server snapshots merge with the workers', but only a worker file shows the worker hook installed", (t) => {
+it("a run folder's server snapshots merge with the workers', but only a worker file shows the worker hook installed", (t) => {
   const line = (testId: string) =>
     muirSirynPlaywrightSerializeSnapshot({
       mutantCoverage: { static: {}, perTest: { [testId]: { '1': 1 } } },
@@ -178,7 +182,7 @@ test("a run folder's server snapshots merge with the workers', but only a worker
   assert.equal(muirSirynPlaywrightReadSnapshotDir(both).snapshots.length, 2);
 });
 
-test('a run folder names each mutant the server snapshots cover once, static or per test, and none a worker covers', (t) => {
+it('a run folder names each mutant the server snapshots cover once, static or per test, and none a worker covers', (t) => {
   const line = (mutantCoverage: unknown) =>
     muirSirynPlaywrightSerializeSnapshot({
       mutantCoverage,
@@ -202,8 +206,8 @@ test('a run folder names each mutant the server snapshots cover once, static or 
   );
 });
 
-test('run settings that are not JSON, not an object or have a field of the wrong type are refused', () => {
-  [
+it('run settings that are not JSON, not an object or have a field of the wrong type are refused', () => {
+  const refused = [
     '{oops',
     'null',
     '[]',
@@ -214,20 +218,24 @@ test('run settings that are not JSON, not an object or have a field of the wrong
     '{"outDir":"out","perTest":true,"testIdHosts":"localhost:1"}',
     '{"outDir":"out","perTest":true,"testIdHosts":[1]}',
     '{"outDir":"out","perTest":true,"pageScripts":1}',
-  ].forEach((raw) => {
-    assert.throws(
-      () =>
+  ];
+
+  assert.deepEqual(
+    refused.map((raw) =>
+      thrownMessage(() =>
         muirSirynPlaywrightReadRunSettings({
           [muirSirynPlaywrightRunSettingsEnv]: raw,
         }),
-      {
-        message: `${muirSirynPlaywrightRunSettingsEnv} holds no valid run settings: ${raw}`,
-      },
-    );
-  });
+      ),
+    ),
+    refused.map(
+      (raw) =>
+        `${muirSirynPlaywrightRunSettingsEnv} holds no valid run settings: ${raw}`,
+    ),
+  );
 });
 
-test('run settings that are not JSON are refused with the parse error as the cause', () => {
+it('run settings that are not JSON are refused with the parse error as the cause', () => {
   assert.throws(
     () =>
       muirSirynPlaywrightReadRunSettings({

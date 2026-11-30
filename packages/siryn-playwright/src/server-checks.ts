@@ -81,9 +81,15 @@ export function muirSirynPlaywrightAcceptsConnections(
           resolve(ok);
         }
       };
-      socket.once('connect', () => done(true));
-      socket.once('error', () => done(false));
-      socket.once('timeout', () => done(false));
+      socket.once('connect', () => {
+        done(true);
+      });
+      socket.once('error', () => {
+        done(false);
+      });
+      socket.once('timeout', () => {
+        done(false);
+      });
     });
   });
 }

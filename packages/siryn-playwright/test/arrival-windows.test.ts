@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { type TestContext, test } from 'node:test';
+import { it, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { DryRunStatus } from '@stryker-mutator/api/test-runner';
@@ -71,7 +71,7 @@ async function runStampingTest(t: TestContext, workerFixtureMs: number) {
   return { reporter, testId, stampedAt: Number(stamp) };
 }
 
-test('a server request that arrives while a test runs counts for that test, after a worker fixture that took longer than the duration Playwright reports', async (t) => {
+it('a server request that arrives while a test runs counts for that test, after a worker fixture that took longer than the duration Playwright reports', async (t) => {
   const { reporter, testId, stampedAt } = await runStampingTest(t, 300);
   const snapshot = muirSirynPlaywrightParseSnapshotLine(
     JSON.stringify({

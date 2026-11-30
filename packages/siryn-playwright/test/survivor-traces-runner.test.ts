@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { test, type TestContext } from 'node:test';
+import { it, type TestContext } from 'node:test';
 
 import { MutantRunStatus } from '@stryker-mutator/api/test-runner';
 
@@ -72,7 +72,7 @@ function survivingWith(trace: string): RunTests {
 }
 
 for (const traceScreenshots of [false, true]) {
-  test(`with traceScreenshots ${String(traceScreenshots)}, every run records a trace with snapshots${traceScreenshots ? ' and screenshots' : ''}`, async (t) => {
+  it(`with traceScreenshots ${String(traceScreenshots)}, every run records a trace with snapshots${traceScreenshots ? ' and screenshots' : ''}`, async (t) => {
     const { fake } = await tracedRunner(t, { traceScreenshots });
 
     const [, , overrides] = fake.calls[0] ?? [];
@@ -84,7 +84,7 @@ for (const traceScreenshots of [false, true]) {
   });
 }
 
-test('without traceScreenshots, the traces have no screenshots', async (t) => {
+it('without traceScreenshots, the traces have no screenshots', async (t) => {
   const { fake } = await tracedRunner(t);
 
   const [, , overrides] = fake.calls[0] ?? [];
@@ -101,7 +101,7 @@ test('without traceScreenshots, the traces have no screenshots', async (t) => {
   );
 });
 
-test("a surviving mutant's traces are copied to its folder", async (t) => {
+it("a surviving mutant's traces are copied to its folder", async (t) => {
   const { fake, shell, lines, tracesDir } = await tracedRunner(t, {
     runTests: (fakeDir) => survivingWith(path.join(fakeDir, 'trace.zip')),
   });
@@ -118,7 +118,7 @@ test("a surviving mutant's traces are copied to its folder", async (t) => {
   assert.deepEqual(lines.at(-1), ['debug', `Mutant 7: traces in ${dir}`]);
 });
 
-test('a trace that cannot be copied is a warning, and the mutant still survives', async (t) => {
+it('a trace that cannot be copied is a warning, and the mutant still survives', async (t) => {
   const { shell, lines } = await tracedRunner(t, {
     runTests: (fakeDir) => survivingWith(path.join(fakeDir, 'missing.zip')),
   });
@@ -134,9 +134,9 @@ test('a trace that cannot be copied is a warning, and the mutant still survives'
   );
 });
 
-test('a killed mutant leaves the traces folder empty', async (t) => {
+it('a killed mutant leaves the traces folder empty', async (t) => {
   const { shell, tracesDir } = await tracedRunner(t, {
-    runTests: () => async (run) => {
+    runTests: () => (run) => {
       run.reporter.onTestEnd(finishedTest('a', 'failed'));
       writeSnapshots(run, [
         {
@@ -145,7 +145,7 @@ test('a killed mutant leaves the traces folder empty', async (t) => {
         },
       ]);
 
-      return 'failed';
+      return Promise.resolve('failed');
     },
   });
 

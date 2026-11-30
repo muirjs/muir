@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { after, before, test } from 'node:test';
+import { it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { muirProteusReactMutators } from '@muirjs/proteus-react';
@@ -64,7 +64,7 @@ function mutantRun(m: Mutant, title: string) {
   return session.mutantRun(m, { testFilter: [session.testId(title)] });
 }
 
-before(async () => {
+async function startJsxSession(): Promise<Session> {
   await muirProteusReactMutators();
   const result = await new Instrumenter(log).instrument(
     [{ name: fixture('src/app.tsx'), content: source, mutate: true }],
@@ -80,41 +80,12 @@ before(async () => {
   );
   rmSync(fixture('test-results'), { recursive: true, force: true });
 
-  session = await startSession(
+  return startSession(
     fixture('playwright.config.ts'),
     fixture('src/app.tsx'),
     log,
   );
-});
-
-after(async () => {
-  await session?.dispose();
-});
-
-test('dry run completes with every test passing', () => {
-  const { tests } = session.dryRun;
-
-  assert.equal(tests.length, 10, JSON.stringify(tests));
-  assert.ok(
-    tests.every((t) => t.status === TestStatus.Success),
-    JSON.stringify(tests),
-  );
-});
-
-test('per-test coverage credits a text mutant only to the tests that render its element', () => {
-  const { perTest, static: staticCoverage } = session.mutantCoverage;
-  const heading = mutant('MuirProteusReactTextLiteral', 'Orders', '').id;
-  const status = mutant('MuirProteusReactTextLiteral', 'Revealed', '').id;
-
-  assert.ok(perTest[session.testId('shows the heading')]?.[heading]);
-  assert.ok(perTest[session.testId('reveals the status')]?.[heading]);
-  assert.ok(perTest[session.testId('reveals the status')]?.[status]);
-  assert.equal(
-    perTest[session.testId('shows the heading')]?.[status],
-    undefined,
-  );
-  assert.equal(staticCoverage[status], undefined);
-});
+}
 
 const rows: readonly {
   mutator: string;
@@ -195,29 +166,72 @@ const rows: readonly {
   },
 ];
 
-rows.forEach(({ mutator, original, replacement, killer, bystander }) => {
-  const change = `${original} -> ${replacement || 'empty text'}`;
+it('the React mutators in a page the runner tests', async (t) => {
+  session = await startJsxSession();
+  t.after(() => session.dispose());
 
-  test(`${mutator}: "${bystander}" does not observe ${change}, so it survives`, async () => {
-    const result = await mutantRun(
-      mutant(mutator, original, replacement),
-      bystander,
-    );
+  await t.test('dry run completes with every test passing', () => {
+    const { tests } = session.dryRun;
 
-    assert.equal(
-      result.status,
-      MutantRunStatus.Survived,
-      JSON.stringify(result),
+    assert.equal(tests.length, 10, JSON.stringify(tests));
+    assert.ok(
+      tests.every((test) => test.status === TestStatus.Success),
+      JSON.stringify(tests),
     );
   });
 
-  test(`${mutator}: "${killer}" kills ${change}`, async () => {
-    const result = await mutantRun(
-      mutant(mutator, original, replacement),
-      killer,
-    );
+  await t.test(
+    'per-test coverage credits a text mutant only to the tests that render its element',
+    () => {
+      const { perTest, static: staticCoverage } = session.mutantCoverage;
+      const heading = mutant('MuirProteusReactTextLiteral', 'Orders', '').id;
+      const status = mutant('MuirProteusReactTextLiteral', 'Revealed', '').id;
 
-    assert.equal(result.status, MutantRunStatus.Killed, JSON.stringify(result));
-    assert.deepEqual(result.killedBy, [session.testId(killer)]);
-  });
+      assert.ok(perTest[session.testId('shows the heading')]?.[heading]);
+      assert.ok(perTest[session.testId('reveals the status')]?.[heading]);
+      assert.ok(perTest[session.testId('reveals the status')]?.[status]);
+      assert.equal(
+        perTest[session.testId('shows the heading')]?.[status],
+        undefined,
+      );
+      assert.equal(staticCoverage[status], undefined);
+    },
+  );
+
+  await Promise.all(
+    rows.flatMap(({ mutator, original, replacement, killer, bystander }) => {
+      const change = `${original} -> ${replacement || 'empty text'}`;
+
+      return [
+        t.test(
+          `${mutator}: "${bystander}" does not observe ${change}, so it survives`,
+          async () => {
+            const result = await mutantRun(
+              mutant(mutator, original, replacement),
+              bystander,
+            );
+
+            assert.equal(
+              result.status,
+              MutantRunStatus.Survived,
+              JSON.stringify(result),
+            );
+          },
+        ),
+        t.test(`${mutator}: "${killer}" kills ${change}`, async () => {
+          const result = await mutantRun(
+            mutant(mutator, original, replacement),
+            killer,
+          );
+
+          assert.equal(
+            result.status,
+            MutantRunStatus.Killed,
+            JSON.stringify(result),
+          );
+          assert.deepEqual(result.killedBy, [session.testId(killer)]);
+        }),
+      ];
+    }),
+  );
 });

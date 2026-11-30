@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { type TestContext, test } from 'node:test';
+import { it, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { muirSirynPlaywrightFieldOf } from '../src/is-record.ts';
@@ -44,16 +44,14 @@ async function playwrightDecision(configFile: string): Promise<Decision> {
     configLoader,
     'resolveConfigLocation',
   );
-  assert.ok(
-    typeof TestRunner === 'function' &&
-      typeof resolveConfigLocation === 'function',
-  );
+  assert.ok(TestRunner instanceof Function);
+  assert.ok(resolveConfigLocation instanceof Function);
   const runner: unknown = Reflect.construct(TestRunner, [
     Reflect.apply(resolveConfigLocation, configLoader, [configFile]),
     {},
   ]);
   const loadConfig = muirSirynPlaywrightFieldOf(runner, 'loadConfig');
-  assert.ok(typeof loadConfig === 'function');
+  assert.ok(loadConfig instanceof Function);
   let config: unknown;
 
   try {
@@ -80,8 +78,7 @@ async function playwrightDecision(configFile: string): Promise<Decision> {
         return undefined;
       }
 
-      assert.ok(typeof url === 'string' || url instanceof URL);
-      const target = new URL(url);
+      const target = webServerUrl(url);
 
       return muirSirynPlaywrightFieldOf(factory, '_checkPortOnly') === true
         ? { port: Number(target.port) }
@@ -91,6 +88,14 @@ async function playwrightDecision(configFile: string): Promise<Decision> {
               muirSirynPlaywrightFieldOf(options, 'ignoreHTTPSErrors') === true,
           };
     });
+}
+
+function webServerUrl(url: unknown): URL {
+  if (typeof url === 'string' || url instanceof URL) {
+    return new URL(url);
+  }
+
+  throw new TypeError(`Playwright kept a webServer url of type ${typeof url}`);
 }
 
 async function runnerDecision(configFile: string): Promise<Decision> {
@@ -182,7 +187,7 @@ const cases: readonly (readonly [string, string, string])[] = [
 ];
 
 cases.forEach(([name, webServer, kind]) => {
-  test(`checks the server Playwright checks for ${name}`, async (t) => {
+  it(`checks the server Playwright checks for ${name}`, async (t) => {
     const baseUrl = process.env['PLAYWRIGHT_TEST_BASE_URL'];
     t.after(() => {
       if (baseUrl === undefined) {

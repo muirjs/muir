@@ -1,6 +1,6 @@
 // The runner's retries and flaky tests against the fake Playwright install in support/fake-playwright.ts.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import {
   DryRunStatus,
@@ -20,7 +20,7 @@ import {
   writeSnapshots,
 } from './support/fake-playwright.ts';
 
-test("init counts the largest project's retries, or the retries option, in the timeout warning", async (t) => {
+it("init counts the largest project's retries, or the retries option, in the timeout warning", async (t) => {
   const fake = fakePlaywright(t, {
     projects: [
       { default: true, project: { name: 'chromium', timeout: 1, retries: 2 } },
@@ -49,7 +49,7 @@ test("init counts the largest project's retries, or the retries option, in the t
   assert.deepEqual(enough.lines, []);
 });
 
-test('init refuses projects that share a name but not their retries', async (t) => {
+it('init refuses projects that share a name but not their retries', async (t) => {
   const fake = fakePlaywright(t, {
     projects: [
       { default: true, project: { name: 'e2e', timeout: 1, retries: 2 } },
@@ -77,7 +77,7 @@ function oneTestPerProject(projects: readonly string[]) {
   return { tests, root };
 }
 
-test("each run raises the tests' retries to their project's retries in the Playwright config", async (t) => {
+it("each run raises the tests' retries to their project's retries in the Playwright config", async (t) => {
   const { tests, root } = oneTestPerProject(['chromium', 'firefox']);
   const fake = fakePlaywright(t, {
     projects: [
@@ -94,7 +94,7 @@ test("each run raises the tests' retries to their project's retries in the Playw
   assert.deepEqual(tests, [{ retries: 2 }, { retries: 0 }]);
 });
 
-test('the retries option replaces the retries of every project', async (t) => {
+it('the retries option replaces the retries of every project', async (t) => {
   const { tests, root } = oneTestPerProject(['chromium', 'firefox']);
   const fake = fakePlaywright(t, {
     projects: [
@@ -111,7 +111,7 @@ test('the retries option replaces the retries of every project', async (t) => {
   assert.deepEqual(tests, [{ retries: 1 }, { retries: 1 }]);
 });
 
-async function flakyRun(run: Run): Promise<Status> {
+function flakyRun(run: Run): Promise<Status> {
   run.reporter.onTestEnd(
     addAttempt(finishedTest('a', 'failed'), 'flaky', 'passed'),
   );
@@ -122,10 +122,10 @@ async function flakyRun(run: Run): Promise<Status> {
     },
   ]);
 
-  return 'passed';
+  return Promise.resolve('passed');
 }
 
-test('a dry run names the tests that passed only on a retry', async (t) => {
+it('a dry run names the tests that passed only on a retry', async (t) => {
   const fake = fakePlaywright(t, {
     runTests: async (run) => {
       run.reporter.onTestEnd(
@@ -149,7 +149,7 @@ test('a dry run names the tests that passed only on a retry', async (t) => {
   ]);
 });
 
-test("a mutant run's test that passes only on a retry leaves a survivor", async (t) => {
+it("a mutant run's test that passes only on a retry leaves a survivor", async (t) => {
   const fake = fakePlaywright(t, { runTests: flakyRun });
   const { shell } = fake.runner();
   await shell.init();
@@ -159,7 +159,7 @@ test("a mutant run's test that passes only on a retry leaves a survivor", async 
   assert.equal(result.status, MutantRunStatus.Survived);
 });
 
-test("with the config's failOnFlakyTests, a mutant run's test that passes only on a retry kills", async (t) => {
+it("with the config's failOnFlakyTests, a mutant run's test that passes only on a retry kills", async (t) => {
   const fake = fakePlaywright(t, {
     runTests: flakyRun,
     failOnFlakyTests: true,

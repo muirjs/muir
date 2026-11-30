@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import net from 'node:net';
-import { before, test } from 'node:test';
+import { it } from 'node:test';
 
 import { muirSirynPlaywrightUntaggedArrival } from '../src/server-protocol.ts';
 import {
@@ -33,7 +33,7 @@ async function canListenOn(host: string): Promise<boolean> {
 
 const ipv6Loopback = await canListenOn('::1');
 
-before(instrumentApp);
+await instrumentApp();
 
 [
   { client: 'fetch-string', how: 'fetch and a string url' },
@@ -51,7 +51,7 @@ before(instrumentApp);
     scheme: 'https',
   },
 ].forEach(({ client, how, scheme = 'http' }) => {
-  test(`a request the server sends itself with ${how} counts under the test of the request that sent it`, async (t) => {
+  it(`a request the server sends itself with ${how} counts under the test of the request that sent it`, async (t) => {
     const selfRequesting = await startServer(t, { server });
     const securePort = await selfRequesting.ask({ n: 0, via: 'secure-port' });
     const outDir = selfRequesting.run({
@@ -86,7 +86,7 @@ before(instrumentApp);
   },
   { client: 'http-get-own-header', how: 'http.get' },
 ].forEach(({ client, how }) => {
-  test(`a test id header the server sets on a request to itself with ${how} is kept`, async (t) => {
+  it(`a test id header the server sets on a request to itself with ${how} is kept`, async (t) => {
     const selfRequesting = await startServer(t, { server });
     const outDir = selfRequesting.run({ perTest: true });
 
@@ -106,7 +106,7 @@ before(instrumentApp);
   { why: 'without a test id header', testId: undefined },
   { why: 'with a test id the runner did not issue', testId: '__proto__' },
 ].forEach(({ why, testId }) => {
-  test(`a request the server sends itself for a request ${why} names no test`, async (t) => {
+  it(`a request the server sends itself for a request ${why} names no test`, async (t) => {
     const selfRequesting = await startServer(t, { server });
     const outDir = selfRequesting.run({ perTest: true });
 
@@ -127,7 +127,7 @@ before(instrumentApp);
   });
 });
 
-test('requests two tests make at once each send their own test id to the server itself', async (t) => {
+it('requests two tests make at once each send their own test id to the server itself', async (t) => {
   const selfRequesting = await startServer(t, { server });
   const outDir = selfRequesting.run({ perTest: true });
 
@@ -144,7 +144,7 @@ test('requests two tests make at once each send their own test id to the server 
   assert.deepEqual(mutantIdsOf(coverage.perTest['small']), smallRequestIds);
 });
 
-test('without per-test coverage a request the server sends itself is static', async (t) => {
+it('without per-test coverage a request the server sends itself is static', async (t) => {
   const selfRequesting = await startServer(t, { server });
   const outDir = selfRequesting.run({ perTest: false });
 
@@ -159,7 +159,7 @@ test('without per-test coverage a request the server sends itself is static', as
   assert.deepEqual(mutantIdsOf(coverage.static), moduleScopeAndBigRequestIds);
 });
 
-test('a request the server sends itself after the response ended still counts under the test of the request that started it', async (t) => {
+it('a request the server sends itself after the response ended still counts under the test of the request that started it', async (t) => {
   const selfRequesting = await startServer(t, { server });
   const outDir = selfRequesting.run({ perTest: true });
 
@@ -177,7 +177,7 @@ test('a request the server sends itself after the response ended still counts un
   );
 });
 
-test('a test id header the server forwards to a second hooked server counts there under the same test', async (t) => {
+it('a test id header the server forwards to a second hooked server counts there under the same test', async (t) => {
   const second = await startServer(t);
   const secondOutDir = second.run({ perTest: true });
   const first = await startServer(t, { server });
@@ -198,7 +198,7 @@ test('a test id header the server forwards to a second hooked server counts ther
   );
 });
 
-test('a request to a host name a URL cannot hold fails as it would without the hook', async (t) => {
+it('a request to a host name a URL cannot hold fails as it would without the hook', async (t) => {
   const selfRequesting = await startServer(t, { server });
   selfRequesting.run({ perTest: true });
 
@@ -208,7 +208,7 @@ test('a request to a host name a URL cannot hold fails as it would without the h
   );
 });
 
-test('a request the server sends itself with raw array headers still goes out, without the test id', async (t) => {
+it('a request the server sends itself with raw array headers still goes out, without the test id', async (t) => {
   const selfRequesting = await startServer(t, { server });
   const outDir = selfRequesting.run({ perTest: true });
 
@@ -223,7 +223,7 @@ test('a request the server sends itself with raw array headers still goes out, w
   assert.deepEqual(mutantIdsOf(coverageOf(outDir).perTest['big']), []);
 });
 
-test('a request the server sends itself with fetch and the test id header name as another header value still names the test', async (t) => {
+it('a request the server sends itself with fetch and the test id header name as another header value still names the test', async (t) => {
   const selfRequesting = await startServer(t, { server });
   const outDir = selfRequesting.run({ perTest: true });
 
@@ -241,7 +241,7 @@ test('a request the server sends itself with fetch and the test id header name a
   );
 });
 
-test("messages without a request object on undici's request channel leave the server answering, and its next fetch still names the test", async (t) => {
+it("messages without a request object on undici's request channel leave the server answering, and its next fetch still names the test", async (t) => {
   const selfRequesting = await startServer(t, { server });
   const outDir = selfRequesting.run({ perTest: true });
 
@@ -259,7 +259,7 @@ test("messages without a request object on undici's request channel leave the se
   );
 });
 
-test(
+it(
   'a request the server sends with http.get to an IPv6 loopback host of the run carries the test id',
   {
     skip: ipv6Loopback ? false : '::1 is not available',
@@ -284,7 +284,7 @@ test(
   },
 );
 
-test('a request the server sends to another host gets no test id header', async (t) => {
+it('a request the server sends to another host gets no test id header', async (t) => {
   const otherPort = await startHeaderEcho(t);
   const selfRequesting = await startServer(t, { server });
   selfRequesting.run({ perTest: true });
@@ -300,7 +300,7 @@ test('a request the server sends to another host gets no test id header', async 
   );
 });
 
-test("a request the server sends to another port with the server's own Host header gets no test id header", async (t) => {
+it("a request the server sends to another port with the server's own Host header gets no test id header", async (t) => {
   const otherPort = await startHeaderEcho(t);
   const selfRequesting = await startServer(t, { server });
   selfRequesting.run({ perTest: true });
@@ -316,7 +316,7 @@ test("a request the server sends to another port with the server's own Host head
   );
 });
 
-test('a redirect from the server to another host carries no test id header', async (t) => {
+it('a redirect from the server to another host carries no test id header', async (t) => {
   const otherPort = await startHeaderEcho(t);
   const selfRequesting = await startServer(t, { server });
   selfRequesting.run({ perTest: true });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { test, type TestContext } from 'node:test';
+import { it, type TestContext } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
 import type { schema } from '@stryker-mutator/api/core';
@@ -56,7 +56,7 @@ function tracedReporter(survivorTraces: string) {
   return { reporter, lines };
 }
 
-test('with survivorTraces, the reporter empties the folder', (t) => {
+it('with survivorTraces, the reporter empties the folder', (t) => {
   isolateEnv(t);
   const dir = path.join(
     tempTree(t, 'muir-traces-reporter-', {
@@ -71,7 +71,7 @@ test('with survivorTraces, the reporter empties the folder', (t) => {
   assert.deepEqual(fs.readdirSync(dir), [muirSirynPlaywrightTracesMarker]);
 });
 
-test('with survivorTraces, the reporter hands the folder and the project root to the test runner processes', (t) => {
+it('with survivorTraces, the reporter hands the folder and the project root to the test runner processes', (t) => {
   isolateEnv(t);
   const dir = path.join(tempTree(t, 'muir-traces-reporter-'), 'traces');
 
@@ -81,7 +81,7 @@ test('with survivorTraces, the reporter hands the folder and the project root to
   assert.equal(process.env[muirSirynPlaywrightProjectRootEnv], process.cwd());
 });
 
-test('with survivorTraces, the reporter warns that tracing can change timing', (t) => {
+it('with survivorTraces, the reporter warns that tracing can change timing', (t) => {
   isolateEnv(t);
 
   const { lines } = tracedReporter(
@@ -97,7 +97,7 @@ test('with survivorTraces, the reporter warns that tracing can change timing', (
 });
 
 for (const survivorTraces of ['', '.', '..', path.parse(process.cwd()).root]) {
-  test(`the reporter refuses survivorTraces "${survivorTraces}", which holds the project, and empties nothing`, (t) => {
+  it(`the reporter refuses survivorTraces "${survivorTraces}", which holds the project, and empties nothing`, (t) => {
     isolateEnv(t);
     const { log } = logger();
     const rmSync = t.mock.method(fs, 'rmSync', () => {
@@ -119,7 +119,7 @@ for (const survivorTraces of ['', '.', '..', path.parse(process.cwd()).root]) {
   });
 }
 
-test('the reporter accepts a folder on another drive or under another root', (t) => {
+it('the reporter accepts a folder on another drive or under another root', (t) => {
   isolateEnv(t);
   const dir = path.join(tempTree(t, 'muir-traces-reporter-'), 'traces');
 
@@ -131,7 +131,9 @@ test('the reporter accepts a folder on another drive or under another root', (t)
 function inTempProject(t: TestContext): string {
   const cwd = process.cwd();
   // Registered before tempTree's removal, which Windows refuses while the folder is the cwd.
-  t.after(() => process.chdir(cwd));
+  t.after(() => {
+    process.chdir(cwd);
+  });
   const tmp = tempTree(t, 'muir-traces-reporter-', {
     'project/package.json': '{}',
   });
@@ -140,11 +142,13 @@ function inTempProject(t: TestContext): string {
   return tmp;
 }
 
-for (const [where, survivorTraces, folder] of [
+const acceptedFolders: readonly (readonly [string, string, string])[] = [
   ['beside the project', '../traces', 'traces'],
   ['inside the project', 'reports/traces', 'project/reports/traces'],
-] as const) {
-  test(`the reporter accepts a folder ${where}`, (t) => {
+];
+
+for (const [where, survivorTraces, folder] of acceptedFolders) {
+  it(`the reporter accepts a folder ${where}`, (t) => {
     isolateEnv(t);
     const tmp = inTempProject(t);
 
@@ -157,7 +161,7 @@ for (const [where, survivorTraces, folder] of [
   });
 }
 
-test("at the end, the reporter writes index.html with Stryker's report app and each survivor's traces", (t) => {
+it("at the end, the reporter writes index.html with Stryker's report app and each survivor's traces", (t) => {
   isolateEnv(t);
   const dir = path.join(tempTree(t, 'muir-traces-reporter-'), 'traces');
   const { reporter, lines } = tracedReporter(dir);
@@ -184,7 +188,7 @@ test("at the end, the reporter writes index.html with Stryker's report app and e
   ]);
 });
 
-test('at the end, the reporter names the trace folders it could not read', (t) => {
+it('at the end, the reporter names the trace folders it could not read', (t) => {
   isolateEnv(t);
   const dir = path.join(tempTree(t, 'muir-traces-reporter-'), 'traces');
   const { reporter, lines } = tracedReporter(dir);
@@ -210,7 +214,7 @@ test('at the end, the reporter names the trace folders it could not read', (t) =
   ]);
 });
 
-test('without survivorTraces, the reporter warns once that it does nothing and sets no environment', (t) => {
+it('without survivorTraces, the reporter warns once that it does nothing and sets no environment', (t) => {
   isolateEnv(t);
   const { log, lines } = logger();
 

@@ -146,10 +146,10 @@ function takeCoverage(namespace: MuirSirynPlaywrightStrykerNamespace): unknown {
 
   const copy = structuredClone(coverage);
   Object.keys(hits).forEach((key) => {
-    delete hits[key];
+    Reflect.deleteProperty(hits, key);
   });
   Object.keys(perTest).forEach((key) => {
-    delete perTest[key];
+    Reflect.deleteProperty(perTest, key);
   });
 
   return copy;

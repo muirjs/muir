@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { type TestContext, test } from 'node:test';
+import { it, type TestContext } from 'node:test';
 import { setImmediate, setTimeout } from 'node:timers/promises';
 
 import { muirSirynPlaywrightServerDirEnv } from '../src/server-protocol.ts';
@@ -42,11 +42,12 @@ function movedPort(fake: { webServerOptions(): { url: string }[] }): number {
   return port;
 }
 
-test('at concurrency 2, init moves the webServer to a port of its own before global setup, with the projects baseURL and PORT, though a sibling process answers on the configured one', async (t) => {
+it('at concurrency 2, init moves the webServer to a port of its own before global setup, with the projects baseURL and PORT, though a sibling process answers on the configured one', async (t) => {
   stubEnv(t, { PORT: undefined, PLAYWRIGHT_TEST_BASE_URL: undefined });
   const fake = serverFake(t, {
     ...moved,
-    urlUp: async (url) => url.port === '4820' || fake.setups.length > 0,
+    urlUp: (url) =>
+      Promise.resolve(url.port === '4820' || fake.setups.length > 0),
   });
   const { shell, lines } = fake.runner({ concurrency: 2 });
 
@@ -82,7 +83,7 @@ test('at concurrency 2, init moves the webServer to a port of its own before glo
   );
 });
 
-test('at concurrency 2, init moves each webServer and names every move in one debug line', async (t) => {
+it('at concurrency 2, init moves each webServer and names every move in one debug line', async (t) => {
   stubEnv(t, { PORT: undefined, PLAYWRIGHT_TEST_BASE_URL: undefined });
   const fake = serverFake(t, {
     projects: [
@@ -92,7 +93,7 @@ test('at concurrency 2, init moves each webServer and names every move in one de
       { url: 'http://127.0.0.1:4820/' },
       { url: 'http://127.0.0.1:4821/' },
     ],
-    urlUp: async () => false,
+    urlUp: () => Promise.resolve(false),
   });
   const { shell, lines } = fake.runner({ concurrency: 2 });
 
@@ -106,22 +107,22 @@ test('at concurrency 2, init moves each webServer and names every move in one de
     [
       [
         'debug',
-        `Stryker starts more than one test runner process, so this one's webServer moves to a port of its own: 4820 -> ${first}, 4821 -> ${second}.`,
+        `Stryker starts more than one test runner process, so this one's webServer moves to a port of its own: 4820 -> ${String(first)}, 4821 -> ${String(second)}.`,
       ],
     ],
   );
 });
 
-test('with a checker, init moves the webServer too', async (t) => {
+it('with a checker, init moves the webServer too', async (t) => {
   stubEnv(t, { PORT: undefined, PLAYWRIGHT_TEST_BASE_URL: undefined });
-  const fake = serverFake(t, { ...moved, urlUp: async () => false });
+  const fake = serverFake(t, { ...moved, urlUp: () => Promise.resolve(false) });
 
   await fake.runner({ checkers: ['typescript'] }).shell.init();
 
   assert.equal(process.env['PORT'], String(movedPort(fake)));
 });
 
-test("with webServer.mutate: 'auto', init turns server support off with one warning, and moves no webServer, when the move refuses the projects' baseURL", async (t) => {
+it("with webServer.mutate: 'auto', init turns server support off with one warning, and moves no webServer, when the move refuses the projects' baseURL", async (t) => {
   stubEnv(t, { PORT: undefined, PLAYWRIGHT_TEST_BASE_URL: undefined });
   const fake = serverFake(t, {
     ...moved,
@@ -135,7 +136,7 @@ test("with webServer.mutate: 'auto', init turns server support off with one warn
         },
       },
     ],
-    urlUp: async () => false,
+    urlUp: () => Promise.resolve(false),
   });
   const { shell, lines } = fake.runner({ mutate: 'auto', concurrency: 2 });
 
@@ -156,7 +157,7 @@ test("with webServer.mutate: 'auto', init turns server support off with one warn
   );
 });
 
-test('at concurrency 2, init moves the webServer though a project that never runs has its baseURL elsewhere', async (t) => {
+it('at concurrency 2, init moves the webServer though a project that never runs has its baseURL elsewhere', async (t) => {
   stubEnv(t, { PORT: undefined, PLAYWRIGHT_TEST_BASE_URL: undefined });
   const fake = serverFake(t, {
     ...moved,
@@ -171,7 +172,7 @@ test('at concurrency 2, init moves the webServer though a project that never run
         },
       },
     ],
-    urlUp: async () => false,
+    urlUp: () => Promise.resolve(false),
   });
 
   await fake.runner({ concurrency: 2 }).shell.init();
@@ -179,7 +180,7 @@ test('at concurrency 2, init moves the webServer though a project that never run
   assert.equal(process.env['PORT'], String(movedPort(fake)));
 });
 
-test('at concurrency 2, init moves the webServer though a project that muirSirynPlaywright.projects leaves out has its baseURL elsewhere', async (t) => {
+it('at concurrency 2, init moves the webServer though a project that muirSirynPlaywright.projects leaves out has its baseURL elsewhere', async (t) => {
   stubEnv(t, { PORT: undefined, PLAYWRIGHT_TEST_BASE_URL: undefined });
   const fake = serverFake(t, {
     ...moved,
@@ -194,7 +195,7 @@ test('at concurrency 2, init moves the webServer though a project that muirSiryn
         },
       },
     ],
-    urlUp: async () => false,
+    urlUp: () => Promise.resolve(false),
   });
 
   await fake.runner({ concurrency: 2, projects: ['chromium'] }).shell.init();
@@ -202,7 +203,7 @@ test('at concurrency 2, init moves the webServer though a project that muirSiryn
   assert.equal(process.env['PORT'], String(movedPort(fake)));
 });
 
-test('at concurrency 2, init refuses the move when a project that muirSirynPlaywright.projects selects, in another case, depends on a project with its baseURL elsewhere', async (t) => {
+it('at concurrency 2, init refuses the move when a project that muirSirynPlaywright.projects selects, in another case, depends on a project with its baseURL elsewhere', async (t) => {
   stubEnv(t, { PORT: undefined, PLAYWRIGHT_TEST_BASE_URL: undefined });
   const [chromium] = moved.projects;
   assert.ok(chromium);
@@ -222,7 +223,7 @@ test('at concurrency 2, init refuses the move when a project that muirSirynPlayw
         },
       },
     ],
-    urlUp: async () => false,
+    urlUp: () => Promise.resolve(false),
   });
 
   await assert.rejects(
@@ -234,9 +235,9 @@ test('at concurrency 2, init refuses the move when a project that muirSirynPlayw
   );
 });
 
-test("at concurrency 2, init refuses a muirSirynPlaywright.projects name that matches no project with Playwright's own error, before it moves the webServer", async (t) => {
+it("at concurrency 2, init refuses a muirSirynPlaywright.projects name that matches no project with Playwright's own error, before it moves the webServer", async (t) => {
   stubEnv(t, { PORT: undefined, PLAYWRIGHT_TEST_BASE_URL: undefined });
-  const fake = serverFake(t, { ...moved, urlUp: async () => false });
+  const fake = serverFake(t, { ...moved, urlUp: () => Promise.resolve(false) });
 
   await assert.rejects(
     fake.runner({ concurrency: 2, projects: ['chromiun'] }).shell.init(),
@@ -249,9 +250,9 @@ test("at concurrency 2, init refuses a muirSirynPlaywright.projects name that ma
   assert.deepEqual(fake.setups, []);
 });
 
-test('with one process and no checker, init keeps the configured port', async (t) => {
+it('with one process and no checker, init keeps the configured port', async (t) => {
   stubEnv(t, { PORT: undefined });
-  const fake = serverFake(t, { ...moved, urlUp: async () => false });
+  const fake = serverFake(t, { ...moved, urlUp: () => Promise.resolve(false) });
 
   await fake.runner().shell.init();
 
@@ -267,21 +268,21 @@ test('with one process and no checker, init keeps the configured port', async (t
 const boundMessage = (mutate: string, port: string | undefined) =>
   `muirSirynPlaywright.webServer.mutate is ${mutate}, but Stryker starts more than one test runner process, so each process's ` +
   'webServer moves to a port of its own, and the command of webServer 0 bound port 4820 instead of ' +
-  `${port}. Make the command take its port from PORT, from the webServer's env, or from a --port in ` +
+  `${String(port)}. Make the command take its port from PORT, from the webServer's env, or from a --port in ` +
   'the command (the runner moves all three), or run Stryker with concurrency 1 and no checker (see More than ' +
   'one Stryker process in the README).';
 
 function bindingFake(
   t: TestContext,
   globalSetup: NonNullable<Behaviour['globalSetup']>,
-  urlUp: NonNullable<Behaviour['urlUp']>,
+  answers: (url: URL) => boolean,
   mutate: true | 'auto' = true,
 ) {
   stubEnv(t, { PORT: undefined, PLAYWRIGHT_TEST_BASE_URL: undefined });
   const setupPorts: string[] = [];
   const fake = fakePlaywright(t, {
     ...moved,
-    urlUp,
+    urlUp: (url) => Promise.resolve(answers(url)),
     globalSetup: (reporter) => {
       setupPorts.push(new URL(fake.webServerOptions()[0]?.url ?? '').port);
 
@@ -302,16 +303,18 @@ function bindingFake(
 }
 
 function awaitSetupLeftRunning(t: TestContext): () => void {
-  const done = Promise.withResolvers<void>();
+  const done = Promise.withResolvers<undefined>();
   t.after(async () => {
     await done.promise;
     await setImmediate();
   });
 
-  return () => done.resolve();
+  return () => {
+    done.resolve(undefined);
+  };
 }
 
-test('init that fails after moving the webServer puts the environment back', async (t) => {
+it('init that fails after moving the webServer puts the environment back', async (t) => {
   let bound = false;
   const { lines, init } = bindingFake(
     t,
@@ -320,10 +323,12 @@ test('init that fails after moving the webServer puts the environment back', asy
 
       return 'failed';
     },
-    async (url) => bound && url.port === '4820',
+    (url) => bound && url.port === '4820',
   );
 
-  await assert.rejects(init());
+  await assert.rejects(init(), {
+    message: /the command of webServer 0 bound port 4820 instead of/,
+  });
 
   assert.equal(
     lines.filter(([, message]) => message.includes('4820 -> ')).length,
@@ -332,7 +337,7 @@ test('init that fails after moving the webServer puts the environment back', asy
   assert.equal(process.env['PORT'], undefined);
 });
 
-test("with webServer.mutate: 'auto', init turns server support off with one warning, and moves no webServer, when the command binds the configured port", async (t) => {
+it("with webServer.mutate: 'auto', init turns server support off with one warning, and moves no webServer, when the command binds the configured port", async (t) => {
   let bound = false;
   const serverDirs: (string | undefined)[] = [];
   const setupDone = awaitSetupLeftRunning(t);
@@ -351,7 +356,7 @@ test("with webServer.mutate: 'auto', init turns server support off with one warn
 
       return 'failed';
     },
-    async (url) => bound && url.port === '4820',
+    (url) => bound && url.port === '4820',
     'auto',
   );
 
@@ -370,7 +375,7 @@ test("with webServer.mutate: 'auto', init turns server support off with one warn
   assert.equal(process.env['PORT'], undefined);
 });
 
-test('init names the command that bound the configured port while global setup still waits for the moved one', async (t) => {
+it('init names the command that bound the configured port while global setup still waits for the moved one', async (t) => {
   let bound = false;
   const setupDone = awaitSetupLeftRunning(t);
   const { setupPorts, init } = bindingFake(
@@ -382,7 +387,7 @@ test('init names the command that bound the configured port while global setup s
 
       return 'failed';
     },
-    async (url) => bound && url.port === '4820',
+    (url) => bound && url.port === '4820',
   );
   const started = performance.now();
 
@@ -399,7 +404,7 @@ test('init names the command that bound the configured port while global setup s
   );
 });
 
-test('init names the command that bound the configured port when global setup failed, with the failure as its cause', async (t) => {
+it('init names the command that bound the configured port when global setup failed, with the failure as its cause', async (t) => {
   let bound = false;
   const { setupPorts, init } = bindingFake(
     t,
@@ -408,7 +413,7 @@ test('init names the command that bound the configured port when global setup fa
 
       return 'failed';
     },
-    async (url) => bound && url.port === '4820',
+    (url) => bound && url.port === '4820',
   );
 
   await assert.rejects(init(), (error) => {
@@ -420,7 +425,7 @@ test('init names the command that bound the configured port when global setup fa
   });
 });
 
-test("with webServer.mutate: 'auto', init turns server support off with one warning that names the configured port and the setup error when global setup fails while another server answered there from the start", async (t) => {
+it("with webServer.mutate: 'auto', init turns server support off with one warning that names the configured port and the setup error when global setup fails while another server answered there from the start", async (t) => {
   const serverDirs: (string | undefined)[] = [];
   const { fake, lines, init } = bindingFake(
     t,
@@ -435,7 +440,7 @@ test("with webServer.mutate: 'auto', init turns server support off with one warn
 
       return 'failed';
     },
-    async (url) => url.port === '4820',
+    (url) => url.port === '4820',
     'auto',
   );
 
@@ -454,7 +459,7 @@ test("with webServer.mutate: 'auto', init turns server support off with one warn
   assert.deepEqual(fake.webServerOptions(), moved.webServers);
 });
 
-test("with webServer.mutate: 'auto', a server that answered on the configured port before global setup but no longer does is not blamed for a failed setup", async (t) => {
+it("with webServer.mutate: 'auto', a server that answered on the configured port before global setup but no longer does is not blamed for a failed setup", async (t) => {
   let setupStarted = false;
   const { lines, init } = bindingFake(
     t,
@@ -463,7 +468,7 @@ test("with webServer.mutate: 'auto', a server that answered on the configured po
 
       return 'failed';
     },
-    async (url) => !setupStarted && url.port === '4820',
+    (url) => !setupStarted && url.port === '4820',
     'auto',
   );
 
@@ -471,11 +476,11 @@ test("with webServer.mutate: 'auto', a server that answered on the configured po
   assert.deepEqual(warnings(lines), []);
 });
 
-test('a server that answered on the configured port before global setup is not blamed for a failed setup', async (t) => {
+it('a server that answered on the configured port before global setup is not blamed for a failed setup', async (t) => {
   const { init } = bindingFake(
     t,
     () => 'failed',
-    async (url) => url.port === '4820',
+    (url) => url.port === '4820',
   );
 
   await assert.rejects(init(), { message: /^Playwright global setup failed/ });

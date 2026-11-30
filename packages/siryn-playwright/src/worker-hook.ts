@@ -205,7 +205,9 @@ export function muirSirynPlaywrightInstall(
     muirSirynPlaywrightGlobalNamespace(ns),
     { perTest, hitLimit },
     () => nodeTestId(test),
-    (line) => fs.appendFileSync(outFile, line + '\n'),
+    (line) => {
+      fs.appendFileSync(outFile, line + '\n');
+    },
   );
 
   // Closing a page that owns its context closes the context first, so the same page can come up twice.
@@ -276,7 +278,9 @@ export function muirSirynPlaywrightInstall(
       const state = new ContextState(perTest ? owningTest() : undefined);
       contexts.set(context, state);
       collectBeforeBrowserCloses(context.browser());
-      context.on('page', (page) => collectBeforePageCloses(state, page));
+      context.on('page', (page) => {
+        collectBeforePageCloses(state, page);
+      });
 
       // First, so the page scripts' header reads the active mutant before initPage marks such reads.
       if (pageScripts !== undefined) {
@@ -295,10 +299,12 @@ export function muirSirynPlaywrightInstall(
       }
     },
     runBeforeCloseBrowserContext: collect,
-    async runAfterCreateRequestContext(context) {
+    runAfterCreateRequestContext(context) {
       if (tagHosts !== undefined) {
         tagFetches(context, owningTest, tagHosts);
       }
+
+      return Promise.resolve();
     },
   });
 }
@@ -498,10 +504,9 @@ async function readNamespace(
   ns: string,
 ): Promise<FrameRead | undefined> {
   const { promise: lost, resolve } = Promise.withResolvers<FrameRead>();
-  const timer = setTimeout(
-    () => resolve({ lost: true }),
-    muirSirynPlaywrightFrameReadTimeoutMs,
-  );
+  const timer = setTimeout(() => {
+    resolve({ lost: true });
+  }, muirSirynPlaywrightFrameReadTimeoutMs);
   const read = frame
     // Reaches the page as source text, like initPage.
     .evaluate((name) => {

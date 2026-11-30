@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import net from 'node:net';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import { muirSirynPlaywrightSetEnv } from '../src/process-env.ts';
 import { muirSirynPlaywrightAcceptsConnections } from '../src/server-checks.ts';
@@ -36,29 +36,30 @@ const project = (baseURL?: string): MuirSirynPlaywrightConfigProject => ({
 const ports = (...given: number[]) => {
   const left = [...given];
 
-  return async () => {
+  return () => {
     const port = left.shift();
-    assert.ok(port !== undefined, 'more ports asked for than given');
 
-    return port;
+    return port === undefined
+      ? Promise.reject(new Error('more ports asked for than given'))
+      : Promise.resolve(port);
   };
 };
 
-test('Stryker starts one test runner process at concurrency 1 without a checker', () => {
+it('Stryker starts one test runner process at concurrency 1 without a checker', () => {
   assert.equal(
     muirSirynPlaywrightStartsMoreRunners({ concurrency: 1, checkers: [] }, 8),
     false,
   );
 });
 
-test('Stryker starts more test runner processes at concurrency 2', () => {
+it('Stryker starts more test runner processes at concurrency 2', () => {
   assert.equal(
     muirSirynPlaywrightStartsMoreRunners({ concurrency: 2, checkers: [] }, 8),
     true,
   );
 });
 
-test('a checker process becomes another test runner process when checking ends', () => {
+it('a checker process becomes another test runner process when checking ends', () => {
   assert.equal(
     muirSirynPlaywrightStartsMoreRunners(
       { concurrency: 1, checkers: ['typescript'] },
@@ -68,7 +69,7 @@ test('a checker process becomes another test runner process when checking ends',
   );
 });
 
-test('a percentage concurrency is that share of the available parallelism', () => {
+it('a percentage concurrency is that share of the available parallelism', () => {
   assert.equal(
     muirSirynPlaywrightStartsMoreRunners(
       { concurrency: '50%', checkers: [] },
@@ -78,7 +79,7 @@ test('a percentage concurrency is that share of the available parallelism', () =
   );
 });
 
-test('a percentage concurrency rounds its share of the available parallelism', () => {
+it('a percentage concurrency rounds its share of the available parallelism', () => {
   assert.deepEqual(
     [
       muirSirynPlaywrightStartsMoreRunners(
@@ -98,11 +99,11 @@ test('a percentage concurrency rounds its share of the available parallelism', (
   );
 });
 
-test("without a concurrency, Stryker's default starts more test runner processes on more than one core", () => {
+it("without a concurrency, Stryker's default starts more test runner processes on more than one core", () => {
   assert.equal(muirSirynPlaywrightStartsMoreRunners({ checkers: [] }, 2), true);
 });
 
-test('a free port accepts no connection', async () => {
+it('a free port accepts no connection', async () => {
   const port = await muirSirynPlaywrightFreePort();
 
   assert.ok(port > 0);
@@ -132,7 +133,7 @@ function fakeListener(address: unknown, error?: Error) {
   return { server, listened };
 }
 
-test('a free port comes from the loopback interface', async (t) => {
+it('a free port comes from the loopback interface', async (t) => {
   const { server, listened } = fakeListener({ port: 50_100 });
   t.mock.method(net, 'createServer', () => server);
 
@@ -140,14 +141,14 @@ test('a free port comes from the loopback interface', async (t) => {
   assert.deepEqual(listened, [[0, '127.0.0.1']]);
 });
 
-test('a free port that cannot be bound rejects with the bind error', async (t) => {
+it('a free port that cannot be bound rejects with the bind error', async (t) => {
   const error = new Error('EACCES');
   t.mock.method(net, 'createServer', () => fakeListener({}, error).server);
 
   await assert.rejects(muirSirynPlaywrightFreePort(), error);
 });
 
-test('a free port refuses a listener address that is no port', async (t) => {
+it('a free port refuses a listener address that is no port', async (t) => {
   t.mock.method(
     net,
     'createServer',
@@ -159,7 +160,7 @@ test('a free port refuses a listener address that is no port', async (t) => {
   });
 });
 
-test('nothing moves when no webServer has a port or url', async () => {
+it('nothing moves when no webServer has a port or url', async () => {
   const apart = await muirSirynPlaywrightMoveServersApart(
     { projects: [project()], webServers: [server({})] },
     {},
@@ -170,7 +171,7 @@ test('nothing moves when no webServer has a port or url', async () => {
   assert.equal(apart, undefined);
 });
 
-test('a url webServer moves to a free port, and PORT names it', async () => {
+it('a url webServer moves to a free port, and PORT names it', async () => {
   const apart = await muirSirynPlaywrightMoveServersApart(
     {
       projects: [project()],
@@ -189,7 +190,7 @@ test('a url webServer moves to a free port, and PORT names it', async () => {
   });
 });
 
-test("the projects' baseURL moves with the webServer it names, in the first project's spelling", async () => {
+it("the projects' baseURL moves with the webServer it names, in the first project's spelling", async () => {
   const apart = await muirSirynPlaywrightMoveServersApart(
     {
       projects: [
@@ -206,7 +207,7 @@ test("the projects' baseURL moves with the webServer it names, in the first proj
   assert.equal(apart?.baseURL, 'http://localhost:50001/');
 });
 
-test('a port webServer moves to a free port', async () => {
+it('a port webServer moves to a free port', async () => {
   const apart = await muirSirynPlaywrightMoveServersApart(
     { projects: [project()], webServers: [server({ port: 3313 })] },
     {},
@@ -222,7 +223,7 @@ test('a port webServer moves to a free port', async () => {
   });
 });
 
-test('two webServers each move, and PORT is left alone since it could name only one of them', async () => {
+it('two webServers each move, and PORT is left alone since it could name only one of them', async () => {
   const apart = await muirSirynPlaywrightMoveServersApart(
     {
       projects: [project()],
@@ -252,7 +253,7 @@ test('two webServers each move, and PORT is left alone since it could name only 
   });
 });
 
-test("a url without a port moves from its scheme's default port", async () => {
+it("a url without a port moves from its scheme's default port", async () => {
   const apart = await muirSirynPlaywrightMoveServersApart(
     {
       projects: [project()],
@@ -270,7 +271,7 @@ test("a url without a port moves from its scheme's default port", async () => {
   ]);
 });
 
-test('an http url without a port moves from port 80', async () => {
+it('an http url without a port moves from port 80', async () => {
   const apart = await muirSirynPlaywrightMoveServersApart(
     {
       projects: [project()],
@@ -289,7 +290,7 @@ const cannotMove = (reason: string) =>
   `${reason}. Point the baseURL of every project that runs at the url or port of the same webServer, or leave it unset, ` +
   'or run Stryker with concurrency 1 and no checker (see More than one Stryker process in the README).';
 
-test('a baseURL that points at no webServer cannot be moved along', async () => {
+it('a baseURL that points at no webServer cannot be moved along', async () => {
   await assert.rejects(
     muirSirynPlaywrightMoveServersApart(
       {
@@ -308,7 +309,7 @@ test('a baseURL that points at no webServer cannot be moved along', async () => 
   );
 });
 
-test("every project's baseURL must name a moved webServer, and the refusal names each one that does not", async () => {
+it("every project's baseURL must name a moved webServer, and the refusal names each one that does not", async () => {
   await assert.rejects(
     muirSirynPlaywrightMoveServersApart(
       {
@@ -331,7 +332,7 @@ test("every project's baseURL must name a moved webServer, and the refusal names
   );
 });
 
-test('projects whose baseURLs name different webServers cannot share the one baseURL the runner moves', async () => {
+it('projects whose baseURLs name different webServers cannot share the one baseURL the runner moves', async () => {
   await assert.rejects(
     muirSirynPlaywrightMoveServersApart(
       {
@@ -353,7 +354,7 @@ test('projects whose baseURLs name different webServers cannot share the one bas
   );
 });
 
-test('projects whose baseURLs name one webServer but differ in path cannot share the one baseURL the runner moves', async () => {
+it('projects whose baseURLs name one webServer but differ in path cannot share the one baseURL the runner moves', async () => {
   await assert.rejects(
     muirSirynPlaywrightMoveServersApart(
       {
@@ -375,7 +376,7 @@ test('projects whose baseURLs name one webServer but differ in path cannot share
   );
 });
 
-test('moving a webServer rewrites the port of the url it waits for', () => {
+it('moving a webServer rewrites the port of the url it waits for', () => {
   const options = {
     url: 'http://localhost:4200/health',
     reuseExistingServer: true,
@@ -389,7 +390,7 @@ test('moving a webServer rewrites the port of the url it waits for', () => {
   });
 });
 
-test('moving a webServer rewrites each env value that is its port, and only those', () => {
+it('moving a webServer rewrites each env value that is its port, and only those', () => {
   const options = {
     env: { PORT: '4200', APP_PORT: '4200', OTHER: '42000', NODE_ENV: 'test' },
   };
@@ -401,7 +402,7 @@ test('moving a webServer rewrites each env value that is its port, and only thos
   });
 });
 
-test("moving a webServer leaves the env object it had as it was, since Playwright's cached config shares it", () => {
+it("moving a webServer leaves the env object it had as it was, since Playwright's cached config shares it", () => {
   const env = { PORT: '4200' };
   const options = { env };
 
@@ -413,7 +414,7 @@ test("moving a webServer leaves the env object it had as it was, since Playwrigh
   );
 });
 
-test('moving a webServer rewrites an env value that is its port as a number, to a string', () => {
+it('moving a webServer rewrites an env value that is its port as a number, to a string', () => {
   const options = { env: { PORT: 4200, OTHER: 42_000 } };
 
   muirSirynPlaywrightMoveWebServerOptions(options, 4200, 50_010);
@@ -421,7 +422,7 @@ test('moving a webServer rewrites an env value that is its port as a number, to 
   assert.deepEqual(options, { env: { PORT: '50010', OTHER: 42_000 } });
 });
 
-test('moving a webServer rewrites its port where it stands as a word in the command', () => {
+it('moving a webServer rewrites its port where it stands as a word in the command', () => {
   const options = {
     command: 'npm run dev -- --port 4200 --host 0.0.0.0 -p 4200 --id 14200',
   };
@@ -433,7 +434,7 @@ test('moving a webServer rewrites its port where it stands as a word in the comm
   });
 });
 
-test('moving a webServer leaves a url, env or command that is not what Playwright takes alone', () => {
+it('moving a webServer leaves a url, env or command that is not what Playwright takes alone', () => {
   const options = { url: 1, env: 'x', command: 2 };
 
   muirSirynPlaywrightMoveWebServerOptions(options, 1, 2);
@@ -464,7 +465,7 @@ const apartBy = (
   env: {},
 });
 
-test('undoing a move puts back the environment variables the move set', (t) => {
+it('undoing a move puts back the environment variables the move set', (t) => {
   const port = process.env['PORT'];
   t.after(() => {
     muirSirynPlaywrightSetEnv({ PORT: port });
@@ -484,7 +485,7 @@ test('undoing a move puts back the environment variables the move set', (t) => {
   assert.deepEqual([moved, process.env['PORT']], ['50100', '3000']);
 });
 
-test('PLAYWRIGHT_TEST_BASE_URL, which Playwright sets from a port webServer, moves with it', async () => {
+it('PLAYWRIGHT_TEST_BASE_URL, which Playwright sets from a port webServer, moves with it', async () => {
   const apart = await muirSirynPlaywrightMoveServersApart(
     { projects: [project()], webServers: [server({ port: 3313 })] },
     { PLAYWRIGHT_TEST_BASE_URL: 'http://localhost:3313' },

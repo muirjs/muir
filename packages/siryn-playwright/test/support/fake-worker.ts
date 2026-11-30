@@ -43,18 +43,18 @@ interface FakeFrame {
     fn: (name: string) => unknown,
     name: string,
   ) => Promise<unknown>;
-  readonly detached?: boolean;
+  readonly gone?: boolean;
 }
 
 function frame({
   name,
   evaluate,
-  detached = false,
+  gone = false,
 }: FakeFrame = {}): MuirSirynPlaywrightHookedFrame {
   return {
     evaluate: (fn, asked) =>
       evaluate ? evaluate(fn, asked) : Promise.resolve(fn(name ?? asked)),
-    isDetached: () => detached,
+    isDetached: () => gone,
   };
 }
 
@@ -62,8 +62,10 @@ function page(frames: MuirSirynPlaywrightHookedFrame[] = [frame()]) {
   const closed: unknown[] = [];
   const created: MuirSirynPlaywrightHookedPage = {
     frames: () => frames,
-    close: async (options) => {
+    close: (options) => {
       closed.push(options);
+
+      return Promise.resolve();
     },
   };
 
@@ -75,8 +77,10 @@ function browser() {
   const closed: unknown[] = [];
   const created: MuirSirynPlaywrightHookedBrowser = {
     contexts: () => contexts,
-    close: async (options) => {
+    close: (options) => {
       closed.push(options);
+
+      return Promise.resolve();
     },
   };
 
@@ -152,7 +156,7 @@ export function fakeInstall(
     .filter((exit) => !exitListeners.includes(exit));
   t.after(() => {
     added.forEach((exit) => process.off('exit', exit));
-    delete scope[ns];
+    Reflect.deleteProperty(scope, ns);
   });
 
   assert.ok(listener);
@@ -160,7 +164,8 @@ export function fakeInstall(
 
   function read() {
     const [file, ...more] = readdirSync(outDir);
-    assert.ok(file !== undefined && more.length === 0, 'one snapshot file');
+    assert.ok(file, 'one snapshot file');
+    assert.deepEqual(more, [], 'one snapshot file');
 
     return readFileSync(path.join(outDir, file), 'utf8');
   }
@@ -180,11 +185,15 @@ export function fakeInstall(
         events.push(event);
         onPage.push(handler);
       },
-      addInitScript: async (script, settings) => {
+      addInitScript: (script, settings) => {
         scripts.push([script, settings]);
+
+        return Promise.resolve();
       },
-      route: async (url, handler) => {
+      route: (url, handler) => {
         routes.push([url, handler]);
+
+        return Promise.resolve();
       },
     };
     owner?.contexts.push(created);
@@ -197,7 +206,9 @@ export function fakeInstall(
       routes,
       open: (opened: MuirSirynPlaywrightHookedPage) => {
         pages.push(opened);
-        onPage.forEach((handler) => handler(opened));
+        onPage.forEach((handler) => {
+          handler(opened);
+        });
       },
       close: () => hooks.runBeforeCloseBrowserContext?.(created),
     };
@@ -207,7 +218,7 @@ export function fakeInstall(
     ns,
     namespace: (): MuirSirynPlaywrightStrykerNamespace => {
       const found = scope[ns];
-      assert.ok(typeof found === 'object' && found !== null, 'a namespace');
+      assert.ok(found instanceof Object, 'a namespace');
 
       return found;
     },
@@ -229,13 +240,12 @@ export function fakeInstall(
 }
 
 function parsedLines(content: string) {
-  return content
+  const parsed = content
     .split('\n')
     .filter(Boolean)
-    .map((line) => {
-      const parsed: unknown = JSON.parse(line);
-      assert.ok(muirSirynPlaywrightIsRecord(parsed));
+    .map((line): unknown => JSON.parse(line));
+  const records = parsed.filter(muirSirynPlaywrightIsRecord);
+  assert.equal(records.length, parsed.length, 'every line is an object');
 
-      return parsed;
-    });
+  return records;
 }

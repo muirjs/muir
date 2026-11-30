@@ -36,13 +36,35 @@ export function tempTree(
   files: Readonly<Record<string, string>> = {},
 ): string {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
   Object.entries(files).forEach(([file, content]) => {
     mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
     writeFileSync(path.join(dir, file), content);
   });
 
   return dir;
+}
+
+/** The message `fn` throws, or undefined when it returns; lets a test assert on the messages of many inputs at once. */
+export function thrownMessage(fn: () => unknown): string | undefined {
+  try {
+    fn();
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+
+  return undefined;
+}
+
+/** `value`, or a throw that names `what` when it is undefined. */
+export function definedOrThrow<T>(value: T | undefined, what: string): T {
+  if (value === undefined) {
+    throw new TypeError(`expected ${what}, got undefined`);
+  }
+
+  return value;
 }
 
 export function codedError(code: string): Error & { code: string } {

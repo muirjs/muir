@@ -1,12 +1,16 @@
 import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http';
 import { text } from 'node:stream/consumers';
 
 let note = '';
 let visits = 0;
 
-createServer(async (request, response) => {
-  const route = `${request.method} ${request.url}`;
+async function respond(request: IncomingMessage, response: ServerResponse) {
+  const route = `${String(request.method)} ${String(request.url)}`;
 
   if (route === 'POST /api/note') {
     note = await text(request);
@@ -41,7 +45,7 @@ createServer(async (request, response) => {
   try {
     const body = await readFile(
       new URL(
-        `./site${request.url === '/' ? '/index.html' : request.url}`,
+        `./site${request.url === '/' ? '/index.html' : String(request.url)}`,
         import.meta.url,
       ),
     );
@@ -49,4 +53,8 @@ createServer(async (request, response) => {
   } catch {
     response.writeHead(404).end();
   }
+}
+
+createServer((request, response) => {
+  void respond(request, response);
 }).listen(Number(process.argv[2] ?? 4323), '127.0.0.1');

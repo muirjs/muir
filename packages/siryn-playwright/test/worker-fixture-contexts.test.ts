@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import { headersOfRun, playwrightTest } from './support/header-run.ts';
 
-test("a worker fixture's request context sends each test's own id, and none after the last test", async (t) => {
+it("a worker fixture's request context sends each test's own id, and none after the last test", async (t) => {
   const requests = await headersOfRun(t, (baseUrl) => [
     `import { test as base } from ${JSON.stringify(playwrightTest)};`,
     'const test = base.extend({',
@@ -22,8 +22,9 @@ test("a worker fixture's request context sends each test's own id, and none afte
   ]);
 
   assert.equal(requests.length, 3);
-  requests.slice(0, 2).forEach(([url, header]) => {
-    assert.equal(header, url.slice(1));
-  });
+  assert.deepEqual(
+    requests.slice(0, 2).map(([, header]) => header),
+    requests.slice(0, 2).map(([url]) => url.slice(1)),
+  );
   assert.deepEqual(requests[2], ['/teardown', undefined]);
 });

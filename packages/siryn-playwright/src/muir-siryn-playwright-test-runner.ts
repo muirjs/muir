@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { setTimeout } from 'node:timers/promises';
+import timers from 'node:timers/promises';
 
 import { INSTRUMENTER_CONSTANTS, type Mutant } from '@stryker-mutator/api/core';
 import type { Logger } from '@stryker-mutator/api/logging';
@@ -464,7 +464,7 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
       request,
     );
     this.#log.debug(
-      `Mutant ${request.activeMutant}: ${result.status}, hitCount ${hitCount}/${request.hitLimit}`,
+      `Mutant ${request.activeMutant}: ${result.status}, hitCount ${hitCount}/${String(request.hitLimit)}`,
     );
 
     // Playwright deletes a test's output folder when that test runs again, so copy before the next run.
@@ -835,7 +835,7 @@ async function hookedWithin(dir: string, waitMs: number): Promise<boolean> {
     }
 
     // Stryker disable next-line MuirProteusNodeTimerDelay: equivalent, as no test can tell a poll one millisecond apart
-    await setTimeout(50);
+    await timers.setTimeout(50);
   }
 
   return true;
@@ -860,7 +860,7 @@ async function waitUntilStopped(
     }
 
     // Stryker disable next-line MuirProteusNodeTimerDelay: equivalent, as no test can tell a poll one millisecond apart
-    await setTimeout(50);
+    await timers.setTimeout(50);
   }
 }
 

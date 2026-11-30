@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import type { FullResult } from '@playwright/test/reporter';
 
@@ -19,7 +19,7 @@ import { fakeTestCase } from './support/doubles.ts';
 const isSerial = (suite: unknown) =>
   muirSirynPlaywrightIsSerialSuite(suite, '1.99.0');
 
-test('a mutant run selects every test of a describe.serial group, not one test alone', () => {
+it('a mutant run selects every test of a describe.serial group, not one test alone', () => {
   const file = { _parallelMode: 'none', parent: undefined };
   const serial = { _parallelMode: 'serial', parent: file };
   const nestedSerial = { _parallelMode: 'serial', parent: serial };
@@ -43,7 +43,7 @@ test('a mutant run selects every test of a describe.serial group, not one test a
   );
 });
 
-test('a mutant run selects a test outside describe.serial alone, not with the other such tests', () => {
+it('a mutant run selects a test outside describe.serial alone, not with the other such tests', () => {
   const file = { _parallelMode: 'none', parent: undefined };
   const groups = muirSirynPlaywrightSerialGroups(
     [
@@ -58,7 +58,7 @@ test('a mutant run selects a test outside describe.serial alone, not with the ot
   ]);
 });
 
-test('serial grouping fails loudly when Playwright suites lose _parallelMode', () => {
+it('serial grouping fails loudly when Playwright suites lose _parallelMode', () => {
   assert.throws(
     () =>
       muirSirynPlaywrightSerialGroups(
@@ -81,22 +81,24 @@ function listing({
   const result = status === undefined ? undefined : { status };
   const calls: string[][] = [];
   const playwright = {
-    async listTests(
+    listTests(
       reporter: MuirSirynPlaywrightCollectingReporter,
       params: { projects?: string[] },
     ) {
       calls.push(params.projects ?? []);
-      errors.forEach((message) => reporter.onError({ message }));
+      errors.forEach((message) => {
+        reporter.onError({ message });
+      });
       reporter.onBegin({ failOnFlakyTests: false }, { allTests: () => tests });
 
-      return result;
+      return Promise.resolve(result);
     },
   };
 
   return { playwright, calls };
 }
 
-test('without a projects option, listing covers the default projects, which are what a run runs', () => {
+it('without a projects option, listing covers the default projects, which are what a run runs', () => {
   const projects = [
     { default: true, project: { name: 'chromium' } },
     { default: false, project: { name: 'smoke' } },
@@ -116,7 +118,7 @@ test('without a projects option, listing covers the default projects, which are 
   ]);
 });
 
-test('listing passes the projects to Playwright and groups the describe.serial tests it lists', async () => {
+it('listing passes the projects to Playwright and groups the describe.serial tests it lists', async () => {
   const serial = { _parallelMode: 'serial', parent: undefined };
   const tests = ['create', 'edit'].map((id) =>
     fakeTestCase(id, { parent: serial }),
@@ -132,7 +134,7 @@ test('listing passes the projects to Playwright and groups the describe.serial t
   assert.deepEqual(calls, [['chromium']]);
 });
 
-test('listing fails when a test file does not load, though the status says passed', async () => {
+it('listing fails when a test file does not load, though the status says passed', async () => {
   const { playwright } = listing({
     status: 'passed',
     errors: ['SyntaxError in a.spec.ts', 'SyntaxError in b.spec.ts'],
@@ -144,7 +146,7 @@ test('listing fails when a test file does not load, though the status says passe
   });
 });
 
-test('listing fails with the status Playwright reports', async () => {
+it('listing fails with the status Playwright reports', async () => {
   const { playwright } = listing({
     status: 'failed',
     errors: ['config error', 'second error'],
@@ -156,7 +158,7 @@ test('listing fails with the status Playwright reports', async () => {
   });
 });
 
-test('listing fails and points at the trace log when Playwright throws', async () => {
+it('listing fails and points at the trace log when Playwright throws', async () => {
   const { playwright } = listing({});
 
   await assert.rejects(muirSirynPlaywrightListTests(playwright, []), {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import { Ajv } from 'ajv';
 
@@ -15,7 +15,7 @@ import {
   muirSirynPlaywrightRunStartMs,
   muirSirynPlaywrightStopHeadroomMs,
 } from '../src/timeouts.ts';
-import { strykerOptions } from './support/doubles.ts';
+import { strykerOptions, thrownMessage } from './support/doubles.ts';
 
 const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 const readmeOptions = readme
@@ -33,7 +33,7 @@ const defaults = {
   strykerTimeoutMS: 10_000,
 };
 
-test('the runner options resolve the config file and take the schema default for workers', () => {
+it('the runner options resolve the config file and take the schema default for workers', () => {
   assert.deepEqual(
     muirSirynPlaywrightReadRunnerOptions(
       strykerOptions({
@@ -44,7 +44,7 @@ test('the runner options resolve the config file and take the schema default for
   );
 });
 
-test('the runner options keep the projects and workers the user set', () => {
+it('the runner options keep the projects and workers the user set', () => {
   const options = muirSirynPlaywrightReadRunnerOptions(
     strykerOptions({
       muirSirynPlaywright: { projects: ['chromium'], workers: 2, retries: 0 },
@@ -57,7 +57,7 @@ test('the runner options keep the projects and workers the user set', () => {
   assert.equal(options.retries, 0);
 });
 
-test('the runner options refuse --testFiles', () => {
+it('the runner options refuse --testFiles', () => {
   assert.throws(
     () =>
       muirSirynPlaywrightReadRunnerOptions(
@@ -67,8 +67,8 @@ test('the runner options refuse --testFiles', () => {
   );
 });
 
-test('the runner options refuse muirSirynPlaywright options that are not an object or have a field of the wrong type, or a workers count that is no integer of at least 1', () => {
-  [
+it('the runner options refuse muirSirynPlaywright options that are not an object or have a field of the wrong type, or a workers count that is no integer of at least 1', () => {
+  const refused = [
     'chromium',
     [],
     { workers: null },
@@ -83,20 +83,24 @@ test('the runner options refuse muirSirynPlaywright options that are not an obje
     { retries: -1 },
     { survivorTraces: 1 },
     { traceScreenshots: 'on' },
-  ].forEach((muirSirynPlaywright) => {
-    assert.throws(
-      () =>
+  ];
+
+  assert.deepEqual(
+    refused.map((muirSirynPlaywright) =>
+      thrownMessage(() =>
         muirSirynPlaywrightReadRunnerOptions(
           strykerOptions({ muirSirynPlaywright }),
         ),
-      {
-        message: `The muirSirynPlaywright options do not match their schema: ${JSON.stringify(muirSirynPlaywright)}`,
-      },
-    );
-  });
+      ),
+    ),
+    refused.map(
+      (muirSirynPlaywright) =>
+        `The muirSirynPlaywright options do not match their schema: ${JSON.stringify(muirSirynPlaywright)}`,
+    ),
+  );
 });
 
-test('without muirSirynPlaywright options or with an empty --testFiles the runner takes its defaults', () => {
+it('without muirSirynPlaywright options or with an empty --testFiles the runner takes its defaults', () => {
   assert.deepEqual(
     muirSirynPlaywrightReadRunnerOptions(strykerOptions({})),
     defaults,
@@ -107,7 +111,7 @@ test('without muirSirynPlaywright options or with an empty --testFiles the runne
   );
 });
 
-test('without a webServer option the runner leaves server mutants alone and isolates server runs', () => {
+it('without a webServer option the runner leaves server mutants alone and isolates server runs', () => {
   assert.deepEqual(
     muirSirynPlaywrightReadRunnerOptions(strykerOptions({})).webServer,
     {
@@ -117,7 +121,7 @@ test('without a webServer option the runner leaves server mutants alone and isol
   );
 });
 
-test('webServer.isolate: false keeps the default for mutate', () => {
+it('webServer.isolate: false keeps the default for mutate', () => {
   assert.deepEqual(
     muirSirynPlaywrightReadRunnerOptions(
       strykerOptions({
@@ -128,7 +132,7 @@ test('webServer.isolate: false keeps the default for mutate', () => {
   );
 });
 
-test('webServer.mutate: true turns server mutants on', () => {
+it('webServer.mutate: true turns server mutants on', () => {
   assert.deepEqual(
     muirSirynPlaywrightReadRunnerOptions(
       strykerOptions({ muirSirynPlaywright: { webServer: { mutate: true } } }),
@@ -137,7 +141,7 @@ test('webServer.mutate: true turns server mutants on', () => {
   );
 });
 
-test("webServer.mutate: 'auto' is kept for the runner to decide", () => {
+it("webServer.mutate: 'auto' is kept for the runner to decide", () => {
   assert.deepEqual(
     muirSirynPlaywrightReadRunnerOptions(
       strykerOptions({
@@ -148,7 +152,7 @@ test("webServer.mutate: 'auto' is kept for the runner to decide", () => {
   );
 });
 
-test('webServer.mutate refuses any value but true, false or auto, and names them', () => {
+it('webServer.mutate refuses any value but true, false or auto, and names them', () => {
   assert.throws(
     () =>
       muirSirynPlaywrightReadRunnerOptions(
@@ -163,7 +167,7 @@ test('webServer.mutate refuses any value but true, false or auto, and names them
   );
 });
 
-test('webServer.isolate refuses anything but true or false', () => {
+it('webServer.isolate refuses anything but true or false', () => {
   assert.throws(
     () =>
       muirSirynPlaywrightReadRunnerOptions(
@@ -178,21 +182,25 @@ test('webServer.isolate refuses anything but true or false', () => {
   );
 });
 
-test('webServer refuses anything but an object', () => {
-  [true, 'auto', null, []].forEach((webServer) => {
-    assert.throws(
-      () =>
+it('webServer refuses anything but an object', () => {
+  const refused = [true, 'auto', null, []];
+
+  assert.deepEqual(
+    refused.map((webServer) =>
+      thrownMessage(() =>
         muirSirynPlaywrightReadRunnerOptions(
           strykerOptions({ muirSirynPlaywright: { webServer } }),
         ),
-      {
-        message: `muirSirynPlaywright.webServer must be an object with mutate and isolate, got ${JSON.stringify(webServer)}.`,
-      },
-    );
-  });
+      ),
+    ),
+    refused.map(
+      (webServer) =>
+        `muirSirynPlaywright.webServer must be an object with mutate and isolate, got ${JSON.stringify(webServer)}.`,
+    ),
+  );
 });
 
-test('webServer refuses an option it does not have, and names the ones it has', () => {
+it('webServer refuses an option it does not have, and names the ones it has', () => {
   assert.throws(
     () =>
       muirSirynPlaywrightReadRunnerOptions(
@@ -224,12 +232,12 @@ function validate(options: object) {
   return { valid: check(copy), options: copy };
 }
 
-test("Stryker's check of the options fills in the defaults", () => {
+it("Stryker's check of the options fills in the defaults", () => {
   assert.deepEqual(validate({}), {
     valid: true,
     options: { muirSirynPlaywright: { workers: 1, traceScreenshots: false } },
   });
-  assert.deepEqual(
+  assert.equal(
     validate({
       muirSirynPlaywright: {
         configFile: 'a.ts',
@@ -242,8 +250,8 @@ test("Stryker's check of the options fills in the defaults", () => {
   );
 });
 
-test("Stryker's check of the options refuses wrong types, workers below 1 and unknown options", () => {
-  [
+it("Stryker's check of the options refuses wrong types, workers below 1 and unknown options", () => {
+  const refused = [
     { configFile: 1 },
     { projects: 'chromium' },
     { projects: [1] },
@@ -252,45 +260,40 @@ test("Stryker's check of the options refuses wrong types, workers below 1 and un
     { retries: -1 },
     { traceScreenshots: 'on' },
     { browser: 'chromium' },
-  ].forEach((muirSirynPlaywright) => {
-    assert.equal(
-      validate({ muirSirynPlaywright }).valid,
-      false,
-      JSON.stringify(muirSirynPlaywright),
-    );
-  });
+  ];
 
+  assert.deepEqual(
+    refused.filter(
+      (muirSirynPlaywright) => validate({ muirSirynPlaywright }).valid,
+    ),
+    [],
+  );
   assert.equal(validate({ muirSirynPlaywright: [] }).valid, false);
 });
 
-test("Stryker's check of the options takes webServer with mutate true, false or auto and a boolean isolate, and nothing else", () => {
-  [
+it("Stryker's check of the options takes webServer with mutate true, false or auto and a boolean isolate, and nothing else", () => {
+  const taken = [
     { mutate: true },
     { mutate: false, isolate: true },
     { mutate: 'auto', isolate: false },
-  ].forEach((webServer) => {
-    assert.equal(
-      validate({ muirSirynPlaywright: { webServer } }).valid,
-      true,
-      JSON.stringify(webServer),
-    );
-  });
-  [true, [], { mutate: 'on' }, { isolate: 'no' }, { port: 1 }].forEach(
-    (webServer) => {
-      assert.equal(
-        validate({ muirSirynPlaywright: { webServer } }).valid,
-        false,
-        JSON.stringify(webServer),
-      );
-    },
+  ];
+  const refused = [true, [], { mutate: 'on' }, { isolate: 'no' }, { port: 1 }];
+  const valid = (webServer: unknown) =>
+    validate({ muirSirynPlaywright: { webServer } }).valid;
+
+  assert.deepEqual(
+    taken.filter((webServer) => !valid(webServer)),
+    [],
   );
+  assert.deepEqual(refused.filter(valid), []);
 });
 
-test('every option says what it is for', () => {
-  Object.entries(muirSirynPlaywrightOptionProperties).forEach(
-    ([name, { description }]) => {
-      assert.match(description, /^[A-Z].{20,}\.$/, name);
-    },
+it('every option says what it is for', () => {
+  assert.deepEqual(
+    Object.entries(muirSirynPlaywrightOptionProperties)
+      .filter(([, { description }]) => !/^[A-Z].{20,}\.$/.test(description))
+      .map(([name]) => name),
+    [],
   );
 
   assert.equal(
@@ -299,7 +302,7 @@ test('every option says what it is for', () => {
   );
 });
 
-test('the README lists exactly the options the schema has', () => {
+it('the README lists exactly the options the schema has', () => {
   assert.ok(readmeOptions, 'README.md has an Options section');
   const listed = [...readmeOptions.matchAll(/^- `(\w+)`:/gm)].map(
     ([, name]) => name,
@@ -308,7 +311,7 @@ test('the README lists exactly the options the schema has', () => {
   assert.deepEqual(listed, Object.keys(muirSirynPlaywrightOptionProperties));
 });
 
-test('the README states the per-test timeout the runner sets', () => {
+it('the README states the per-test timeout the runner sets', () => {
   const [, headroom, floor] =
     /less ([\d.]+) s but\s+at\s+least\s+([\d.]+) s/.exec(readme) ?? [];
 
@@ -319,7 +322,7 @@ test('the README states the per-test timeout the runner sets', () => {
   assert.equal(Number(floor) * 1000, muirSirynPlaywrightMinTestTimeoutMs);
 });
 
-test('the README states when the runner stops a mutant run, and below which timeout it does not', () => {
+it('the README states when the runner stops a mutant run, and below which timeout it does not', () => {
   const [, headroom] = /still\s+going\s+([\d.]+) s before/.exec(readme) ?? [];
   const [, noStopBelow] =
     /timeout\s+is\s+under\s+([\d.]+) s/.exec(readme) ?? [];

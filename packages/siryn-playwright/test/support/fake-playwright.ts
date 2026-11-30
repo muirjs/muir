@@ -108,7 +108,9 @@ export function stubEnv(
   const previous = Object.fromEntries(
     Object.keys(values).map((name) => [name, process.env[name]]),
   );
-  t.after(() => muirSirynPlaywrightSetEnv(previous));
+  t.after(() => {
+    muirSirynPlaywrightSetEnv(previous);
+  });
   muirSirynPlaywrightSetEnv(values);
 }
 
@@ -138,7 +140,7 @@ export function fakePlaywright(
   // Registered first, so the runners are disposed before the folder goes and the temp variables are restored.
   t.after(async () => {
     await Promise.all(live.map((shell) => shell.dispose()));
-    delete globals[fakeGlobal];
+    Reflect.deleteProperty(globals, fakeGlobal);
   });
 
   const dir = tempTree(t, 'runner-shell-test-', {
@@ -159,14 +161,14 @@ export function fakePlaywright(
   const configFile = path.join(dir, 'playwright.config.ts');
   const calls: Call[] = [];
   const runs: Run[] = [];
-  let stopRequested = Promise.withResolvers<void>();
+  let stopRequested = Promise.withResolvers<undefined>();
   const webServerPlugins = () =>
     (behaviour.webServers ?? []).map((server) => ({
       factory: {
         name: 'playwright:webserver',
         _options: {
           ...server,
-          url: server.url ?? `http://localhost:${server.port}`,
+          url: server.url ?? `http://localhost:${String(server.port)}`,
         } satisfies WebServerOptions,
       },
     }));
@@ -188,7 +190,7 @@ export function fakePlaywright(
       await behaviour.initialize?.();
     }
 
-    async loadConfig() {
+    loadConfig() {
       calls.push(['loadConfig']);
       const projects: readonly LoadedProject[] = (
         behaviour.projects ?? [
@@ -209,7 +211,7 @@ export function fakePlaywright(
         },
       }));
 
-      return {
+      return Promise.resolve({
         projects,
         webServers: (behaviour.webServers ?? []).map((server) => ({
           ignoreHTTPSErrors: false,
@@ -218,10 +220,10 @@ export function fakePlaywright(
           ...server,
         })),
         plugins: this.#plugins,
-      };
+      });
     }
 
-    async listTests(
+    listTests(
       reporter: Reporter,
       params: { projects?: string[] },
     ): Promise<{ status: Status }> {
@@ -232,7 +234,7 @@ export function fakePlaywright(
         { allTests: () => listed },
       );
 
-      return { status: 'passed' };
+      return Promise.resolve({ status: 'passed' });
     }
 
     async runGlobalSetup([reporter]: Reporter[]): Promise<{ status: Status }> {
@@ -281,9 +283,11 @@ export function fakePlaywright(
       return { status };
     }
 
-    async stopTests() {
+    stopTests() {
       calls.push(['stopTests']);
-      stopRequested.resolve();
+      stopRequested.resolve(undefined);
+
+      return Promise.resolve();
     }
   }
 
@@ -353,7 +357,7 @@ export function fakePlaywright(
     /** Resolves when the runner calls stopTests; each await gets the next call. */
     stopped: () => {
       const { promise } = stopRequested;
-      stopRequested = Promise.withResolvers<void>();
+      stopRequested = Promise.withResolvers<undefined>();
 
       return promise;
     },
@@ -369,7 +373,7 @@ function collecting(reporter: Reporter): MuirSirynPlaywrightCollectingReporter {
   return reporter;
 }
 
-export async function passAll(run: Run): Promise<Status> {
+export function passAll(run: Run): Promise<Status> {
   run.reporter.onTestEnd(finishedTest('a', 'passed'));
   writeSnapshots(run, [
     {
@@ -378,5 +382,5 @@ export async function passAll(run: Run): Promise<Status> {
     },
   ]);
 
-  return 'passed';
+  return Promise.resolve('passed');
 }

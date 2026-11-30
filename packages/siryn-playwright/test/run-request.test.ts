@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import { INSTRUMENTER_CONSTANTS } from '@stryker-mutator/api/core';
 
@@ -20,7 +20,7 @@ import {
 
 const activeMutantEnv = INSTRUMENTER_CONSTANTS.ACTIVE_MUTANT_ENV_VARIABLE;
 
-test('a mutant run request widens its filter to serial groups, keeps the covering tests, and gets its budget', () => {
+it('a mutant run request widens its filter to serial groups, keeps the covering tests, and gets its budget', () => {
   const request = muirSirynPlaywrightMutantRunRequest(
     mutantRunOptions({
       testFilter: ['edit'],
@@ -45,7 +45,7 @@ test('a mutant run request widens its filter to serial groups, keeps the coverin
   });
 });
 
-test('a dry run request keeps the config timeouts', () => {
+it('a dry run request keeps the config timeouts', () => {
   assert.deepEqual(
     muirSirynPlaywrightDryRunRequest(
       dryRunOptions({ coverageAnalysis: 'all' }),
@@ -59,7 +59,7 @@ test('a dry run request keeps the config timeouts', () => {
   );
 });
 
-test('a dry run plan runs every test with no active mutant, and collects per-test coverage only for perTest', () => {
+it('a dry run plan runs every test with no active mutant, and collects per-test coverage only for perTest', () => {
   assert.deepEqual(muirSirynPlaywrightRunPlan(dryRequest(), 'out'), {
     env: {
       [muirSirynPlaywrightRunSettingsEnv]: '{"outDir":"out","perTest":true}',
@@ -80,7 +80,7 @@ test('a dry run plan runs every test with no active mutant, and collects per-tes
   );
 });
 
-test('a mutant run plan activates the mutant and runs its filter in its budget, with its hit limit', () => {
+it('a mutant run plan activates the mutant and runs its filter in its budget, with its hit limit', () => {
   assert.deepEqual(
     muirSirynPlaywrightRunPlan(
       mutantRequest({
@@ -108,7 +108,7 @@ test('a mutant run plan activates the mutant and runs its filter in its budget, 
   );
 });
 
-test('a run plan names the webServer hosts for the test id header only when it collects per-test coverage', () => {
+it('a run plan names the webServer hosts for the test id header only when it collects per-test coverage', () => {
   const hosts = ['localhost:4820'];
 
   assert.equal(
@@ -133,19 +133,28 @@ test('a run plan names the webServer hosts for the test id header only when it c
   );
 });
 
-test("every run plan gives the workers the init script with Stryker's page scripts", () => {
-  [dryRequest(), mutantRequest()].forEach((request) => {
+it("every run plan gives the workers the init script with Stryker's page scripts", () => {
+  const pageScripts = [dryRequest(), mutantRequest()].map((request) => {
     const raw = muirSirynPlaywrightRunPlan(request, 'out', [], [], 'h();').env[
       muirSirynPlaywrightRunSettingsEnv
     ];
     const settings: unknown = JSON.parse(raw ?? 'null');
 
-    assert.ok(muirSirynPlaywrightIsRecord(settings));
-    assert.equal(settings['pageScripts'], 'h();', request.kind);
+    return [
+      request.kind,
+      muirSirynPlaywrightIsRecord(settings)
+        ? settings['pageScripts']
+        : settings,
+    ];
   });
+
+  assert.deepEqual(pageScripts, [
+    ['dry', 'h();'],
+    ['mutant', 'h();'],
+  ]);
 });
 
-test('a run plan issues the test ids to the webServer only when it collects per-test coverage', () => {
+it('a run plan issues the test ids to the webServer only when it collects per-test coverage', () => {
   const ids = ['a', 'b'];
 
   assert.deepEqual(
@@ -172,7 +181,7 @@ test('a run plan issues the test ids to the webServer only when it collects per-
   );
 });
 
-test('a run plan names the webServer hosts to the webServer only when it collects per-test coverage', () => {
+it('a run plan names the webServer hosts to the webServer only when it collects per-test coverage', () => {
   const hosts = ['localhost:4820'];
 
   assert.deepEqual(
@@ -199,7 +208,7 @@ test('a run plan names the webServer hosts to the webServer only when it collect
   );
 });
 
-test('a run plan stops at the first failure unless bail is disabled', () => {
+it('a run plan stops at the first failure unless bail is disabled', () => {
   assert.equal(
     muirSirynPlaywrightRunPlan(dryRequest({ disableBail: false }), 'out').params
       .maxFailures,

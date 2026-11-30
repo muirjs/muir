@@ -34,9 +34,12 @@ export function h(
     }
 
     if (/^(aria|data)-/.test(attribute)) {
-      element.setAttribute(attribute, String(value));
+      element.setAttribute(attribute, attributeText(value));
     } else if (value !== false) {
-      element.setAttribute(attribute, value === true ? '' : String(value));
+      element.setAttribute(
+        attribute,
+        value === true ? '' : attributeText(value),
+      );
     }
   }
 
@@ -45,17 +48,25 @@ export function h(
   return element;
 }
 
+function attributeText(value: unknown): string {
+  if (
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+  ) {
+    return String(value);
+  }
+
+  throw new TypeError(`The fixture's h() renders no ${typeof value} prop`);
+}
+
 function append(parent: HTMLElement, children: readonly Child[]): void {
   for (const child of children) {
     if (Array.isArray(child)) {
       append(parent, child);
     } else if (child instanceof Node) {
       parent.append(child);
-    } else if (
-      child !== null &&
-      child !== undefined &&
-      typeof child !== 'boolean'
-    ) {
+    } else if (typeof child === 'string' || typeof child === 'number') {
       parent.append(String(child));
     }
   }

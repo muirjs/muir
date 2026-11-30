@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import {
   DryRunStatus,
@@ -14,6 +14,7 @@ import {
 } from '../src/server-isolation.ts';
 import { muirSirynPlaywrightMutantRunBudget } from '../src/timeouts.ts';
 import {
+  definedOrThrow,
   dryRunOptions,
   mutantRunOptions,
   warnings,
@@ -28,7 +29,7 @@ import {
   webServer,
 } from './support/server-fake.ts';
 
-test('the dry run leaves the mutants the server ran in the sandbox, for the processes that did not run it', async (t) => {
+it('the dry run leaves the mutants the server ran in the sandbox, for the processes that did not run it', async (t) => {
   const fake = serverFake(t, {
     runTests: passAllWithDryRunServerMutants('2'),
   });
@@ -42,7 +43,7 @@ test('the dry run leaves the mutants the server ran in the sandbox, for the proc
   });
 });
 
-test('a process that did not run the dry run isolates by the server mutants the dry run left in the sandbox', async (t) => {
+it('a process that did not run the dry run isolates by the server mutants the dry run left in the sandbox', async (t) => {
   const fake = serverFake(t);
   muirSirynPlaywrightWriteServerMutantsFile(fake.sandbox, ['2']);
   const { shell } = fake.runner();
@@ -55,7 +56,7 @@ test('a process that did not run the dry run isolates by the server mutants the 
   assert.deepEqual([setupsBeforeServerRun, fake.setups.length], [1, 2]);
 });
 
-test('without the dry run server mutants in the sandbox, every mutant run isolates, after one warning', async (t) => {
+it('without the dry run server mutants in the sandbox, every mutant run isolates, after one warning', async (t) => {
   const fake = serverFake(t);
   const { shell, lines } = fake.runner();
   await shell.init();
@@ -77,7 +78,7 @@ test('without the dry run server mutants in the sandbox, every mutant run isolat
   );
 });
 
-test('isolate false reads no server mutants: no warning and no restart without them', async (t) => {
+it('isolate false reads no server mutants: no warning and no restart without them', async (t) => {
   const fake = serverFake(t);
   const { shell, lines } = fake.runner({ isolate: false });
   await shell.init();
@@ -92,7 +93,7 @@ test('isolate false reads no server mutants: no warning and no restart without t
   );
 });
 
-test('isolate false without the dry run server mutants in the sandbox restarts the webServer for every static mutant, after one warning', async (t) => {
+it('isolate false without the dry run server mutants in the sandbox restarts the webServer for every static mutant, after one warning', async (t) => {
   const fake = serverFake(t);
   const { shell, lines } = fake.runner({ isolate: false });
   await shell.init();
@@ -119,7 +120,7 @@ test('isolate false without the dry run server mutants in the sandbox restarts t
   );
 });
 
-test('the process that ran the dry run isolates by what it kept, even when the sandbox file is gone', async (t) => {
+it('the process that ran the dry run isolates by what it kept, even when the sandbox file is gone', async (t) => {
   const fake = serverFake(t, {
     runTests: passAllWithDryRunServerMutants('2'),
   });
@@ -139,7 +140,7 @@ test('the process that ran the dry run isolates by what it kept, even when the s
   );
 });
 
-test('isolate false also leaves the mutants the server ran in the sandbox, for the static mutant runs of the other processes', async (t) => {
+it('isolate false also leaves the mutants the server ran in the sandbox, for the static mutant runs of the other processes', async (t) => {
   const fake = serverFake(t, {
     runTests: passAllWithDryRunServerMutants('2'),
   });
@@ -153,7 +154,7 @@ test('isolate false also leaves the mutants the server ran in the sandbox, for t
   });
 });
 
-test('isolate restarts the webServer once after the dry run tests when the dry run reached a server mutant', async (t) => {
+it('isolate restarts the webServer once after the dry run tests when the dry run reached a server mutant', async (t) => {
   const fake = serverFake(t, { runTests: passAllWithDryRunServerMutants('2') });
   const { shell } = fake.runner();
   await shell.init();
@@ -180,7 +181,7 @@ function busyWait(ms: number): void {
   }
 }
 
-test("the dry run's restart leaves the tests' times and coverage as Playwright and the snapshots gave them", async (t) => {
+it("the dry run's restart leaves the tests' times and coverage as Playwright and the snapshots gave them", async (t) => {
   const fake = serverFake(t, {
     runTests: passAllWithDryRunServerMutants('2'),
     hooked: () => {
@@ -206,15 +207,18 @@ test("the dry run's restart leaves the tests' times and coverage as Playwright a
   });
 });
 
-test("the runner's deadline counts from the start of the mutant run, so a slow webServer restart leaves the tests less time", async (t) => {
+it("the runner's deadline counts from the start of the mutant run, so a slow webServer restart leaves the tests less time", async (t) => {
   const timeout = 8_000;
   const restartMs = 600;
-  const { deadlineMs } = muirSirynPlaywrightMutantRunBudget(timeout, {
-    testTimeoutCap: Infinity,
-    expectTimeout: 5_000,
-  });
-  assert.ok(deadlineMs !== undefined);
-  let stoppedInTime = false;
+  const deadlineMs = definedOrThrow(
+    muirSirynPlaywrightMutantRunBudget(timeout, {
+      testTimeoutCap: Infinity,
+      expectTimeout: 5_000,
+    }).deadlineMs,
+    'a deadline',
+  );
+  const running = Promise.withResolvers<undefined>();
+  const ticked = Promise.withResolvers<undefined>();
   const fake = serverFake(t, {
     hooked: () => {
       busyWait(fake.setups.length > 1 ? restartMs : 0);
@@ -222,9 +226,8 @@ test("the runner's deadline counts from the start of the mutant run, so a slow w
       return true;
     },
     runTests: async () => {
-      t.mock.timers.tick(deadlineMs - restartMs / 2);
-      stoppedInTime = fake.names().includes('stopTests');
-      t.mock.timers.tick(restartMs);
+      running.resolve(undefined);
+      await ticked.promise;
       await fake.stopped();
 
       return 'interrupted';
@@ -234,7 +237,13 @@ test("the runner's deadline counts from the start of the mutant run, so a slow w
   await shell.init();
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
 
-  const result = await shell.mutantRun({ ...runtimeRun('1'), timeout });
+  const run = shell.mutantRun({ ...runtimeRun('1'), timeout });
+  await running.promise;
+  t.mock.timers.tick(deadlineMs - restartMs / 2);
+  const stoppedInTime = fake.names().includes('stopTests');
+  t.mock.timers.tick(restartMs);
+  ticked.resolve(undefined);
+  const result = await run;
   t.mock.timers.reset();
 
   assert.equal(fake.setups.length, 2);
@@ -242,7 +251,7 @@ test("the runner's deadline counts from the start of the mutant run, so a slow w
   assert.equal(result.status, MutantRunStatus.Timeout);
 });
 
-test('isolate restarts the webServer before the first mutant run when the dry run saw that mutant on the server', async (t) => {
+it('isolate restarts the webServer before the first mutant run when the dry run saw that mutant on the server', async (t) => {
   const fake = serverFake(t, { runTests: passAllWithDryRunServerMutants('2') });
   const { shell } = fake.runner();
   await shell.init();
@@ -256,7 +265,7 @@ test('isolate restarts the webServer before the first mutant run when the dry ru
   );
 });
 
-test("webServer.mutate: 'auto' with server coverage in the dry run isolates a server mutant run, like true", async (t) => {
+it("webServer.mutate: 'auto' with server coverage in the dry run isolates a server mutant run, like true", async (t) => {
   const fake = serverFake(t, { runTests: passAllWithDryRunServerMutants('2') });
   const { shell, lines } = fake.runner({ mutate: 'auto' });
   await shell.init();
@@ -271,7 +280,7 @@ test("webServer.mutate: 'auto' with server coverage in the dry run isolates a se
   );
 });
 
-test("webServer.mutate: 'auto' whose dry run reached no server mutant turns server support off with one info line, so a static mutant run keeps the webServer", async (t) => {
+it("webServer.mutate: 'auto' whose dry run reached no server mutant turns server support off with one info line, so a static mutant run keeps the webServer", async (t) => {
   const fake = serverFake(t);
   const { shell, lines } = fake.runner({ mutate: 'auto' });
   await shell.init();
@@ -292,7 +301,7 @@ test("webServer.mutate: 'auto' whose dry run reached no server mutant turns serv
   );
 });
 
-test("with webServer.mutate: 'auto', the dry run process whose init turned server support off leaves that decision in the sandbox", async (t) => {
+it("with webServer.mutate: 'auto', the dry run process whose init turned server support off leaves that decision in the sandbox", async (t) => {
   const fake = serverFake(t, { hooked: false });
   const { shell } = fake.runner({ mutate: 'auto' });
   await shell.init();
@@ -304,7 +313,7 @@ test("with webServer.mutate: 'auto', the dry run process whose init turned serve
   });
 });
 
-test("with webServer.mutate: 'auto' and isolate false, the dry run process leaves the server mutants it reached in the sandbox", async (t) => {
+it("with webServer.mutate: 'auto' and isolate false, the dry run process leaves the server mutants it reached in the sandbox", async (t) => {
   const fake = serverFake(t, { runTests: passAllWithDryRunServerMutants('2') });
   const { shell } = fake.runner({ mutate: 'auto', isolate: false });
   await shell.init();
@@ -316,7 +325,7 @@ test("with webServer.mutate: 'auto' and isolate false, the dry run process leave
   });
 });
 
-test("with webServer.mutate: 'auto', a process whose init turned server support off reports each mutant as an error, without a run, when the dry run turned it on", async (t) => {
+it("with webServer.mutate: 'auto', a process whose init turned server support off reports each mutant as an error, without a run, when the dry run turned it on", async (t) => {
   const fake = serverFake(t, { hooked: false });
   muirSirynPlaywrightWriteServerMutantsFile(fake.sandbox, ['2']);
   const { shell } = fake.runner({ mutate: 'auto' });
@@ -334,7 +343,7 @@ test("with webServer.mutate: 'auto', a process whose init turned server support 
   assert.equal(fake.runs.length, 0);
 });
 
-test("with webServer.mutate: 'auto', a process whose init turned server support off runs mutants when the dry run reached no server mutant", async (t) => {
+it("with webServer.mutate: 'auto', a process whose init turned server support off runs mutants when the dry run reached no server mutant", async (t) => {
   const fake = serverFake(t, { hooked: false });
   muirSirynPlaywrightWriteServerMutantsFile(fake.sandbox, []);
   const { shell } = fake.runner({ mutate: 'auto' });
@@ -345,7 +354,7 @@ test("with webServer.mutate: 'auto', a process whose init turned server support 
   assert.equal(fake.runs.length, 1);
 });
 
-test("with webServer.mutate: 'auto', the dry run process follows what its own dry run reached, not a later sandbox file", async (t) => {
+it("with webServer.mutate: 'auto', the dry run process follows what its own dry run reached, not a later sandbox file", async (t) => {
   const fake = serverFake(t, { runTests: passAllWithDryRunServerMutants('2') });
   const { shell } = fake.runner({ mutate: 'auto' });
   await shell.init();
@@ -357,7 +366,7 @@ test("with webServer.mutate: 'auto', the dry run process follows what its own dr
   assert.equal(fake.setups.length, 3);
 });
 
-test("with webServer.mutate: 'auto', a process that did not run the dry run follows its on decision and isolates by its server mutants", async (t) => {
+it("with webServer.mutate: 'auto', a process that did not run the dry run follows its on decision and isolates by its server mutants", async (t) => {
   const fake = serverFake(t);
   muirSirynPlaywrightWriteServerMutantsFile(fake.sandbox, ['2']);
   const { shell } = fake.runner({ mutate: 'auto' });
@@ -370,7 +379,7 @@ test("with webServer.mutate: 'auto', a process that did not run the dry run foll
   assert.deepEqual([setupsBeforeServerRun, fake.setups.length], [1, 2]);
 });
 
-test("with webServer.mutate: 'auto', a process that finds no decision in the sandbox keeps server support and isolates every run, after one warning", async (t) => {
+it("with webServer.mutate: 'auto', a process that finds no decision in the sandbox keeps server support and isolates every run, after one warning", async (t) => {
   const fake = serverFake(t);
   const { shell, lines } = fake.runner({ mutate: 'auto' });
   await shell.init();
@@ -387,7 +396,7 @@ test("with webServer.mutate: 'auto', a process that finds no decision in the san
   );
 });
 
-test("with webServer.mutate: 'auto', a process that did not run the dry run follows its off decision, even with isolate false", async (t) => {
+it("with webServer.mutate: 'auto', a process that did not run the dry run follows its off decision, even with isolate false", async (t) => {
   const fake = serverFake(t);
   muirSirynPlaywrightWriteServerMutantsFile(fake.sandbox, []);
   const { shell } = fake.runner({ mutate: 'auto', isolate: false });
@@ -398,7 +407,7 @@ test("with webServer.mutate: 'auto', a process that did not run the dry run foll
   assert.equal(fake.setups.length, 1);
 });
 
-test("with webServer.mutate: 'auto', a process that follows the dry run's off decision tells the webServer no active mutant", async (t) => {
+it("with webServer.mutate: 'auto', a process that follows the dry run's off decision tells the webServer no active mutant", async (t) => {
   const fake = serverFake(t);
   muirSirynPlaywrightWriteServerMutantsFile(fake.sandbox, []);
   const { shell } = fake.runner({ mutate: 'auto' });
@@ -409,7 +418,7 @@ test("with webServer.mutate: 'auto', a process that follows the dry run's off de
   assert.deepEqual(fake.controls, [undefined]);
 });
 
-test('isolate keeps the webServer between runs the server did not run in the dry run', async (t) => {
+it('isolate keeps the webServer between runs the server did not run in the dry run', async (t) => {
   const fake = serverFake(t, { runTests: passAllWithDryRunServerMutants('2') });
   const { shell } = fake.runner();
   await shell.init();
@@ -421,7 +430,7 @@ test('isolate keeps the webServer between runs the server did not run in the dry
   assert.equal(fake.setups.length, 2);
 });
 
-test('isolate restarts the webServer after a server run, and around each of two server runs in a row', async (t) => {
+it('isolate restarts the webServer after a server run, and around each of two server runs in a row', async (t) => {
   const fake = serverFake(t, {
     runTests: passAllWithDryRunServerMutants('2', '4'),
   });
@@ -444,7 +453,7 @@ test('isolate restarts the webServer after a server run, and around each of two 
   assert.deepEqual(restartsBefore, [0, 1, 1, 1, 0]);
 });
 
-test('isolate false never restarts the webServer around server runs', async (t) => {
+it('isolate false never restarts the webServer around server runs', async (t) => {
   const fake = serverFake(t, { runTests: passAllWithDryRunServerMutants('2') });
   const { shell } = fake.runner({ isolate: false });
   await shell.init();
@@ -457,7 +466,7 @@ test('isolate false never restarts the webServer around server runs', async (t) 
 });
 
 for (const isolate of [true, false]) {
-  test(`a static server mutant restarts the webServer once, with that mutant (isolate ${isolate})`, async (t) => {
+  it(`a static server mutant restarts the webServer once, with that mutant (isolate ${String(isolate)})`, async (t) => {
     const fake = serverFake(t, {
       runTests: passAllWithDryRunServerMutants('2'),
     });
@@ -479,7 +488,7 @@ for (const isolate of [true, false]) {
   });
 }
 
-test('webServer.mutate: false never restarts the webServer to isolate a run', async (t) => {
+it('webServer.mutate: false never restarts the webServer to isolate a run', async (t) => {
   const fake = fakePlaywright(t, {
     webServers: [webServer],
     runTests: passAllWithDryRunServerMutants('2'),
@@ -499,7 +508,7 @@ test('webServer.mutate: false never restarts the webServer to isolate a run', as
   );
 });
 
-test('webServer.mutate: false reads no server mutants, so it warns about none', async (t) => {
+it('webServer.mutate: false reads no server mutants, so it warns about none', async (t) => {
   inSandbox(t);
   const fake = fakePlaywright(t, { webServers: [webServer] });
   const { shell, lines } = fake.runner({
@@ -515,7 +524,7 @@ test('webServer.mutate: false reads no server mutants, so it warns about none', 
   );
 });
 
-test('webServer.mutate: false leaves no server mutants in the sandbox', async (t) => {
+it('webServer.mutate: false leaves no server mutants in the sandbox', async (t) => {
   const sandbox = inSandbox(t);
   const fake = fakePlaywright(t, {
     webServers: [webServer],

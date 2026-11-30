@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { after, before, test } from 'node:test';
+import { it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import type { Mutant } from '@stryker-mutator/api/core';
@@ -15,10 +15,10 @@ const fixture = (file: string) =>
 const { log } = logger();
 const title = 'doubles in the page';
 
-let session: Session;
-let callbackMutant: Mutant;
-
-before(async () => {
+async function startCallbackSession(): Promise<{
+  readonly session: Session;
+  readonly callbackMutant: Mutant;
+}> {
   const source = readFileSync(fixture('src/callback.spec.ts'), 'utf8');
   const result = await new Instrumenter(log).instrument(
     [{ name: fixture('src/callback.spec.ts'), content: source, mutate: true }],
@@ -30,34 +30,46 @@ before(async () => {
   const [spec] = result.files;
   assert.ok(found, 'the mutant inside the page.evaluate callback');
   assert.ok(spec, 'the instrumented spec');
-  callbackMutant = found;
   rmSync(fixture('public'), { recursive: true, force: true });
   rmSync(fixture('test-results'), { recursive: true, force: true });
   mkdirSync(fixture('public'));
   writeFileSync(fixture('public/callback.spec.js'), transpile(spec.content));
 
-  session = await startSession(
+  const session = await startSession(
     fixture('playwright.config.ts'),
     fixture('src/callback.spec.ts'),
     log,
   );
-});
 
-after(async () => {
-  await session?.dispose();
-});
+  return { session, callbackMutant: found };
+}
 
-test('the dry run covers a mutant inside a page.evaluate callback for the test that runs it', () => {
-  const { perTest } = session.mutantCoverage;
+it('a mutant inside a page.evaluate callback', async (t) => {
+  const { session, callbackMutant } = await startCallbackSession();
+  t.after(() => session.dispose());
 
-  assert.ok(perTest[session.testId(title)]?.[callbackMutant.id]);
-});
+  await t.test(
+    'the dry run covers a mutant inside a page.evaluate callback for the test that runs it',
+    () => {
+      const { perTest } = session.mutantCoverage;
 
-test('a mutant inside a page.evaluate callback is killed by the test that runs it', async () => {
-  const result = await session.mutantRun(callbackMutant, {
-    testFilter: [session.testId(title)],
-  });
+      assert.ok(perTest[session.testId(title)]?.[callbackMutant.id]);
+    },
+  );
 
-  assert.equal(result.status, MutantRunStatus.Killed, JSON.stringify(result));
-  assert.deepEqual(result.killedBy, [session.testId(title)]);
+  await t.test(
+    'a mutant inside a page.evaluate callback is killed by the test that runs it',
+    async () => {
+      const result = await session.mutantRun(callbackMutant, {
+        testFilter: [session.testId(title)],
+      });
+
+      assert.equal(
+        result.status,
+        MutantRunStatus.Killed,
+        JSON.stringify(result),
+      );
+      assert.deepEqual(result.killedBy, [session.testId(title)]);
+    },
+  );
 });

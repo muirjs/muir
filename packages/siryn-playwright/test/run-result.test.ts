@@ -1,7 +1,7 @@
 // How a finished Playwright run maps to a Stryker result, without a browser.
 // Run: node --test packages/siryn-playwright/test/run-result.test.ts
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import type { TestCase, TestResult } from '@playwright/test/reporter';
 import {
@@ -101,12 +101,12 @@ function classify(
   );
 }
 
-const passedTest = {
+const passedTest: StrykerTestResult = {
   id: 'a',
   name: 'a',
   status: TestStatus.Success,
   timeSpentMs: 10,
-} as const;
+};
 
 function completed(result: DryRunResult) {
   assert.equal(result.status, DryRunStatus.Complete);
@@ -130,7 +130,7 @@ function passedRun(
   return runOutput({ reporter, snapshots: lines.map(parsed) });
 }
 
-test('a mutant run passes a test that passes only on a retry, as Playwright does', () => {
+it('a mutant run passes a test that passes only on a retry, as Playwright does', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'unexpected', 'failed');
   attempt(reporter, 'a', 'flaky', 'passed');
@@ -142,7 +142,7 @@ test('a mutant run passes a test that passes only on a retry, as Playwright does
   );
 });
 
-test('with failOnFlakyTests, a mutant run fails a test that passes only on a retry', () => {
+it('with failOnFlakyTests, a mutant run fails a test that passes only on a retry', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   begin(reporter, true);
   attempt(reporter, 'a', 'unexpected', 'failed');
@@ -160,7 +160,7 @@ test('with failOnFlakyTests, a mutant run fails a test that passes only on a ret
   );
 });
 
-test('the dry run counts a test that passes on a retry as passing, and as failing with failOnFlakyTests', () => {
+it('the dry run counts a test that passes on a retry as passing, and as failing with failOnFlakyTests', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'unexpected', 'failed');
   attempt(reporter, 'a', 'flaky', 'passed');
@@ -177,7 +177,7 @@ test('the dry run counts a test that passes on a retry as passing, and as failin
   assert.deepEqual(statuses(true), [TestStatus.Failed, TestStatus.Success]);
 });
 
-test('the names of the tests that passed only on a retry', () => {
+it('the names of the tests that passed only on a retry', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'expected', 'passed');
   attempt(reporter, 'b', 'unexpected', 'failed');
@@ -188,7 +188,7 @@ test('the names of the tests that passed only on a retry', () => {
   ]);
 });
 
-test('a kill outranks a timeout in the same run', () => {
+it('a kill outranks a timeout in the same run', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'unexpected', 'timedOut');
   attempt(reporter, 'b', 'unexpected', 'failed');
@@ -196,7 +196,7 @@ test('a kill outranks a timeout in the same run', () => {
   assert.equal(classify(reporter).status, DryRunStatus.Complete);
 });
 
-test('a retried test that fails an assertion kills the mutant even when another attempt timed out', () => {
+it('a retried test that fails an assertion kills the mutant even when another attempt timed out', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'unexpected', 'timedOut');
   attempt(reporter, 'a', 'unexpected', 'failed');
@@ -204,7 +204,7 @@ test('a retried test that fails an assertion kills the mutant even when another 
   assert.equal(classify(reporter).status, DryRunStatus.Complete);
 });
 
-test('a timeout alone makes a mutant run a Timeout', () => {
+it('a timeout alone makes a mutant run a Timeout', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'unexpected', 'timedOut');
   attempt(reporter, 'b', 'expected', 'passed');
@@ -212,7 +212,7 @@ test('a timeout alone makes a mutant run a Timeout', () => {
   assert.equal(classify(reporter).status, DryRunStatus.Timeout);
 });
 
-test('a test.fail() test that fails as expected is no kill, so a timeout stays a Timeout', () => {
+it('a test.fail() test that fails as expected is no kill, so a timeout stays a Timeout', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'unexpected', 'timedOut');
   attempt(reporter, 'b', 'expected', 'failed', 'failed');
@@ -220,7 +220,7 @@ test('a test.fail() test that fails as expected is no kill, so a timeout stays a
   assert.equal(classify(reporter).status, DryRunStatus.Timeout);
 });
 
-test('the dry run reports a timed-out test as a failed test', () => {
+it('the dry run reports a timed-out test as a failed test', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'unexpected', 'timedOut');
 
@@ -232,7 +232,7 @@ test('the dry run reports a timed-out test as a failed test', () => {
   );
 });
 
-test('a mutant run without test results is an error, filtered or not', () => {
+it('a mutant run without test results is an error, filtered or not', () => {
   assert.deepEqual(
     classify(new MuirSirynPlaywrightCollectingReporter(), {
       status: 'passed',
@@ -253,7 +253,7 @@ test('a mutant run without test results is an error, filtered or not', () => {
   );
 });
 
-test('a test result is named by its title path without the empty titles', () => {
+it('a test result is named by its title path without the empty titles', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'expected', 'passed');
   Object.assign(reporter.testCases.get('a') ?? {}, {
@@ -268,7 +268,7 @@ test('a test result is named by its title path without the empty titles', () => 
   );
 });
 
-test('a test with only empty titles is named without an undefined project', () => {
+it('a test with only empty titles is named without an undefined project', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'expected', 'passed');
   Object.assign(reporter.testCases.get('a') ?? {}, {
@@ -283,7 +283,7 @@ test('a test with only empty titles is named without an undefined project', () =
   );
 });
 
-test('a test.fail() test that passed kills the mutant, though another test timed out', () => {
+it('a test.fail() test that passed kills the mutant, though another test timed out', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'unexpected', 'timedOut');
   attempt(reporter, 'b', 'unexpected', 'passed', 'failed');
@@ -291,7 +291,7 @@ test('a test.fail() test that passed kills the mutant, though another test timed
   assert.equal(classify(reporter).status, DryRunStatus.Complete);
 });
 
-test('a test that timed out and then passed on a retry passes, and makes a mutant run a Timeout with failOnFlakyTests', () => {
+it('a test that timed out and then passed on a retry passes, and makes a mutant run a Timeout with failOnFlakyTests', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'unexpected', 'timedOut');
   attempt(reporter, 'a', 'flaky', 'passed');
@@ -305,7 +305,7 @@ test('a test that timed out and then passed on a retry passes, and makes a mutan
   assert.equal(status(true), DryRunStatus.Timeout);
 });
 
-test('a timed-out test that ran without the hook is a hook error, not a Timeout', () => {
+it('a timed-out test that ran without the hook is a hook error, not a Timeout', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'unexpected', 'timedOut');
 
@@ -315,7 +315,7 @@ test('a timed-out test that ran without the hook is a hook error, not a Timeout'
   );
 });
 
-test('a failed or retried-then-failed attempt counts as failed, a skipped one does not', () => {
+it('a failed or retried-then-failed attempt counts as failed, a skipped one does not', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'expected', 'passed');
   attempt(reporter, 'b', 'skipped', 'skipped');
@@ -341,7 +341,7 @@ test('a failed or retried-then-failed attempt counts as failed, a skipped one do
   );
 });
 
-test('a timed-out or interrupted attempt failed but killed nothing', () => {
+it('a timed-out or interrupted attempt failed but killed nothing', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'unexpected', 'timedOut');
   attempt(reporter, 'b', 'unexpected', 'interrupted');
@@ -356,7 +356,7 @@ test('a timed-out or interrupted attempt failed but killed nothing', () => {
   );
 });
 
-test('an unfiltered dry run without tests completes empty, so Stryker applies allowEmpty', () => {
+it('an unfiltered dry run without tests completes empty, so Stryker applies allowEmpty', () => {
   const result = classify(new MuirSirynPlaywrightCollectingReporter(), {
     status: 'passed',
     request: dryRequest(),
@@ -369,7 +369,7 @@ test('an unfiltered dry run without tests completes empty, so Stryker applies al
   });
 });
 
-test('a run that Playwright failed without a test or an error is an error, not an empty run', () => {
+it('a run that Playwright failed without a test or an error is an error, not an empty run', () => {
   const result = classify(new MuirSirynPlaywrightCollectingReporter(), {
     status: 'failed',
     request: dryRequest(),
@@ -382,7 +382,7 @@ test('a run that Playwright failed without a test or an error is an error, not a
   });
 });
 
-test('a dry run with coverage off still fails when no page loaded instrumented code', () => {
+it('a dry run with coverage off still fails when no page loaded instrumented code', () => {
   const { result, gaps } = muirSirynPlaywrightDryRunResult(
     passedRun([]),
     dryRequest({ coverageAnalysis: 'off' }),
@@ -392,7 +392,7 @@ test('a dry run with coverage off still fails when no page loaded instrumented c
   assert.equal(gaps, undefined);
 });
 
-test('a dry run with coverage off reports the tests and no coverage', () => {
+it('a dry run with coverage off reports the tests and no coverage', () => {
   const { result, gaps } = muirSirynPlaywrightDryRunResult(
     passedRun([{ mutantCoverage: { static: { '1': 1 }, perTest: {} } }]),
     dryRequest({ coverageAnalysis: 'off' }),
@@ -407,7 +407,7 @@ test('a dry run with coverage off reports the tests and no coverage', () => {
   assert.equal(gaps, undefined);
 });
 
-test('a dry run merges the coverage of every snapshot exactly and reports the gaps', () => {
+it('a dry run merges the coverage of every snapshot exactly and reports the gaps', () => {
   const { result, gaps } = muirSirynPlaywrightDryRunResult(
     passedRun([
       {
@@ -435,7 +435,7 @@ test('a dry run merges the coverage of every snapshot exactly and reports the ga
   assert.deepEqual(gaps, { lostFrames: 1, sharedFrames: 1 });
 });
 
-test('a server request without a test id counts for every test that ran when it arrived, once each, and as static when none ran', () => {
+it('a server request without a test id counts for every test that ran when it arrived, once each, and as static when none ran', () => {
   const endsSeen = [1100, 1150, 1160];
   const reporter = new MuirSirynPlaywrightCollectingReporter(
     new Map(),
@@ -496,7 +496,7 @@ test('a server request without a test id counts for every test that ran when it 
   });
 });
 
-test('a dry run attributes a server request without a test id by the times its reporter saw, past the duration Playwright reports', () => {
+it('a dry run attributes a server request without a test id by the times its reporter saw, past the duration Playwright reports', () => {
   const endsSeen = [5300, 9300];
   const reporter = new MuirSirynPlaywrightCollectingReporter(
     new Map(),
@@ -531,7 +531,7 @@ test('a dry run attributes a server request without a test id by the times its r
   });
 });
 
-test('a dry run that fails before the merge reports no gaps', () => {
+it('a dry run that fails before the merge reports no gaps', () => {
   const output = passedRun([{ lost: true, outlivedItsTest: false }]);
 
   assert.deepEqual(
@@ -549,7 +549,7 @@ test('a dry run that fails before the merge reports no gaps', () => {
   );
 });
 
-test('the coverage gaps count lost frames and shared frames with coverage', () => {
+it('the coverage gaps count lost frames and shared frames with coverage', () => {
   assert.deepEqual(
     muirSirynPlaywrightCoverageGaps(
       [
@@ -563,7 +563,7 @@ test('the coverage gaps count lost frames and shared frames with coverage', () =
   );
 });
 
-test('the hit limit outranks a kill, summed over every snapshot', () => {
+it('the hit limit outranks a kill, summed over every snapshot', () => {
   const output = passedRun([{ hitCount: 600 }, { hitCount: 500 }]);
   attempt(output.reporter, 'b', 'unexpected', 'failed');
 
@@ -577,7 +577,7 @@ test('the hit limit outranks a kill, summed over every snapshot', () => {
   assert.match(result.reason ?? '', /Hit limit reached/);
 });
 
-test('the hit limit counts on a run that is otherwise an error', () => {
+it('the hit limit counts on a run that is otherwise an error', () => {
   const output = runOutput({
     status: 'failed',
     snapshots: [parsed({ hitCount: 1001 })],
@@ -596,7 +596,7 @@ test('the hit limit counts on a run that is otherwise an error', () => {
   );
 });
 
-test('a mutant run under its hit limit reports the kill', () => {
+it('a mutant run under its hit limit reports the kill', () => {
   const output = passedRun([{ hitCount: 10 }]);
   attempt(output.reporter, 'b', 'unexpected', 'failed');
 
@@ -608,7 +608,7 @@ test('a mutant run under its hit limit reports the kill', () => {
   assert.deepEqual(killed(result).killedBy, ['b']);
 });
 
-test('a run with a failed attempt may have lost its server', () => {
+it('a run with a failed attempt may have lost its server', () => {
   const failed = passedRun([]);
   attempt(failed.reporter, 'b', 'unexpected', 'failed');
 
@@ -616,7 +616,7 @@ test('a run with a failed attempt may have lost its server', () => {
   assert.equal(muirSirynPlaywrightMayHaveLostItsServer(passedRun([])), false);
 });
 
-test('a run whose test passed only on a retry may have lost its server on the first attempt', () => {
+it('a run whose test passed only on a retry may have lost its server on the first attempt', () => {
   const flaky = passedRun([]);
   attempt(flaky.reporter, 'b', 'unexpected', 'failed');
   attempt(flaky.reporter, 'b', 'flaky', 'passed');
@@ -624,7 +624,7 @@ test('a run whose test passed only on a retry may have lost its server on the fi
   assert.equal(muirSirynPlaywrightMayHaveLostItsServer(flaky), true);
 });
 
-test('a run the deadline stopped is never rerun, though its stopped test counts as failed', () => {
+it('a run the deadline stopped is never rerun, though its stopped test counts as failed', () => {
   const stopped = passedRun([]);
   attempt(stopped.reporter, 'b', 'skipped', 'interrupted');
 
@@ -635,7 +635,7 @@ test('a run the deadline stopped is never rerun, though its stopped test counts 
   );
 });
 
-test('a deadline stop during config load, before any test, is a Timeout', () => {
+it('a deadline stop during config load, before any test, is a Timeout', () => {
   const output = runOutput({ status: 'deadline', hookInstalled: false });
 
   assert.equal(
@@ -651,7 +651,7 @@ test('a deadline stop during config load, before any test, is a Timeout', () => 
   );
 });
 
-test('a deadline stop that interrupted the looping test is a Timeout', () => {
+it('a deadline stop that interrupted the looping test is a Timeout', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'expected', 'passed');
   attempt(reporter, 'b', 'skipped', 'interrupted');
@@ -662,7 +662,7 @@ test('a deadline stop that interrupted the looping test is a Timeout', () => {
   });
 });
 
-test('a deadline stop after a test killed the mutant reports the kill', () => {
+it('a deadline stop after a test killed the mutant reports the kill', () => {
   const output = passedRun([]);
   attempt(output.reporter, 'b', 'unexpected', 'failed');
   attempt(output.reporter, 'c', 'skipped', 'interrupted');
@@ -690,7 +690,7 @@ function mutantRunOf(
   ).result;
 }
 
-test('a deadline stop after every covering test passed leaves a survivor', () => {
+it('a deadline stop after every covering test passed leaves a survivor', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'expected', 'passed');
   attempt(reporter, 'b', 'skipped', 'interrupted');
@@ -702,7 +702,7 @@ test('a deadline stop after every covering test passed leaves a survivor', () =>
   });
 });
 
-test('an extra test that hit its test timeout after every covering test passed leaves a survivor', () => {
+it('an extra test that hit its test timeout after every covering test passed leaves a survivor', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'expected', 'passed');
   attempt(reporter, 'b', 'unexpected', 'timedOut');
@@ -714,7 +714,7 @@ test('an extra test that hit its test timeout after every covering test passed l
   });
 });
 
-test('a covering test the deadline interrupted keeps the run a Timeout', () => {
+it('a covering test the deadline interrupted keeps the run a Timeout', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'b', 'expected', 'passed');
   attempt(reporter, 'a', 'skipped', 'interrupted');
@@ -725,7 +725,7 @@ test('a covering test the deadline interrupted keeps the run a Timeout', () => {
   );
 });
 
-test('a covering test that timed out keeps the run a Timeout', () => {
+it('a covering test that timed out keeps the run a Timeout', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'b', 'expected', 'passed');
   attempt(reporter, 'a', 'unexpected', 'timedOut');
@@ -733,7 +733,7 @@ test('a covering test that timed out keeps the run a Timeout', () => {
   assert.equal(mutantRunOf(reporter, 'failed').status, MutantRunStatus.Timeout);
 });
 
-test('a covering test that timed out and passed only on a retry leaves a survivor, and a Timeout with failOnFlakyTests', () => {
+it('a covering test that timed out and passed only on a retry leaves a survivor, and a Timeout with failOnFlakyTests', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'b', 'expected', 'passed');
   attempt(reporter, 'a', 'unexpected', 'timedOut');
@@ -747,7 +747,7 @@ test('a covering test that timed out and passed only on a retry leaves a survivo
   assert.equal(mutantRunOf(reporter, 'passed').status, MutantRunStatus.Timeout);
 });
 
-test('a covering test that never ran keeps the run a Timeout', () => {
+it('a covering test that never ran keeps the run a Timeout', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'expected', 'passed');
   attempt(reporter, 'b', 'skipped', 'interrupted');
@@ -764,7 +764,7 @@ test('a covering test that never ran keeps the run a Timeout', () => {
   );
 });
 
-test('an empty covering list counts as no covering test that passed', () => {
+it('an empty covering list counts as no covering test that passed', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'unexpected', 'timedOut');
 
@@ -778,7 +778,7 @@ test('an empty covering list counts as no covering test that passed', () => {
   );
 });
 
-test('a failed extra test still kills the mutant when every covering test passed', () => {
+it('a failed extra test still kills the mutant when every covering test passed', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'expected', 'passed');
   attempt(reporter, 'b', 'unexpected', 'failed');
@@ -786,7 +786,7 @@ test('a failed extra test still kills the mutant when every covering test passed
   assert.deepEqual(killed(mutantRunOf(reporter, 'failed')).killedBy, ['b']);
 });
 
-test('without a test filter, a timed-out test keeps the run a Timeout though the others passed', () => {
+it('without a test filter, a timed-out test keeps the run a Timeout though the others passed', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'expected', 'passed');
   attempt(reporter, 'b', 'unexpected', 'timedOut');
@@ -797,7 +797,7 @@ test('without a test filter, a timed-out test keeps the run a Timeout though the
   );
 });
 
-test('a run someone else interrupted stays an error', () => {
+it('a run someone else interrupted stays an error', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'skipped', 'interrupted');
 
@@ -807,7 +807,7 @@ test('a run someone else interrupted stays an error', () => {
   );
 });
 
-test('the missing-coverage error names lost frames when every frame was lost', () => {
+it('the missing-coverage error names lost frames when every frame was lost', () => {
   assert.match(
     muirSirynPlaywrightMissingCoverageError(
       [passedTest],
@@ -817,14 +817,14 @@ test('the missing-coverage error names lost frames when every frame was lost', (
   );
 });
 
-test('the missing-coverage error says no instrumented code ran instead of blaming the webServer', () => {
+it('the missing-coverage error says no instrumented code ran instead of blaming the webServer', () => {
   assert.equal(
     muirSirynPlaywrightMissingCoverageError([passedTest], []),
     'Tests ran, but no instrumented code ran, neither in a page nor in a Playwright worker. The dry run needs at least one test that runs the app code, in a page or by importing it.',
   );
 });
 
-test('the missing-coverage error blames the webServer when pages answered without instrumented code', () => {
+it('the missing-coverage error blames the webServer when pages answered without instrumented code', () => {
   const blame =
     'No page loaded instrumented code. Is the webServer serving the Stryker sandbox? A server that was already running (reuseExistingServer) serves the original sources.';
 
@@ -841,7 +841,7 @@ test('the missing-coverage error blames the webServer when pages answered withou
   );
 });
 
-test('a dry run whose instrumented code loaded but reached no mutant completes with no coverage', () => {
+it('a dry run whose instrumented code loaded but reached no mutant completes with no coverage', () => {
   const { result } = muirSirynPlaywrightDryRunResult(
     passedRun([{ instrumented: true, outlivedItsTest: false }]),
     dryRequest(),
@@ -853,7 +853,7 @@ test('a dry run whose instrumented code loaded but reached no mutant completes w
   });
 });
 
-test('a run with errors and no failed test is an error, with every error', () => {
+it('a run with errors and no failed test is an error, with every error', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'expected', 'passed');
   reporter.onError({ message: 'first' });
@@ -866,7 +866,7 @@ test('a run with errors and no failed test is an error, with every error', () =>
   });
 });
 
-test('a failed test outranks the errors of its run', () => {
+it('a failed test outranks the errors of its run', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'unexpected', 'failed');
   attempt(reporter, 'b', 'expected', 'passed');
@@ -875,7 +875,7 @@ test('a failed test outranks the errors of its run', () => {
   assert.equal(classify(reporter).status, DryRunStatus.Complete);
 });
 
-test('a run whose retries could not be raised is an error, even when a test failed', () => {
+it('a run whose retries could not be raised is an error, even when a test failed', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter(
     new Map([['a', 1]]),
   );
@@ -885,13 +885,10 @@ test('a run whose retries could not be raised is an error, even when a test fail
   const result = classify(reporter);
 
   assert.equal(result.status, DryRunStatus.Error);
-  assert.match(
-    result.status === DryRunStatus.Error ? result.errorMessage : '',
-    /TestCase\.retries/,
-  );
+  assert.match(result.errorMessage, /TestCase\.retries/);
 });
 
-test('coverage from a Playwright worker alone satisfies the dry run', () => {
+it('coverage from a Playwright worker alone satisfies the dry run', () => {
   assert.equal(
     muirSirynPlaywrightMissingCoverageError(
       [passedTest],
@@ -901,7 +898,7 @@ test('coverage from a Playwright worker alone satisfies the dry run', () => {
   );
 });
 
-test('the missing-coverage error needs a test that ran, and none that failed', () => {
+it('the missing-coverage error needs a test that ran, and none that failed', () => {
   const skipped: StrykerTestResult = {
     id: 'a',
     name: 'a',
@@ -936,7 +933,7 @@ test('the missing-coverage error needs a test that ran, and none that failed', (
   );
 });
 
-test('a run of skipped tests needs no hook', () => {
+it('a run of skipped tests needs no hook', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'skipped', 'skipped');
 
@@ -946,7 +943,7 @@ test('a run of skipped tests needs no hook', () => {
   );
 });
 
-test('tests that ran without the hook are an error', () => {
+it('tests that ran without the hook are an error', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
   attempt(reporter, 'a', 'skipped', 'skipped');
   attempt(reporter, 'b', 'expected', 'passed');
@@ -957,7 +954,7 @@ test('tests that ran without the hook are an error', () => {
   );
 });
 
-test('a page cannot reach Object.prototype through a __proto__ test id in its coverage', () => {
+it('a page cannot reach Object.prototype through a __proto__ test id in its coverage', () => {
   const perTest: unknown = JSON.parse('{ "__proto__": { "1": 1 } }');
 
   try {
@@ -970,7 +967,7 @@ test('a page cannot reach Object.prototype through a __proto__ test id in its co
   }
 });
 
-test('a parsed line drops counts that are not hit counts, and merging sums the rest', () => {
+it('a parsed line drops counts that are not hit counts, and merging sums the rest', () => {
   const hits = { '1': 2, '2': NaN, '3': -1, '4': '3', '5': null, '6': 0 };
 
   const coverage = merge([
@@ -982,7 +979,7 @@ test('a parsed line drops counts that are not hit counts, and merging sums the r
   assert.deepEqual({ ...coverage.perTest['a'] }, { '1': 2, '6': 0 });
 });
 
-test('a page frame puts its per-test coverage under its test and its static coverage in static', () => {
+it('a page frame puts its per-test coverage under its test and its static coverage in static', () => {
   const coverage = merge([
     {
       outlivedItsTest: false,
@@ -996,7 +993,7 @@ test('a page frame puts its per-test coverage under its test and its static cove
   });
 });
 
-test('a frame of a shared context puts all its coverage in static', () => {
+it('a frame of a shared context puts all its coverage in static', () => {
   const coverage = merge([
     {
       outlivedItsTest: true,
@@ -1010,7 +1007,7 @@ test('a frame of a shared context puts all its coverage in static', () => {
   });
 });
 
-test('two frames of one test sum their counts', () => {
+it('two frames of one test sum their counts', () => {
   const frame = {
     outlivedItsTest: false,
     mutantCoverage: { static: {}, perTest: { a: { '1': 1, '2': 1 } } },
@@ -1026,7 +1023,7 @@ test('two frames of one test sum their counts', () => {
   });
 });
 
-test('a worker line with coverage and no flags merges like a page frame', () => {
+it('a worker line with coverage and no flags merges like a page frame', () => {
   const page = {
     outlivedItsTest: false,
     mutantCoverage: { static: {}, perTest: { a: { '1': 1 } } },
@@ -1041,7 +1038,7 @@ test('a worker line with coverage and no flags merges like a page frame', () => 
   });
 });
 
-test('coverage from a context that outlived its test counts as static', () => {
+it('coverage from a context that outlived its test counts as static', () => {
   const coverage = merge([
     {
       outlivedItsTest: true,
@@ -1053,7 +1050,7 @@ test('coverage from a context that outlived its test counts as static', () => {
   assert.deepEqual({ ...coverage.perTest }, {});
 });
 
-test('a run whose workers failed to install the hook reports each distinct error once', () => {
+it('a run whose workers failed to install the hook reports each distinct error once', () => {
   const output: MuirSirynPlaywrightRunOutput = {
     ...passedRun([]),
     installErrors: ['Error: a', 'Error: b', 'Error: a'],

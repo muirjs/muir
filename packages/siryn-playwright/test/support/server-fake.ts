@@ -16,6 +16,7 @@ import {
   fakePlaywright,
   passAll,
   type Run,
+  type Status,
   stubEnv,
 } from './fake-playwright.ts';
 
@@ -37,7 +38,9 @@ interface Setup {
 /** Stryker starts each test runner process in its sandbox folder. */
 export function inSandbox(t: TestContext): string {
   const cwd = process.cwd();
-  t.after(() => process.chdir(cwd));
+  t.after(() => {
+    process.chdir(cwd);
+  });
   const sandbox = tempTree(t, 'sandbox-');
   process.chdir(sandbox);
 
@@ -130,7 +133,7 @@ export function runtimeRun(id: string) {
 }
 
 export function passAllWithDryRunServerMutants(...ids: readonly string[]) {
-  return async (run: Run) => {
+  return async (run: Run): Promise<Status> => {
     await passAll(run);
 
     if (run.settings.perTest) {
@@ -146,6 +149,6 @@ export function passAllWithDryRunServerMutants(...ids: readonly string[]) {
       );
     }
 
-    return 'passed' as const;
+    return 'passed';
   };
 }

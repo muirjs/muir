@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { before, type TestContext, test } from 'node:test';
+import { type TestContext, it } from 'node:test';
 
 import type {
   MuirSirynPlaywrightHookedContext,
@@ -22,12 +22,8 @@ import type { MuirSirynPlaywrightStrykerNamespace } from '../src/namespace.ts';
 import { codedError, hookTestNamespace, tempTree } from './support/doubles.ts';
 import { fakeInstall, type Runnable } from './support/fake-worker.ts';
 
-let hook: typeof Hook;
-
-// The hook installs at import when its gate opens, so a mutant that breaks the gate fails in a test.
-before(async () => {
-  hook = await import('../src/worker-hook.ts');
-});
+// The hook installs at import when its gate opens, so a mutant that breaks the gate fails the file.
+const hook: typeof Hook = await import('../src/worker-hook.ts');
 
 // Records a worker's namespace with fake I/O; `exit()` runs what the worker does at process exit.
 function worker(
@@ -54,13 +50,17 @@ function worker(
   return {
     ns,
     lines,
-    exit: () => listeners.forEach((listener) => listener()),
+    exit: () => {
+      listeners.forEach((listener) => {
+        listener();
+      });
+    },
   };
 }
 
 const workerHookUrl = new URL('../src/worker-hook.ts', import.meta.url).href;
 
-test('a Playwright worker outside a Stryker run loads the hook and installs nothing', (t) => {
+it('a Playwright worker outside a Stryker run loads the hook and installs nothing', (t) => {
   const entry = 'playwright/lib/worker/workerProcessEntry.js';
   const dir = tempTree(t, 'worker-hook-test-', {
     [entry]: `console.log('entry ran');`,
@@ -148,14 +148,15 @@ function playwrightWith(t: TestContext, playwrightTest: string) {
   'exports.test = () => {};',
   'exports.test = { info: 1 };',
 ].forEach((playwrightTest) => {
-  test(`the hook refuses a playwright/test without test.info() (${playwrightTest})`, (t) => {
+  it(`the hook refuses a playwright/test without test.info() (${playwrightTest})`, (t) => {
     assert.throws(
-      () =>
+      () => {
         hook.muirSirynPlaywrightInstall(
           playwrightWith(t, playwrightTest),
           { outDir: 'unused', perTest: false },
           '__apiTest__',
-        ),
+        );
+      },
       {
         message:
           'Playwright 1.64.1 changed the internals this runner calls (playwright/test test.info(), which tells the worker hook the test that runs).',
@@ -164,7 +165,7 @@ function playwrightWith(t: TestContext, playwrightTest: string) {
   });
 });
 
-test('during a run the hook installs in the main thread of a Playwright worker, not in its threads', (t) => {
+it('during a run the hook installs in the main thread of a Playwright worker, not in its threads', (t) => {
   const { child, outDir } = runWorker(t, [workerHookUrl]);
 
   assert.equal(child.status, 0, child.stderr);
@@ -172,7 +173,7 @@ test('during a run the hook installs in the main thread of a Playwright worker, 
   assert.equal(readdirSync(outDir).length, 1);
 });
 
-test('a worker whose hook fails to install leaves the error for the run and exits with it', (t) => {
+it('a worker whose hook fails to install leaves the error for the run and exits with it', (t) => {
   const { child, outDir } = runWorker(t, [workerHookUrl], 'exports.test = {};');
 
   assert.equal(child.status, 1, child.stderr);
@@ -186,7 +187,7 @@ test('a worker whose hook fails to install leaves the error for the run and exit
   });
 });
 
-test('a worker whose hook fails to install and cannot leave the error still exits with that error', (t) => {
+it('a worker whose hook fails to install and cannot leave the error still exits with that error', (t) => {
   const removeOutDir = `import fs from 'node:fs'; fs.rmSync(JSON.parse(process.env.${muirSirynPlaywrightRunSettingsEnv}).outDir, { recursive: true });`;
   const { child } = runWorker(
     t,
@@ -201,7 +202,7 @@ test('a worker whose hook fails to install and cannot leave the error still exit
   );
 });
 
-test('a second copy of the hook in the same worker installs nothing', (t) => {
+it('a second copy of the hook in the same worker installs nothing', (t) => {
   // Another URL loads the module again, as a second install of this package would.
   const { child, outDir } = runWorker(t, [
     workerHookUrl,
@@ -213,7 +214,7 @@ test('a second copy of the hook in the same worker installs nothing', (t) => {
   assert.equal(readdirSync(outDir).length, 1);
 });
 
-test('the hook installs nothing in a worker where another version of it installed first', (t) => {
+it('the hook installs nothing in a worker where another version of it installed first', (t) => {
   const mark = `globalThis[Symbol.for('@muirjs/siryn-playwright/worker-hook')]=1`;
   const { child, outDir } = runWorker(t, [
     `data:text/javascript,${mark}`,
@@ -225,7 +226,7 @@ test('the hook installs nothing in a worker where another version of it installe
   assert.deepEqual(readdirSync(outDir), []);
 });
 
-test('a worker that ran no instrumented code writes nothing at exit', () => {
+it('a worker that ran no instrumented code writes nothing at exit', () => {
   const { lines, exit } = worker({ perTest: true });
 
   exit();
@@ -233,7 +234,7 @@ test('a worker that ran no instrumented code writes nothing at exit', () => {
   assert.deepEqual(lines, []);
 });
 
-test('a worker writes the coverage its app code recorded at exit, as one line', () => {
+it('a worker writes the coverage its app code recorded at exit, as one line', () => {
   const { ns, lines, exit } = worker({ perTest: false });
   ns.mutantCoverage = { static: { '1': 2 }, perTest: {} };
 
@@ -250,7 +251,7 @@ test('a worker writes the coverage its app code recorded at exit, as one line', 
   );
 });
 
-test('a worker whose instrumented code loaded writes that at exit, with no coverage', () => {
+it('a worker whose instrumented code loaded writes that at exit, with no coverage', () => {
   const { ns, lines, exit } = worker({ perTest: false });
   ns.instrumented = true;
 
@@ -263,7 +264,7 @@ test('a worker whose instrumented code loaded writes that at exit, with no cover
 });
 
 // Stryker's header reads activeMutant as each instrumented file loads, and sets it from the environment.
-test('a read of the active mutant marks the worker instrumented, and a write does not', () => {
+it('a read of the active mutant marks the worker instrumented, and a write does not', () => {
   const { ns } = worker({ perTest: false });
 
   ns.activeMutant = '5';
@@ -273,14 +274,14 @@ test('a read of the active mutant marks the worker instrumented, and a write doe
   assert.equal(ns.instrumented, true);
 });
 
-test('the active mutant is left for the instrumented code to read from the environment', () => {
+it('the active mutant is left for the instrumented code to read from the environment', () => {
   const { ns } = worker({ perTest: true, hitLimit: 10 });
 
   assert.equal(ns.activeMutant, undefined);
   assert.equal(Object.keys(ns).includes('activeMutant'), false);
 });
 
-test('per-test coverage names the test running at the time, and none between tests', () => {
+it('per-test coverage names the test running at the time, and none between tests', () => {
   let running: string | undefined = 'test-a';
   const { ns } = worker({ perTest: true }, { testId: () => running });
 
@@ -291,13 +292,13 @@ test('per-test coverage names the test running at the time, and none between tes
   assert.equal(ns.currentTestId, undefined);
 });
 
-test('without per-test coverage no test id is set', () => {
+it('without per-test coverage no test id is set', () => {
   const { ns } = worker({ perTest: false }, { testId: () => 'test-a' });
 
   assert.equal(ns.currentTestId, undefined);
 });
 
-test('with a hit limit the worker counts hits from zero and writes the count at exit', () => {
+it('with a hit limit the worker counts hits from zero and writes the count at exit', () => {
   const { ns, lines, exit } = worker({ perTest: false, hitLimit: 10 });
 
   assert.equal(ns.hitLimit, 10);
@@ -312,7 +313,7 @@ test('with a hit limit the worker counts hits from zero and writes the count at 
   );
 });
 
-test('a worker past its hit limit writes its count at once, and not again at exit', () => {
+it('a worker past its hit limit writes its count at once, and not again at exit', () => {
   const { ns, lines, exit } = worker({ perTest: false, hitLimit: 10 });
 
   ns.hitCount = 10;
@@ -332,21 +333,26 @@ test('a worker past its hit limit writes its count at once, and not again at exi
   assert.equal(lines.length, 1);
 });
 
-test('a write that fails at exit does not throw out of the exit listener', () => {
+it('a write that fails at exit does not throw out of the exit listener', () => {
+  const written: string[] = [];
   const { ns, exit } = worker(
     { perTest: false },
     {
-      write: () => {
+      write: (line) => {
+        written.push(line);
+
         throw codedError('ENOENT');
       },
     },
   );
   ns.mutantCoverage = { static: { '1': 1 }, perTest: {} };
 
-  assert.doesNotThrow(exit);
+  exit();
+
+  assert.equal(written.length, 1);
 });
 
-test('without a hit limit the worker counts no hits', () => {
+it('without a hit limit the worker counts no hits', () => {
   const { ns } = worker({ perTest: true });
 
   assert.equal(ns.hitCount, undefined);
@@ -363,20 +369,18 @@ function installed(
   return fakeInstall(hook.muirSirynPlaywrightInstall, t, settings, options);
 }
 
-test('install creates the worker snapshot file at once', (t) => {
+it('install creates the worker snapshot file at once', (t) => {
   assert.equal(installed(t, { perTest: false }).read(), '');
 });
 
-test('each install names its snapshot file by the worker pid and a random part', (t) => {
+it('each install names its snapshot file by the worker pid and a random part', (t) => {
   const name = /^worker-(\d+)-([0-9a-f-]{36})\.ndjson$/;
   const parts = [
     installed(t, { perTest: false }),
     installed(t, { perTest: false }),
   ].map((hooked) => {
     const [file] = hooked.files();
-    const match = name.exec(file ?? '');
-    assert.ok(match, file);
-    const [, pid, random] = match;
+    const [, pid, random] = name.exec(file ?? '') ?? [];
 
     return { pid, random };
   });
@@ -385,10 +389,15 @@ test('each install names its snapshot file by the worker pid and a random part',
     parts.map(({ pid }) => pid),
     [String(process.pid), String(process.pid)],
   );
-  assert.equal(new Set(parts.map(({ random }) => random)).size, 2);
+  assert.equal(
+    new Set(
+      parts.flatMap(({ random }) => (random === undefined ? [] : [random])),
+    ).size,
+    2,
+  );
 });
 
-test("install counts the worker's own hits in its namespace and writes them past the limit", (t) => {
+it("install counts the worker's own hits in its namespace and writes them past the limit", (t) => {
   const hooked = installed(t, { perTest: false, hitLimit: 2 });
 
   hooked.namespace().hitCount = 3;
@@ -396,7 +405,7 @@ test("install counts the worker's own hits in its namespace and writes them past
   assert.equal(hooked.read(), '{"hitCount":3,"outlivedItsTest":false}\n');
 });
 
-test("install keeps a namespace the worker's instrumented code made first", (t) => {
+it("install keeps a namespace the worker's instrumented code made first", (t) => {
   const first: MuirSirynPlaywrightStrykerNamespace = {
     mutantCoverage: { static: {}, perTest: {} },
   };
@@ -416,7 +425,7 @@ test("install keeps a namespace the worker's instrumented code made first", (t) 
   assert.equal(first.currentTestId, 't1');
 });
 
-test('install replaces a namespace that is null with its own', (t) => {
+it('install replaces a namespace that is null with its own', (t) => {
   const hooked = installed(
     t,
     { perTest: true },
@@ -432,7 +441,7 @@ test('install replaces a namespace that is null with its own', (t) => {
   assert.equal(hooked.namespace().currentTestId, 't1');
 });
 
-test('a frame whose namespace is null holds nothing to read', async (t) => {
+it('a frame whose namespace is null holds nothing to read', async (t) => {
   const hooked = installed(t, { perTest: false });
   const created = await hooked.context();
   created.open(
@@ -449,7 +458,7 @@ test('a frame whose namespace is null holds nothing to read', async (t) => {
   assert.equal(hooked.read(), '');
 });
 
-test("the worker's namespace names the running Playwright test, and none between tests", (t) => {
+it("the worker's namespace names the running Playwright test, and none between tests", (t) => {
   const hooked = installed(t, { perTest: true });
 
   hooked.setTest('t1');
@@ -461,7 +470,7 @@ test("the worker's namespace names the running Playwright test, and none between
   assert.equal(hooked.namespace().currentTestId, undefined);
 });
 
-test("the worker's namespace names the test in its beforeEach and afterEach hooks", (t) => {
+it("the worker's namespace names the test in its beforeEach and afterEach hooks", (t) => {
   const hooked = installed(t, { perTest: true });
 
   hooked.setTest('t1', { type: 'beforeEach' });
@@ -473,7 +482,7 @@ test("the worker's namespace names the test in its beforeEach and afterEach hook
   assert.equal(hooked.namespace().currentTestId, 't1');
 });
 
-test("the worker's namespace names no test in a beforeAll or afterAll hook, a fixture, or an unknown slot", (t) => {
+it("the worker's namespace names no test in a beforeAll or afterAll hook, a fixture, or an unknown slot", (t) => {
   const hooked = installed(t, { perTest: true });
   const shared: Runnable[] = [
     { type: 'beforeAll' },
@@ -483,28 +492,27 @@ test("the worker's namespace names no test in a beforeAll or afterAll hook, a fi
     { type: 'teardown' },
   ];
 
-  shared.forEach((runs) => {
-    hooked.setTest('t1', runs);
+  assert.deepEqual(
+    shared.map((runs) => {
+      hooked.setTest('t1', runs);
 
-    assert.equal(
-      hooked.namespace().currentTestId,
-      undefined,
-      JSON.stringify(runs),
-    );
-  });
+      return [JSON.stringify(runs), hooked.namespace().currentTestId];
+    }),
+    shared.map((runs) => [JSON.stringify(runs), undefined]),
+  );
 });
 
 const running = {
   _timeoutManager: { _running: { runnable: { type: 'test' } } },
 };
 
-const refusedInfos = [
+const refusedInfos: readonly (readonly [string, unknown])[] = [
   ['is no object', null],
   ['has no string testId', { ...running, testId: 1 }],
-] as const;
+];
 
 refusedInfos.forEach(([title, info]) => {
-  test(`the worker hook refuses a test.info() that ${title}`, (t) => {
+  it(`the worker hook refuses a test.info() that ${title}`, (t) => {
     const hooked = installed(t, { perTest: true }, { info: () => info });
 
     assert.throws(() => hooked.namespace().currentTestId, {
@@ -514,11 +522,13 @@ refusedInfos.forEach(([title, info]) => {
   });
 });
 
-test('at exit the worker writes its Node coverage to its snapshot file', (t) => {
+it('at exit the worker writes its Node coverage to its snapshot file', (t) => {
   const hooked = installed(t, { perTest: false });
   hooked.namespace().mutantCoverage = { static: { '1': 1 }, perTest: {} };
 
-  hooked.exitListeners.forEach((exit) => exit(0));
+  hooked.exitListeners.forEach((exit) => {
+    exit(0);
+  });
 
   assert.deepEqual(hooked.lines(), [
     {
@@ -528,7 +538,7 @@ test('at exit the worker writes its Node coverage to its snapshot file', (t) => 
   ]);
 });
 
-test('every new context gets the init script with the namespace, mutant, test and hit limit', async (t) => {
+it('every new context gets the init script with the namespace, mutant, test and hit limit', async (t) => {
   const hooked = installed(
     t,
     { perTest: true, hitLimit: 9 },
@@ -546,7 +556,7 @@ test('every new context gets the init script with the namespace, mutant, test an
   ]);
 });
 
-test('without per-test coverage the init script names no test, and no mutant outside a mutant run', async (t) => {
+it('without per-test coverage the init script names no test, and no mutant outside a mutant run', async (t) => {
   const hooked = installed(t, { perTest: false });
   hooked.setTest('t1');
 
@@ -566,7 +576,7 @@ test('without per-test coverage the init script names no test, and no mutant out
 });
 
 // The page scripts' own header reads the active mutant, which must not mark the page instrumented.
-test("every new context also gets Stryker's page scripts, before the init script", async (t) => {
+it("every new context also gets Stryker's page scripts, before the init script", async (t) => {
   const hooked = installed(t, { perTest: false, pageScripts: 'h();' });
 
   const { scripts } = await hooked.context();
@@ -577,7 +587,7 @@ test("every new context also gets Stryker's page scripts, before the init script
   );
 });
 
-test('a closing context writes what each frame of each page holds, as one line per frame', async (t) => {
+it('a closing context writes what each frame of each page holds, as one line per frame', async (t) => {
   const hooked = installed(t, { perTest: true });
   hooked.setTest('t1');
   hooked.namespace().mutantCoverage = {
@@ -606,7 +616,7 @@ test('a closing context writes what each frame of each page holds, as one line p
   );
 });
 
-test('a closing context writes that a frame loaded instrumented code, though it reached no mutant', async (t) => {
+it('a closing context writes that a frame loaded instrumented code, though it reached no mutant', async (t) => {
   const hooked = installed(t, { perTest: false });
   hooked.namespace().instrumented = true;
   const created = await hooked.context();
@@ -619,7 +629,7 @@ test('a closing context writes that a frame loaded instrumented code, though it 
   ]);
 });
 
-test('a context closes into the snapshot file once', async (t) => {
+it('a context closes into the snapshot file once', async (t) => {
   const hooked = installed(t, { perTest: false });
   hooked.namespace().hitCount = 1;
   const created = await hooked.context();
@@ -633,15 +643,15 @@ test('a context closes into the snapshot file once', async (t) => {
   assert.equal(hooked.lines().length, 1);
 });
 
-test('a context the hook never saw created writes nothing', async (t) => {
+it('a context the hook never saw created writes nothing', async (t) => {
   const hooked = installed(t, { perTest: false });
   hooked.namespace().hitCount = 1;
   const unseen: MuirSirynPlaywrightHookedContext = {
     pages: () => [hooked.page().page],
     browser: () => null,
     on: () => undefined,
-    addInitScript: async () => undefined,
-    route: async () => undefined,
+    addInitScript: () => Promise.resolve(),
+    route: () => Promise.resolve(),
   };
 
   await hooked.hooks.runBeforeCloseBrowserContext?.(unseen);
@@ -649,7 +659,7 @@ test('a context the hook never saw created writes nothing', async (t) => {
   assert.equal(hooked.read(), '');
 });
 
-test('a context with no instrumented frame writes nothing', async (t) => {
+it('a context with no instrumented frame writes nothing', async (t) => {
   const hooked = installed(t, { perTest: false });
   const created = await hooked.context();
   created.open(
@@ -661,7 +671,7 @@ test('a context with no instrumented frame writes nothing', async (t) => {
   assert.equal(hooked.read(), '');
 });
 
-test('per-test coverage of a context that outlived its test, or began outside one, counts as shared', async (t) => {
+it('per-test coverage of a context that outlived its test, or began outside one, counts as shared', async (t) => {
   const hooked = installed(t, { perTest: true });
   hooked.namespace().hitCount = 1;
   hooked.setTest('t1');
@@ -670,9 +680,9 @@ test('per-test coverage of a context that outlived its test, or began outside on
   hooked.setTest(undefined);
   const noTest = await hooked.context();
 
-  [sameTest, laterTest, noTest].forEach((created) =>
-    created.open(hooked.page().page),
-  );
+  [sameTest, laterTest, noTest].forEach((created) => {
+    created.open(hooked.page().page);
+  });
 
   hooked.setTest('t1');
   await sameTest.close();
@@ -687,12 +697,14 @@ test('per-test coverage of a context that outlived its test, or began outside on
   );
 });
 
-test('a context a beforeAll or afterAll hook opens and closes counts as shared, and its pages name no test', async (t) => {
+it('a context a beforeAll or afterAll hook opens and closes counts as shared, and its pages name no test', async (t) => {
   const hooked = installed(t, { perTest: true });
   hooked.namespace().hitCount = 1;
   const created: Awaited<ReturnType<typeof hooked.context>>[] = [];
 
-  for (const type of ['beforeAll', 'afterAll'] as const) {
+  const hookTypes: Runnable['type'][] = ['beforeAll', 'afterAll'];
+
+  for (const type of hookTypes) {
     hooked.setTest('t1', { type });
     const opened = await hooked.context();
     opened.open(hooked.page().page);
@@ -712,7 +724,7 @@ test('a context a beforeAll or afterAll hook opens and closes counts as shared, 
   );
 });
 
-test("a context a test's own fixture opens belongs to that test", async (t) => {
+it("a context a test's own fixture opens belongs to that test", async (t) => {
   const hooked = installed(t, { perTest: true });
   hooked.namespace().hitCount = 1;
   hooked.setTest('t1', { type: 'test', fixture: { title: 'context' } });
@@ -730,7 +742,7 @@ test("a context a test's own fixture opens belongs to that test", async (t) => {
   );
 });
 
-test('a context that began outside a test and closes inside one counts as shared', async (t) => {
+it('a context that began outside a test and closes inside one counts as shared', async (t) => {
   const hooked = installed(t, { perTest: true });
   hooked.namespace().hitCount = 1;
   const created = await hooked.context();
@@ -745,7 +757,7 @@ test('a context that began outside a test and closes inside one counts as shared
   );
 });
 
-test('without per-test coverage no context counts as shared', async (t) => {
+it('without per-test coverage no context counts as shared', async (t) => {
   const hooked = installed(t, { perTest: false });
   hooked.namespace().hitCount = 1;
   hooked.setTest('t1');
@@ -761,7 +773,7 @@ test('without per-test coverage no context counts as shared', async (t) => {
   );
 });
 
-test('a page closed before its context is read first, once, and closes with its options', async (t) => {
+it('a page closed before its context is read first, once, and closes with its options', async (t) => {
   const hooked = installed(t, { perTest: false });
   hooked.namespace().hitCount = 1;
   const created = await hooked.context();
@@ -779,15 +791,16 @@ test('a page closed before its context is read first, once, and closes with its 
   );
 });
 
-test('a closing browser first collects every context it holds, and is patched once', async (t) => {
+it('a closing browser first collects every context it holds, and is patched once', async (t) => {
   const hooked = installed(t, { perTest: false });
   hooked.namespace().hitCount = 1;
   const owner = hooked.browser();
   const first = await hooked.context(owner);
-  const patched = owner.browser.close;
+  const closeOf = (): unknown => Reflect.get(owner.browser, 'close');
+  const patched = closeOf();
   const second = await hooked.context(owner);
 
-  assert.equal(owner.browser.close, patched);
+  assert.equal(closeOf(), patched);
 
   first.open(hooked.page().page);
   second.open(hooked.page().page);
@@ -799,14 +812,14 @@ test('a closing browser first collects every context it holds, and is patched on
   assert.equal(hooked.lines().length, 2);
 });
 
-test('a frame that fails to answer is lost unless it was detached', async (t) => {
+it('a frame that fails to answer is lost unless it was detached', async (t) => {
   const hooked = installed(t, { perTest: false });
   const created = await hooked.context();
   const failing = () => Promise.reject(new Error('context closed'));
   created.open(
     hooked.page([
       hooked.frame({ evaluate: failing }),
-      hooked.frame({ evaluate: failing, detached: true }),
+      hooked.frame({ evaluate: failing, gone: true }),
     ]).page,
   );
 
@@ -815,7 +828,7 @@ test('a frame that fails to answer is lost unless it was detached', async (t) =>
   assert.deepEqual(hooked.lines(), [{ lost: true, outlivedItsTest: false }]);
 });
 
-test('a frame that does not answer in time is lost', async (t) => {
+it('a frame that does not answer in time is lost', async (t) => {
   const hooked = installed(t, { perTest: false });
   const created = await hooked.context();
   created.open(
@@ -837,7 +850,7 @@ test('a frame that does not answer in time is lost', async (t) => {
   assert.deepEqual(hooked.lines(), [{ lost: true, outlivedItsTest: false }]);
 });
 
-test('a frame that answers leaves no read timer to hold the worker open', async (t) => {
+it('a frame that answers leaves no read timer to hold the worker open', async (t) => {
   const hooked = installed(t, { perTest: false });
   const created = await hooked.context();
   created.open(hooked.page().page);
@@ -857,8 +870,10 @@ const webServerHosts = ['localhost:4820'];
 function requestContext() {
   const calls: unknown[][] = [];
   const context: MuirSirynPlaywrightHookedRequestContext = {
-    fetch: async (...args) => {
+    fetch: (...args) => {
       calls.push(args);
+
+      return Promise.resolve();
     },
   };
 
@@ -870,20 +885,23 @@ async function routed(
   headers: Record<string, string> = {},
 ) {
   const [route, ...more] = created.routes;
-  assert.ok(route && more.length === 0, 'one route');
+  assert.ok(route, 'one route');
+  assert.deepEqual(more, [], 'one route');
   const fallbacks: unknown[] = [];
 
   await route[1]({
     request: () => ({ headers: () => headers }),
-    fallback: async (options) => {
+    fallback: (options) => {
       fallbacks.push(options);
+
+      return Promise.resolve();
     },
   });
 
   return fallbacks;
 }
 
-test("a test's page requests to a webServer host carry its test id, on top of their own headers", async (t) => {
+it("a test's page requests to a webServer host carry its test id, on top of their own headers", async (t) => {
   const hooked = installed(t, { perTest: true, testIdHosts: webServerHosts });
   hooked.setTest('t1');
   const created = await hooked.context();
@@ -907,7 +925,7 @@ test("a test's page requests to a webServer host carry its test id, on top of th
   ]);
 });
 
-test('a page request carries the id of the test running when it is sent, though its context outlived the test that opened it', async (t) => {
+it('a page request carries the id of the test running when it is sent, though its context outlived the test that opened it', async (t) => {
   const hooked = installed(t, { perTest: true, testIdHosts: webServerHosts });
   hooked.setTest('t1');
   const created = await hooked.context();
@@ -918,7 +936,7 @@ test('a page request carries the id of the test running when it is sent, though 
   ]);
 });
 
-test("a page request sent while Playwright's timeout manager runs nothing carries the id of the test", async (t) => {
+it("a page request sent while Playwright's timeout manager runs nothing carries the id of the test", async (t) => {
   const hooked = installed(
     t,
     { perTest: true, testIdHosts: webServerHosts },
@@ -931,7 +949,7 @@ test("a page request sent while Playwright's timeout manager runs nothing carrie
   ]);
 });
 
-test('page requests carry no test id without per-test coverage or without webServer hosts', async (t) => {
+it('page requests carry no test id without per-test coverage or without webServer hosts', async (t) => {
   const contexts = [
     installed(t, { perTest: false, testIdHosts: webServerHosts }),
     installed(t, { perTest: true }),
@@ -952,7 +970,7 @@ const outsideTests: Parameters<ReturnType<typeof installed>['setTest']>[] = [
   [undefined],
 ];
 
-test('a context opened in a beforeAll hook, or before any test, tags the page requests of the test running, and leaves those outside a test as they are', async (t) => {
+it('a context opened in a beforeAll hook, or before any test, tags the page requests of the test running, and leaves those outside a test as they are', async (t) => {
   const sent = await Promise.all(
     outsideTests.map(async (opening) => {
       const hooked = installed(t, {
@@ -979,7 +997,7 @@ test('a context opened in a beforeAll hook, or before any test, tags the page re
   ]);
 });
 
-test("a test's request fixture sends its test id with a fetch of a relative URL or a webServer URL, keeping the headers it was given", async (t) => {
+it("a test's request fixture sends its test id with a fetch of a relative URL or a webServer URL, keeping the headers it was given", async (t) => {
   const hooked = installed(t, { perTest: true, testIdHosts: webServerHosts });
   hooked.setTest('t1');
   const { context, calls } = requestContext();
@@ -1010,7 +1028,7 @@ test("a test's request fixture sends its test id with a fetch of a relative URL 
   });
 });
 
-test("a test's request fixture sends no test id to a host that is not a webServer's", async (t) => {
+it("a test's request fixture sends no test id to a host that is not a webServer's", async (t) => {
   const hooked = installed(t, { perTest: true, testIdHosts: webServerHosts });
   hooked.setTest('t1');
   const { context, calls } = requestContext();
@@ -1028,7 +1046,7 @@ test("a test's request fixture sends no test id to a host that is not a webServe
   );
 });
 
-test('a request context still sends its test id when code running after the hook wraps its fetch by assignment and by redefinition', async (t) => {
+it('a request context still sends its test id when code running after the hook wraps its fetch by assignment and by redefinition', async (t) => {
   const hooked = installed(t, { perTest: true, testIdHosts: webServerHosts });
   hooked.setTest('t1');
   const { context, calls } = requestContext();
@@ -1050,7 +1068,7 @@ test('a request context still sends its test id when code running after the hook
   ]);
 });
 
-test('a request context that outlives its test sends the id of the test running at each fetch', async (t) => {
+it('a request context that outlives its test sends the id of the test running at each fetch', async (t) => {
   const hooked = installed(t, { perTest: true, testIdHosts: webServerHosts });
   hooked.setTest('t1');
   const { context, calls } = requestContext();
@@ -1064,7 +1082,7 @@ test('a request context that outlives its test sends the id of the test running 
   ]);
 });
 
-test('a request context opened in a beforeAll hook, or before any test, sends the id of the test running at each fetch', async (t) => {
+it('a request context opened in a beforeAll hook, or before any test, sends the id of the test running at each fetch', async (t) => {
   const sent = await Promise.all(
     outsideTests.map(async (opening) => {
       const hooked = installed(t, {
@@ -1088,7 +1106,7 @@ test('a request context opened in a beforeAll hook, or before any test, sends th
   ]);
 });
 
-test('a request context sends no test id with a fetch after its test ended, and keeps the options it was given', async (t) => {
+it('a request context sends no test id with a fetch after its test ended, and keeps the options it was given', async (t) => {
   const hooked = installed(t, { perTest: true, testIdHosts: webServerHosts });
   hooked.setTest('t1');
   const { context, calls } = requestContext();
@@ -1100,7 +1118,7 @@ test('a request context sends no test id with a fetch after its test ended, and 
   assert.deepEqual(calls, [['/teardown', { headers: { a: '1' } }]]);
 });
 
-test('a request context sends no test id without per-test coverage, without webServer hosts, or in a beforeAll hook', async (t) => {
+it('a request context sends no test id without per-test coverage, without webServer hosts, or in a beforeAll hook', async (t) => {
   const settings: Omit<MuirSirynPlaywrightRunSettings, 'outDir'>[] = [
     { perTest: false, testIdHosts: webServerHosts },
     { perTest: true },

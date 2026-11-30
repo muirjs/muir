@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import {
   muirSirynPlaywrightCleanTracesDir,
@@ -28,7 +28,7 @@ const mutant = (replacement: string, fileName = 'unused') => ({
   location,
 });
 
-test('a mutant key uses the report positions, which count lines and columns from 1', () => {
+it('a mutant key uses the report positions, which count lines and columns from 1', () => {
   assert.equal(
     muirSirynPlaywrightMutantKey(
       'src/price-tag.tsx',
@@ -38,7 +38,7 @@ test('a mutant key uses the report positions, which count lines and columns from
   );
 });
 
-test('folder names keep apart mutants that differ only in operators', () => {
+it('folder names keep apart mutants that differ only in operators', () => {
   const less = muirSirynPlaywrightMutantKey(
     'src/price-tag.tsx',
     mutant('compareAtCents < cents'),
@@ -58,7 +58,7 @@ test('folder names keep apart mutants that differ only in operators', () => {
   );
 });
 
-test('folder names keep a key of up to 91 characters whole and trim a longer one in the middle', () => {
+it('folder names keep a key of up to 91 characters whole and trim a longer one in the middle', () => {
   assert.match(
     muirSirynPlaywrightFolderName('x'.repeat(91)),
     /^x{91}-[0-9a-f]{8}$/,
@@ -69,14 +69,14 @@ test('folder names keep a key of up to 91 characters whole and trim a longer one
   );
 });
 
-test('folder names replace each run of unsafe ASCII characters with one dash and keep other characters', () => {
+it('folder names replace each run of unsafe ASCII characters with one dash and keep other characters', () => {
   assert.match(
     muirSirynPlaywrightFolderName('a\u0000b<>c_d.é😀'),
     /^a-b-c-d-é😀-[0-9a-f]{8}$/u,
   );
 });
 
-test('a survivor gets one trace per attempt of every test that ran, and a mutant.json with each status', (t) => {
+it('a survivor gets one trace per attempt of every test that ran, and a mutant.json with each status', (t) => {
   const tmp = tempTree(t, 'muir-traces-test-', {
     'first.zip': 'one',
     'retry.zip': 'two',
@@ -133,7 +133,7 @@ test('a survivor gets one trace per attempt of every test that ran, and a mutant
   );
 });
 
-test('cleaning the traces folder empties one it cleaned before, or an empty one, or creates it, and marks it', (t) => {
+it('cleaning the traces folder empties one it cleaned before, or an empty one, or creates it, and marks it', (t) => {
   const tmp = tempTree(t, 'muir-traces-test-', {
     [`traces/${muirSirynPlaywrightTracesMarker}`]: '',
     'traces/old/mutant.json': '{}',
@@ -156,7 +156,7 @@ test('cleaning the traces folder empties one it cleaned before, or an empty one,
   );
 });
 
-test('cleaning the traces folder refuses a folder it did not clean before, and removes nothing', (t) => {
+it('cleaning the traces folder refuses a folder it did not clean before, and removes nothing', (t) => {
   const tmp = tempTree(t, 'muir-traces-test-', { 'src/index.ts': '' });
   const dir = path.join(tmp, 'src');
 
@@ -174,7 +174,7 @@ test('cleaning the traces folder refuses a folder it did not clean before, and r
   assert.deepEqual(fs.readdirSync(dir), ['index.ts']);
 });
 
-test('the runner reads the traces folder and project root that the reporter passed, not its own sandbox', () => {
+it('the runner reads the traces folder and project root that the reporter passed, not its own sandbox', () => {
   const env = {
     [muirSirynPlaywrightTracesDirEnv]: 'D:/p/reports/traces',
     [muirSirynPlaywrightProjectRootEnv]: 'D:/p',
@@ -186,7 +186,7 @@ test('the runner reads the traces folder and project root that the reporter pass
   });
 });
 
-test('a report file name is relative to the project root, with forward slashes', () => {
+it('a report file name is relative to the project root, with forward slashes', () => {
   assert.equal(
     muirSirynPlaywrightReportFileName(
       path.join('D:/p', 'apps', 'demo', 'src', 'app.tsx'),
@@ -196,11 +196,11 @@ test('a report file name is relative to the project root, with forward slashes',
   );
 });
 
-test('without survivorTraces the runner reads no traces target', () => {
+it('without survivorTraces the runner reads no traces target', () => {
   assert.equal(muirSirynPlaywrightReadTracesTarget(undefined, {}), undefined);
 });
 
-test('with survivorTraces and no muir-siryn-playwright-traces reporter the runner stops', () => {
+it('with survivorTraces and no muir-siryn-playwright-traces reporter the runner stops', () => {
   assert.throws(
     () => muirSirynPlaywrightReadTracesTarget('reports/traces', {}),
     /muir-siryn-playwright-traces reporter is not in reporters\. Add it: it empties the traces folder/,

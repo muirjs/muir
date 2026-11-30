@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { type TestContext, test } from 'node:test';
+import { it, type TestContext } from 'node:test';
 
 import {
   muirSirynPlaywrightCreateTempRoot,
@@ -33,11 +33,11 @@ function directory(uid: number) {
   return () => ({ uid, isDirectory: () => true });
 }
 
-test('a root name gives the pid of the runner that made it', () => {
+it('a root name gives the pid of the runner that made it', () => {
   assert.equal(muirSirynPlaywrightRootPid('muir-playwright-4242-a1B2c3'), 4242);
 });
 
-test('names of the old scheme and other folders give no pid', () => {
+it('names of the old scheme and other folders give no pid', () => {
   assert.equal(muirSirynPlaywrightRootPid('stryker-pw-0-a1B2c3'), undefined);
   assert.equal(
     muirSirynPlaywrightRootPid('muir-playwright-abc-a1B2c3'),
@@ -56,7 +56,7 @@ test('names of the old scheme and other folders give no pid', () => {
   );
 });
 
-test('a name gives a pid only in the shape mkdtemp makes, six letters or digits after the pid', () => {
+it('a name gives a pid only in the shape mkdtemp makes, six letters or digits after the pid', () => {
   assert.equal(muirSirynPlaywrightRootPid('muir-playwright-42-AZaz09'), 42);
   assert.equal(
     muirSirynPlaywrightRootPid('muir-playwright-2024-reports'),
@@ -76,7 +76,7 @@ test('a name gives a pid only in the shape mkdtemp makes, six letters or digits 
   );
 });
 
-test('a pid too large to be a safe integer is no pid', () => {
+it('a pid too large to be a safe integer is no pid', () => {
   assert.equal(
     muirSirynPlaywrightRootPid('muir-playwright-9007199254740991-a1B2c3'),
     2 ** 53 - 1,
@@ -91,7 +91,7 @@ test('a pid too large to be a safe integer is no pid', () => {
   );
 });
 
-test('on Linux the namespace token is the inode of the pid namespace and the host name', () => {
+it('on Linux the namespace token is the inode of the pid namespace and the host name', () => {
   const files: string[] = [];
   const token = muirSirynPlaywrightNamespaceToken(
     (file) => {
@@ -107,7 +107,7 @@ test('on Linux the namespace token is the inode of the pid namespace and the hos
   assert.deepEqual(files, ['/proc/self/ns/pid']);
 });
 
-test("on Linux without /proc the namespace token is this runner's own, so no other runner matches it", () => {
+it("on Linux without /proc the namespace token is this runner's own, so no other runner matches it", () => {
   assert.equal(
     muirSirynPlaywrightNamespaceToken(
       () => {
@@ -121,11 +121,12 @@ test("on Linux without /proc the namespace token is this runner's own, so no oth
   );
 });
 
-test('outside Linux the namespace token is the host name, and /proc is not looked up', () => {
+it('outside Linux the namespace token is the host name, and /proc is not looked up', () => {
   const files: string[] = [];
+  const platforms: NodeJS.Platform[] = ['win32', 'darwin'];
 
-  (['win32', 'darwin'] as const).forEach((platform) => {
-    assert.equal(
+  assert.deepEqual(
+    platforms.map((platform) =>
       muirSirynPlaywrightNamespaceToken(
         (file) => {
           files.push(file);
@@ -135,14 +136,13 @@ test('outside Linux the namespace token is the host name, and /proc is not looke
         'dev-box',
         platform,
       ),
-      'dev-box',
-    );
-  });
-
+    ),
+    ['dev-box', 'dev-box'],
+  );
   assert.deepEqual(files, []);
 });
 
-test('the namespace token of this process names its pid namespace where there is one, and this host', () => {
+it('the namespace token of this process names its pid namespace where there is one, and this host', () => {
   const ns = '/proc/self/ns/pid';
 
   assert.equal(
@@ -153,45 +153,47 @@ test('the namespace token of this process names its pid namespace where there is
   );
 });
 
-test('a process that answers signal 0 runs', () => {
+it('a process that answers signal 0 runs', () => {
   assert.equal(
     muirSirynPlaywrightIsRunning(1, () => undefined),
     true,
   );
 });
 
-test('a process that does not exist is not running', () => {
+it('a process that does not exist is not running', () => {
   assert.equal(muirSirynPlaywrightIsRunning(1, killError('ESRCH')), false);
 });
 
-test('a process this user may not signal still runs', () => {
+it('a process this user may not signal still runs', () => {
   assert.equal(muirSirynPlaywrightIsRunning(1, killError('EPERM')), true);
 });
 
-test('a kill that throws no error object leaves the process counted as not running', () => {
+it('a kill that throws no error object leaves the process counted as not running', () => {
   assert.equal(
     muirSirynPlaywrightIsRunning(1, () => {
-      throw null;
+      const notAnError: unknown = null;
+
+      throw notAnError;
     }),
     false,
   );
 });
 
-test('a real directory with this user as owner is ours', () => {
+it('a real directory with this user as owner is ours', () => {
   assert.equal(
     muirSirynPlaywrightIsOwnDir('d', { getuid: () => 501 }, directory(501)),
     true,
   );
 });
 
-test("another user's directory is not ours", () => {
+it("another user's directory is not ours", () => {
   assert.equal(
     muirSirynPlaywrightIsOwnDir('d', { getuid: () => 501 }, directory(0)),
     false,
   );
 });
 
-test('a link or a file is not our directory, even on Windows', () => {
+it('a link or a file is not our directory, even on Windows', () => {
   const link = () => ({ uid: 0, isDirectory: () => false });
 
   assert.equal(
@@ -201,11 +203,11 @@ test('a link or a file is not our directory, even on Windows', () => {
   assert.equal(muirSirynPlaywrightIsOwnDir('d', {}, link), false);
 });
 
-test('on Windows, which has no uids, every real directory counts as ours', () => {
+it('on Windows, which has no uids, every real directory counts as ours', () => {
   assert.equal(muirSirynPlaywrightIsOwnDir('d', {}, directory(-1)), true);
 });
 
-test('a folder that vanished is not ours', () => {
+it('a folder that vanished is not ours', () => {
   assert.equal(
     muirSirynPlaywrightIsOwnDir('d', {}, () => {
       throw codedError('ENOENT');
@@ -236,7 +238,7 @@ function tmpWith(t: TestContext, names: string[]) {
   };
 }
 
-test('a dead root is removed only when its owner marker holds the token of this runner', (t) => {
+it('a dead root is removed only when its owner marker holds the token of this runner', (t) => {
   const { tmp, removed, remove } = tmpWith(t, [
     'muir-playwright-100-ours00',
     'muir-playwright-101-theirs',
@@ -269,7 +271,7 @@ test('a dead root is removed only when its owner marker holds the token of this 
   assert.deepEqual(removed, ['muir-playwright-100-ours00']);
 });
 
-test('only the roots of dead runners of this user are removed, and named', (t) => {
+it('only the roots of dead runners of this user are removed, and named', (t) => {
   const { tmp, removed, remove } = tmpWith(t, [
     'muir-playwright-100-dead00',
     'muir-playwright-200-live00',
@@ -291,7 +293,7 @@ test('only the roots of dead runners of this user are removed, and named', (t) =
   assert.deepEqual(removed, ['muir-playwright-100-dead00']);
 });
 
-test('a root that cannot be removed now is skipped without an error', (t) => {
+it('a root that cannot be removed now is skipped without an error', (t) => {
   const { tmp } = tmpWith(t, [
     'muir-playwright-100-aaaaaa',
     'muir-playwright-101-bbbbbb',
@@ -312,7 +314,7 @@ test('a root that cannot be removed now is skipped without an error', (t) => {
   assert.deepEqual(result, ['muir-playwright-101-bbbbbb']);
 });
 
-test('a new root is named after the pid of the runner that owns it', (t) => {
+it('a new root is named after the pid of the runner that owns it', (t) => {
   const tmp = tempTree(t, 'temp-root-test-');
 
   const root = muirSirynPlaywrightCreateTempRoot(tmp, 4242, ownerToken);
@@ -336,7 +338,7 @@ test('a new root is named after the pid of the runner that owns it', (t) => {
   assert.equal(existsSync(root.dir), false);
 });
 
-test('a root whose owner file cannot be written is removed, and the write error is thrown', (t) => {
+it('a root whose owner file cannot be written is removed, and the write error is thrown', (t) => {
   const tmp = tempTree(t, 'temp-root-test-');
   const full = codedError('ENOSPC');
 

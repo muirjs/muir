@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import type { schema } from '@stryker-mutator/api/core';
 
@@ -42,8 +42,12 @@ function report(
   };
 }
 
-test('a survivor without a trace folder says its result has no trace from this run, and other mutants stay as they are', () => {
-  const killed = { id: '2', status: 'Killed', replacement: 'a > b' } as const;
+it('a survivor without a trace folder says its result has no trace from this run, and other mutants stay as they are', () => {
+  const killed: Pick<schema.MutantResult, 'id' | 'status' | 'replacement'> = {
+    id: '2',
+    status: 'Killed',
+    replacement: 'a > b',
+  };
 
   const described = muirSirynPlaywrightDescribeSurvivors(
     report({ id: '1', status: 'Survived', replacement: 'a < b' }, killed),
@@ -66,7 +70,7 @@ test('a survivor without a trace folder says its result has no trace from this r
   });
 });
 
-test('a survivor with a trace folder lists one show-trace command per attempt, marking retries, and its recheck command', () => {
+it('a survivor with a trace folder lists one show-trace command per attempt, marking retries, and its recheck command', () => {
   const dir = path.join(
     'D:/p/reports/muir-siryn-playwright-traces',
     'src-price-tag-tsx-9-7-9-30-EqualityOperator-a-b-1234abcd',
@@ -121,7 +125,7 @@ test('a survivor with a trace folder lists one show-trace command per attempt, m
   );
 });
 
-test('trace folders are read back by the key the report uses, from what the runner wrote', (t) => {
+it('trace folders are read back by the key the report uses, from what the runner wrote', (t) => {
   const project = tempTree(t, 'muir-traces-index-', { 'trace.zip': '' });
   const tracesDir = path.join(project, 'traces');
   const dir = muirSirynPlaywrightCopySurvivorTraces(
@@ -170,7 +174,7 @@ test('trace folders are read back by the key the report uses, from what the runn
   assert.deepEqual(unreadable, []);
 });
 
-test('a trace folder without a valid mutant.json is reported, not trusted', (t) => {
+it('a trace folder without a valid mutant.json is reported, not trusted', (t) => {
   const broken = {
     'key-not-text': '{"key": 3, "tests": []}',
     'trace-not-text':
@@ -208,7 +212,7 @@ test('a trace folder without a valid mutant.json is reported, not trusted', (t) 
   );
 });
 
-test('a survivor lists a test that recorded no trace', () => {
+it('a survivor lists a test that recorded no trace', () => {
   const folders = new Map([
     [
       'src/price-tag.tsx@9:7-9:30\nEqualityOperator: a < b',
@@ -243,7 +247,7 @@ test('a survivor lists a test that recorded no trace', () => {
   );
 });
 
-test('the recheck command names no config file when the report has none', () => {
+it('the recheck command names no config file when the report has none', () => {
   const described = muirSirynPlaywrightDescribeSurvivors(
     {
       ...report({ id: '1', status: 'Survived', replacement: 'a < b' }),
@@ -260,7 +264,7 @@ test('the recheck command names no config file when the report has none', () => 
   );
 });
 
-test("the index page is Stryker's report app with the traced-run title, and the report cannot close its script tag", () => {
+it("the index page is Stryker's report app with the traced-run title, and the report cannot close its script tag", () => {
   const html = muirSirynPlaywrightIndexHtml(
     report({ id: '1', status: 'Survived', replacement: '"</script><b>"' }),
     'customElements.define("mutation-test-report-app", class extends HTMLElement {});',

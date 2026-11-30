@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import {
   muirSirynPlaywrightInstrumentationOf,
@@ -14,6 +14,7 @@ import {
   muirSirynPlaywrightWorkerEntry,
 } from '../src/playwright-internals.ts';
 import { muirSirynPlaywrightMoveWebServers } from '../src/server-ports.ts';
+import { thrownMessage } from './support/doubles.ts';
 
 const src = new URL('../src/', import.meta.url);
 const noServer = {
@@ -39,7 +40,7 @@ function fakeModules(
   Object.assign(
     TestRunner.prototype,
     Object.fromEntries(
-      methods.map((method) => [method, async () => answers[method]]),
+      methods.map((method) => [method, () => Promise.resolve(answers[method])]),
     ),
   );
 
@@ -55,12 +56,12 @@ function fakeModules(
       configLoader: { resolveConfigLocation: () => ({}) },
     },
     coreBundle: {
-      utils: { isURLAvailable: async () => true },
+      utils: { isURLAvailable: () => Promise.resolve(true) },
     },
   };
 }
 
-test('the runner supports Playwright 1.63 and later 1.x releases', () => {
+it('the runner supports Playwright 1.63 and later 1.x releases', () => {
   assert.equal(muirSirynPlaywrightSupportsPlaywright('1.62.9'), false);
   assert.equal(muirSirynPlaywrightSupportsPlaywright('1.63.0'), true);
   assert.equal(muirSirynPlaywrightSupportsPlaywright('1.99.0'), true);
@@ -69,7 +70,7 @@ test('the runner supports Playwright 1.63 and later 1.x releases', () => {
   assert.equal(muirSirynPlaywrightSupportsPlaywright('1'), false);
 });
 
-test("Playwright's version is read from its package.json, and one that is no string fails loudly", () => {
+it("Playwright's version is read from its package.json, and one that is no string fails loudly", () => {
   const requireManifest =
     (manifest: unknown) =>
     (id: string): unknown => {
@@ -82,15 +83,22 @@ test("Playwright's version is read from its package.json, and one that is no str
     muirSirynPlaywrightVersion(requireManifest({ version: '1.64.1' })),
     '1.64.1',
   );
-  [{ version: 1 }, {}, null].forEach((manifest) => {
-    assert.throws(() => muirSirynPlaywrightVersion(requireManifest(manifest)), {
-      message:
+  const malformed = [{ version: 1 }, {}, null];
+
+  assert.deepEqual(
+    malformed.map((manifest) =>
+      thrownMessage(() =>
+        muirSirynPlaywrightVersion(requireManifest(manifest)),
+      ),
+    ),
+    malformed.map(
+      () =>
         'Playwright changed the internals this runner calls (playwright/package.json with a string version).',
-    });
-  });
+    ),
+  );
 });
 
-test("the worker entry is Playwright's workerProcessEntry.js, by either path separator", () => {
+it("the worker entry is Playwright's workerProcessEntry.js, by either path separator", () => {
   assert.equal(
     muirSirynPlaywrightWorkerEntry.test(
       '/app/node_modules/playwright/lib/worker/workerProcessEntry.js',
@@ -111,14 +119,14 @@ test("the worker entry is Playwright's workerProcessEntry.js, by either path sep
   );
 });
 
-test('the probe accepts the internals the runner calls', () => {
+it('the probe accepts the internals the runner calls', () => {
   const playwright = muirSirynPlaywrightProbeInternals('1.63.0', fakeModules());
 
   assert.equal(playwright.version, '1.63.0');
   assert.equal(typeof playwright.createTestRunner, 'function');
 });
 
-test('the probe names every internal when one is missing', () => {
+it('the probe names every internal when one is missing', () => {
   const missingMethod = fakeModules(
     muirSirynPlaywrightTestRunnerMethods.filter(
       (method) => method !== 'stopTests',
@@ -142,48 +150,62 @@ test('the probe names every internal when one is missing', () => {
     };
   };
 
-  [
+  const messages = [
     missingMethod,
     missingLoader,
     missingUtil,
     missingRunner,
     missingProjectUtil('filterProjects'),
     missingProjectUtil('buildProjectsClosure'),
-  ].forEach((modules) => {
-    assert.throws(() => muirSirynPlaywrightProbeInternals('1.99.0', modules), {
-      message:
-        /^Playwright 1\.99\.0 changed the internals this runner calls \(playwright\/lib\/runner TestRunner with initialize, .*stopTests, and projectUtils filterProjects and buildProjectsClosure; playwright\/lib\/common configLoader; playwright-core coreBundle isURLAvailable\)\.$/,
-    });
-  });
+  ].map((modules) =>
+    thrownMessage(() => muirSirynPlaywrightProbeInternals('1.99.0', modules)),
+  );
+
+  assert.deepEqual(
+    messages.filter(
+      (message) =>
+        !/^Playwright 1\.99\.0 changed the internals this runner calls \(playwright\/lib\/runner TestRunner with initialize, .*stopTests, and projectUtils filterProjects and buildProjectsClosure; playwright\/lib\/common configLoader; playwright-core coreBundle isURLAvailable\)\.$/.test(
+          message ?? '',
+        ),
+    ),
+    [],
+  );
 });
 
-test('the probe names every internal when a module or a step on the path to an internal is not an object', () => {
+it('the probe names every internal when a module or a step on the path to an internal is not an object', () => {
   const arrowRunner = () => undefined;
 
-  [
+  const messages = [
     { ...fakeModules(), runner: undefined },
     { ...fakeModules(), common: undefined },
     { ...fakeModules(), coreBundle: undefined },
     { ...fakeModules(), coreBundle: {} },
     { ...fakeModules(), runner: { testRunner: { TestRunner: arrowRunner } } },
-  ].forEach((modules) => {
-    assert.throws(() => muirSirynPlaywrightProbeInternals('1.99.0', modules), {
-      message:
-        /^Playwright 1\.99\.0 changed the internals this runner calls \(playwright\/lib\/runner TestRunner with initialize, /,
-    });
-  });
+  ].map((modules) =>
+    thrownMessage(() => muirSirynPlaywrightProbeInternals('1.99.0', modules)),
+  );
+
+  assert.deepEqual(
+    messages.filter(
+      (message) =>
+        !/^Playwright 1\.99\.0 changed the internals this runner calls \(playwright\/lib\/runner TestRunner with initialize, /.test(
+          message ?? '',
+        ),
+    ),
+    [],
+  );
 });
 
-test("the probe's URL check passes the URL and the HTTPS flag on, and counts only true as available", async () => {
+it("the probe's URL check passes the URL and the HTTPS flag on, and counts only true as available", async () => {
   const calls: unknown[][] = [];
   const answering = (answer: unknown) => ({
     ...fakeModules(),
     coreBundle: {
       utils: {
-        isURLAvailable: async (...args: unknown[]) => {
+        isURLAvailable: (...args: unknown[]) => {
           calls.push(args);
 
-          return answer;
+          return Promise.resolve(answer);
         },
       },
     },
@@ -225,7 +247,7 @@ function statusCalls(runner: Awaited<ReturnType<typeof testRunnerAnswering>>) {
   };
 }
 
-test('the test runner resolves loadConfig to the project and web server fields the runner reads', async () => {
+it('the test runner resolves loadConfig to the project and web server fields the runner reads', async () => {
   const runner = await testRunnerAnswering({
     loadConfig: {
       projects: [
@@ -288,7 +310,7 @@ test('the test runner resolves loadConfig to the project and web server fields t
   });
 });
 
-test("the test runner reads each project's use.baseURL", async () => {
+it("the test runner reads each project's use.baseURL", async () => {
   const runner = await testRunnerAnswering({
     loadConfig: {
       projects: [
@@ -315,7 +337,7 @@ test("the test runner reads each project's use.baseURL", async () => {
   );
 });
 
-test('a use.baseURL that is no string counts as unset', async () => {
+it('a use.baseURL that is no string counts as unset', async () => {
   const runner = await testRunnerAnswering({
     loadConfig: {
       projects: [
@@ -341,7 +363,7 @@ test('a use.baseURL that is no string counts as unset', async () => {
   );
 });
 
-test('the test runner reads loaded config values the way Playwright does: a numeric string port, and default and ignoreHTTPSErrors by truthiness', async () => {
+it('the test runner reads loaded config values the way Playwright does: a numeric string port, and default and ignoreHTTPSErrors by truthiness', async () => {
   const runner = await testRunnerAnswering({
     loadConfig: {
       projects: [
@@ -385,7 +407,7 @@ test('the test runner reads loaded config values the way Playwright does: a nume
   });
 });
 
-test('the test runner reads what Playwright runs though its types refuse it: a falsy port or url as none, any port next to a url as the port of that url, a URL object as its string, a null expect.timeout as none', async () => {
+it('the test runner reads what Playwright runs though its types refuse it: a falsy port or url as none, any port next to a url as the port of that url, a URL object as its string, a null expect.timeout as none', async () => {
   const runner = await testRunnerAnswering({
     loadConfig: {
       projects: [
@@ -443,7 +465,7 @@ function testRunnerSelecting(
   }).createTestRunner(undefined, {});
 }
 
-test("the projects a run runs are the loaded projects in Playwright's closure of its filterProjects, given no names for an empty list as runTests gives it", async () => {
+it("the projects a run runs are the loaded projects in Playwright's closure of its filterProjects, given no names for an empty list as runTests gives it", async () => {
   const projects = ['a', 'b', 'c'].map((name) => ({
     default: true,
     project: { name, timeout: 1, retries: 0 },
@@ -486,7 +508,7 @@ test("the projects a run runs are the loaded projects in Playwright's closure of
   ]);
 });
 
-test('the projects a run runs fail loudly before a loaded config, and when buildProjectsClosure resolves to no Map', async () => {
+it('the projects a run runs fail loudly before a loaded config, and when buildProjectsClosure resolves to no Map', async () => {
   const selected: unknown[] = [];
   const runner = await testRunnerSelecting(
     {
@@ -524,7 +546,7 @@ const validServer = {
   ignoreHTTPSErrors: true,
 };
 
-const refusedConfigs = [
+const refusedConfigs: readonly (readonly [string, unknown])[] = [
   ['is no object', null],
   ['has no projects array', { projects: {}, webServers: [] }],
   ['has no webServers array', { projects: [], webServers: {} }],
@@ -578,10 +600,10 @@ const refusedConfigs = [
       webServers: [],
     },
   ],
-] as const;
+];
 
 // Playwright passes webServer entries on unread, so these are mistakes in the consumer's config.
-const misconfiguredServers = [
+const misconfiguredServers: readonly (readonly [string, unknown, string])[] = [
   [
     'that is no object',
     1,
@@ -617,10 +639,10 @@ const misconfiguredServers = [
     { ...validServer, port: 3000n },
     "The Playwright config's webServer.port must be a number or a string of digits, got 3000n.",
   ],
-] as const;
+];
 
 misconfiguredServers.forEach(([title, server, message]) => {
-  test(`the test runner names the config's mistake for a web server ${title}`, async () => {
+  it(`the test runner names the config's mistake for a web server ${title}`, async () => {
     const runner = await testRunnerAnswering({
       loadConfig: { projects: [], webServers: [server] },
     });
@@ -630,7 +652,7 @@ misconfiguredServers.forEach(([title, server, message]) => {
 });
 
 refusedConfigs.forEach(([title, config]) => {
-  test(`the test runner refuses a loaded config that ${title}`, async () => {
+  it(`the test runner refuses a loaded config that ${title}`, async () => {
     const runner = await testRunnerAnswering({ loadConfig: config });
 
     await assert.rejects(runner.loadConfig(), {
@@ -641,7 +663,7 @@ refusedConfigs.forEach(([title, config]) => {
   });
 });
 
-test('the test runner resolves listTests, runGlobalSetup and runTests to their status alone, and listTests also to undefined', async () => {
+it('the test runner resolves listTests, runGlobalSetup and runTests to their status alone, and listTests also to undefined', async () => {
   const runner = await testRunnerAnswering({
     listTests: { status: 'passed', suite: {} },
     runGlobalSetup: { status: 'failed' },
@@ -672,9 +694,12 @@ test('the test runner resolves listTests, runGlobalSetup and runTests to their s
   );
 });
 
-(['listTests', 'runGlobalSetup', 'runTests'] as const).forEach((method) => {
+const statusMethods: readonly ('listTests' | 'runGlobalSetup' | 'runTests')[] =
+  ['listTests', 'runGlobalSetup', 'runTests'];
+
+statusMethods.forEach((method) => {
   [null, {}, { status: 'done' }].forEach((answer) => {
-    test(`the test runner refuses a ${method} that resolves to ${JSON.stringify(answer)}`, async () => {
+    it(`the test runner refuses a ${method} that resolves to ${JSON.stringify(answer)}`, async () => {
       const runner = await testRunnerAnswering({ [method]: answer });
 
       await assert.rejects(statusCalls(runner)[method](), {
@@ -684,7 +709,7 @@ test('the test runner resolves listTests, runGlobalSetup and runTests to their s
   });
 });
 
-test('the test runner moves the webServer plugins the last load returned, by their order among the webServer plugins', async () => {
+it('the test runner moves the webServer plugins the last load returned, by their order among the webServer plugins', async () => {
   const gitCommitInfo = {
     factory: { name: 'playwright:gitCommitInfo', _options: { port: 3001 } },
   };
@@ -732,7 +757,7 @@ const webServerPluginsChanged =
   'Playwright 1.99.0 changed the internals this runner calls (TestRunner._configCLIOverrides and loadConfig() ' +
   'resolving to plugins[].factory named playwright:webserver with _options).';
 
-test('a move with no webServer plugin at its index means Playwright changed', async () => {
+it('a move with no webServer plugin at its index means Playwright changed', async () => {
   const runner = await testRunnerAnswering({
     loadConfig: {
       projects: [],
@@ -745,37 +770,39 @@ test('a move with no webServer plugin at its index means Playwright changed', as
   await runner.loadConfig();
 
   assert.throws(
-    () =>
+    () => {
       muirSirynPlaywrightMoveWebServers(
         runner,
         [{ index: 1, from: 1, to: 2 }],
         undefined,
-      ),
+      );
+    },
     { message: webServerPluginsChanged },
   );
 });
 
-test('a move before the first load, or after a load without plugins, means Playwright changed', async () => {
+it('a move before the first load, or after a load without plugins, means Playwright changed', async () => {
   const unloaded = await testRunnerAnswering({});
   const withoutPlugins = await testRunnerAnswering({
     loadConfig: { projects: [], webServers: [] },
   });
   await withoutPlugins.loadConfig();
 
-  [unloaded, withoutPlugins].forEach((runner) => {
-    assert.throws(
-      () =>
+  assert.deepEqual(
+    [unloaded, withoutPlugins].map((runner) =>
+      thrownMessage(() => {
         muirSirynPlaywrightMoveWebServers(
           runner,
           [{ index: 0, from: 1, to: 2 }],
           undefined,
-        ),
-      { message: webServerPluginsChanged },
-    );
-  });
+        );
+      }),
+    ),
+    [webServerPluginsChanged, webServerPluginsChanged],
+  );
 });
 
-test("the test runner moves every project to the baseURL through the CLI overrides Playwright merges over each project's use", async () => {
+it("the test runner moves every project to the baseURL through the CLI overrides Playwright merges over each project's use", async () => {
   const overrides = { workers: 1, use: { trace: 'off' } };
   const runner = await muirSirynPlaywrightProbeInternals(
     '1.99.0',
@@ -793,7 +820,7 @@ test("the test runner moves every project to the baseURL through the CLI overrid
   });
 });
 
-test('a move without a baseURL leaves the CLI overrides as they were', async () => {
+it('a move without a baseURL leaves the CLI overrides as they were', async () => {
   const overrides = { workers: 1, use: { trace: 'off' } };
   const runner = await muirSirynPlaywrightProbeInternals(
     '1.99.0',
@@ -808,7 +835,7 @@ test('a move without a baseURL leaves the CLI overrides as they were', async () 
   assert.deepEqual(overrides, { workers: 1, use: { trace: 'off' } });
 });
 
-test('a TestRunner that keeps no CLI overrides means Playwright changed', async () => {
+it('a TestRunner that keeps no CLI overrides means Playwright changed', async () => {
   const runner = await muirSirynPlaywrightProbeInternals(
     '1.99.0',
     fakeModules(
@@ -820,15 +847,16 @@ test('a TestRunner that keeps no CLI overrides means Playwright changed', async 
   await runner.loadConfig();
 
   assert.throws(
-    () =>
-      muirSirynPlaywrightMoveWebServers(runner, [], 'http://localhost:50031/'),
+    () => {
+      muirSirynPlaywrightMoveWebServers(runner, [], 'http://localhost:50031/');
+    },
     {
       message: webServerPluginsChanged,
     },
   );
 });
 
-test('the test runner calls each method on the instance Playwright constructed, with the arguments it was given', async () => {
+it('the test runner calls each method on the instance Playwright constructed, with the arguments it was given', async () => {
   const seen: unknown[][] = [];
 
   class TestRunner {
@@ -841,12 +869,14 @@ test('the test runner calls each method on the instance Playwright constructed, 
 
   muirSirynPlaywrightTestRunnerMethods.forEach((method) => {
     Object.assign(TestRunner.prototype, {
-      async [method](this: unknown, ...args: unknown[]) {
+      [method](this: unknown, ...args: unknown[]) {
         seen.push([method, this, ...args]);
 
-        return method === 'loadConfig'
-          ? { projects: [], webServers: [] }
-          : { status: 'passed' };
+        return Promise.resolve(
+          method === 'loadConfig'
+            ? { projects: [], webServers: [] }
+            : { status: 'passed' },
+        );
       },
     });
   });
@@ -881,15 +911,17 @@ test('the test runner calls each method on the instance Playwright constructed, 
   ]);
 });
 
-test('the test runner calls the methods the probe read, not ones put on the prototype later', async () => {
+it('the test runner calls the methods the probe read, not ones put on the prototype later', async () => {
   const modules = fakeModules();
   const playwright = muirSirynPlaywrightProbeInternals('1.99.0', modules);
   const { TestRunner } = modules.runner.testRunner;
   const later: string[] = [];
   muirSirynPlaywrightTestRunnerMethods.forEach((method) => {
     Object.assign(TestRunner.prototype, {
-      [method]: async () => {
+      [method]: () => {
         later.push(method);
+
+        return Promise.resolve();
       },
     });
   });
@@ -900,7 +932,7 @@ test('the test runner calls the methods the probe read, not ones put on the prot
   assert.deepEqual(later, []);
 });
 
-test('the instrumentation is the one playwright-core exports, and its absence fails loudly', () => {
+it('the instrumentation is the one playwright-core exports, and its absence fails loudly', () => {
   const listeners: unknown[] = [];
   const core = {
     _instrumentation: {
@@ -917,12 +949,18 @@ test('the instrumentation is the one playwright-core exports, and its absence fa
   assert.equal(listeners.length, 1);
   assert.equal(listeners[0], listener);
 
-  [undefined, {}, { _instrumentation: {} }].forEach((core) => {
-    assert.throws(() => muirSirynPlaywrightInstrumentationOf(core, '1.99.0'), {
-      message:
-        /^Playwright 1\.99\.0 changed the internals this runner calls \(playwright-core _instrumentation\.addListener\)\.$/,
-    });
-  });
+  assert.deepEqual(
+    [undefined, {}, { _instrumentation: {} }].map((missing) =>
+      thrownMessage(() =>
+        muirSirynPlaywrightInstrumentationOf(missing, '1.99.0'),
+      ),
+    ),
+    Array.from(
+      { length: 3 },
+      () =>
+        'Playwright 1.99.0 changed the internals this runner calls (playwright-core _instrumentation.addListener).',
+    ),
+  );
 });
 
 function rootSuite(projects: Readonly<Record<string, readonly unknown[]>>) {
@@ -934,7 +972,7 @@ function rootSuite(projects: Readonly<Record<string, readonly unknown[]>>) {
   };
 }
 
-test("the retries of each test that has none are raised to its project's", () => {
+it("the retries of each test that has none are raised to its project's", () => {
   const plain = { retries: 0 };
   const configured = { retries: 3 };
   const other = { retries: 0 };
@@ -953,24 +991,26 @@ test("the retries of each test that has none are raised to its project's", () =>
   );
 });
 
-test('a root suite without project suites titled by a config project, or without numeric retries, fails loudly', () => {
-  [
+it('a root suite without project suites titled by a config project, or without numeric retries, fails loudly', () => {
+  const messages = [
     {},
     { suites: [{ title: 'a' }] },
     rootSuite({ b: [{ retries: 0 }] }),
     rootSuite({ a: [{}] }),
     { suites: [{ title: 'a', allTests: () => 'tests' }] },
-  ].forEach((suite) => {
-    assert.throws(
-      () => muirSirynPlaywrightRaiseRetries(suite, new Map([['a', 1]])),
-      {
-        message: /TestCase\.retries/,
-      },
-    );
-  });
+  ].map((suite) =>
+    thrownMessage(() => {
+      muirSirynPlaywrightRaiseRetries(suite, new Map([['a', 1]]));
+    }),
+  );
+
+  assert.deepEqual(
+    messages.filter((message) => !/TestCase\.retries/.test(message ?? '')),
+    [],
+  );
 });
 
-test('the describe mode is read from the suite, and its absence fails loudly', () => {
+it('the describe mode is read from the suite, and its absence fails loudly', () => {
   assert.equal(
     muirSirynPlaywrightIsSerialSuite({ _parallelMode: 'serial' }, '1.99.0'),
     true,
@@ -979,15 +1019,19 @@ test('the describe mode is read from the suite, and its absence fails loudly', (
     muirSirynPlaywrightIsSerialSuite({ _parallelMode: 'none' }, '1.99.0'),
     false,
   );
-  [{}, undefined].forEach((suite) => {
-    assert.throws(() => muirSirynPlaywrightIsSerialSuite(suite, '1.99.0'), {
-      message:
+  assert.deepEqual(
+    [{}, undefined].map((suite) =>
+      thrownMessage(() => muirSirynPlaywrightIsSerialSuite(suite, '1.99.0')),
+    ),
+    Array.from(
+      { length: 2 },
+      () =>
         'Playwright 1.99.0 changed the internals this runner calls (Suite._parallelMode, which keeps describe.serial groups together).',
-    });
-  });
+    ),
+  );
 });
 
-test("the running slot is read from the TestInfo's timeout manager", () => {
+it("the running slot is read from the TestInfo's timeout manager", () => {
   const info = (runnable: unknown) => ({
     _timeoutManager: { _running: { runnable } },
   });
@@ -1008,8 +1052,8 @@ test("the running slot is read from the TestInfo's timeout manager", () => {
   );
 });
 
-test("every runnable type of Playwright's timeout manager is a slot", () => {
-  [
+it("every runnable type of Playwright's timeout manager is a slot", () => {
+  const types = [
     'test',
     'beforeEach',
     'afterEach',
@@ -1020,55 +1064,62 @@ test("every runnable type of Playwright's timeout manager is a slot", () => {
     'slow',
     'fail',
     'fixme',
-  ].forEach((type) => {
-    assert.deepEqual(
+  ];
+
+  assert.deepEqual(
+    types.map((type) =>
       muirSirynPlaywrightRunningSlotOf(
         { _timeoutManager: { _running: { runnable: { type } } } },
         '1.64.1',
       ),
-      { type, inFixture: false },
-    );
-  });
+    ),
+    types.map((type) => ({ type, inFixture: false })),
+  );
 });
 
-test('no TestInfo, or a timeout manager that runs nothing, has no running slot', () => {
-  [
+it('no TestInfo, or a timeout manager that runs nothing, has no running slot', () => {
+  const idle = [
     undefined,
     null,
     { _timeoutManager: {} },
     { _timeoutManager: { _running: null } },
     { _timeoutManager: { _running: {} } },
     { _timeoutManager: { _running: { runnable: null } } },
-  ].forEach((testInfo) => {
-    assert.equal(
-      muirSirynPlaywrightRunningSlotOf(testInfo, '1.64.1'),
-      undefined,
-      JSON.stringify(testInfo),
-    );
-  });
+  ];
+
+  assert.deepEqual(
+    idle.filter(
+      (testInfo) =>
+        muirSirynPlaywrightRunningSlotOf(testInfo, '1.64.1') !== undefined,
+    ),
+    [],
+  );
 });
 
-test('a TestInfo without an object timeout manager, or running an unknown slot type, fails loudly, naming the internal and the version', () => {
-  [
+it('a TestInfo without an object timeout manager, or running an unknown slot type, fails loudly, naming the internal and the version', () => {
+  const malformed = [
     {},
     { _timeoutManager: null },
     { _timeoutManager: 'manager' },
     { _timeoutManager: { _running: { runnable: {} } } },
     { _timeoutManager: { _running: { runnable: { type: 1 } } } },
     { _timeoutManager: { _running: { runnable: { type: 'beforeSome' } } } },
-  ].forEach((testInfo) => {
-    assert.throws(
-      () => muirSirynPlaywrightRunningSlotOf(testInfo, '1.99.0'),
-      {
-        message:
-          /^Playwright 1\.99\.0 changed the internals this runner calls \(TestInfo\._timeoutManager, /,
-      },
-      JSON.stringify(testInfo),
-    );
-  });
+  ];
+
+  assert.deepEqual(
+    malformed.filter(
+      (testInfo) =>
+        !/^Playwright 1\.99\.0 changed the internals this runner calls \(TestInfo\._timeoutManager, /.test(
+          thrownMessage(() =>
+            muirSirynPlaywrightRunningSlotOf(testInfo, '1.99.0'),
+          ) ?? '',
+        ),
+    ),
+    [],
+  );
 });
 
-test('only playwright-internals.ts names a Playwright internal', () => {
+it('only playwright-internals.ts names a Playwright internal', () => {
   const internals =
     /lib\/runner|lib\/common|coreBundle|_instrumentation|_parallelMode|_timeoutManager|workerProcessEntry|PLAYWRIGHT_NO_COPY_PROMPT/;
   const offenders = readdirSync(src)
@@ -1078,7 +1129,7 @@ test('only playwright-internals.ts names a Playwright internal', () => {
   assert.deepEqual(offenders, []);
 });
 
-test('playwright-internals.ts imports no runner code at run time', () => {
+it('playwright-internals.ts imports no runner code at run time', () => {
   const source = readFileSync(new URL('playwright-internals.ts', src), 'utf8');
   const runtimeImports = [
     ...source.matchAll(

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { after, before, test } from 'node:test';
+import { it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import type { Mutant } from '@stryker-mutator/api/core';
@@ -70,7 +70,7 @@ async function statusOf(on: MuirSirynPlaywrightTestRunner, m: Mutant) {
   return result.status;
 }
 
-before(async () => {
+async function instrumentAndDryRun() {
   const result = await new Instrumenter(log).instrument(
     [{ name: fixture('src/sign.ts'), content: source, mutate: true }],
     { plugins: null, excludedMutations: [], ignorers: [] },
@@ -91,56 +91,72 @@ before(async () => {
   const found = run.tests.find((t) => t.name.endsWith('failed first attempt'));
   assert.ok(found, JSON.stringify(run.tests));
   flakyTest = found;
-});
+}
 
-after(async () => {
-  await Promise.all(live.map((started) => started.dispose()));
-});
+it('a test that passes only on its retry', async (t) => {
+  t.after(() => Promise.all(live.map((started) => started.dispose())));
+  await instrumentAndDryRun();
 
-test('the dry run passes the test that passed on its retry, and names it', () => {
-  assert.deepEqual(
-    dryRun.tests.map((t) => t.status),
-    [TestStatus.Success, TestStatus.Success],
+  await t.test(
+    'the dry run passes the test that passed on its retry, and names it',
+    () => {
+      assert.deepEqual(
+        dryRun.tests.map((test) => test.status),
+        [TestStatus.Success, TestStatus.Success],
+      );
+      assert.deepEqual(
+        lines.filter(([level]) => level === 'warn'),
+        [
+          [
+            'warn',
+            `1 test(s) passed only on a retry in the dry run: ${flakyTest.name}`,
+          ],
+        ],
+      );
+    },
   );
-  assert.deepEqual(
-    lines.filter(([level]) => level === 'warn'),
-    [
-      [
-        'warn',
-        `1 test(s) passed only on a retry in the dry run: ${flakyTest.name}`,
-      ],
-    ],
+
+  await t.test(
+    'a mutant the flaky test does not detect survives when the test passes on its retry',
+    async () => {
+      assert.equal(
+        await statusOf(runner, mutantEmptying('negative')),
+        MutantRunStatus.Survived,
+      );
+    },
   );
-});
 
-test('a mutant the flaky test does not detect survives when the test passes on its retry', async () => {
-  assert.equal(
-    await statusOf(runner, mutantEmptying('negative')),
-    MutantRunStatus.Survived,
+  await t.test(
+    'a mutant the flaky test detects on every attempt is killed',
+    async () => {
+      assert.equal(
+        await statusOf(runner, mutantEmptying('positive')),
+        MutantRunStatus.Killed,
+      );
+    },
   );
-});
 
-test('a mutant the flaky test detects on every attempt is killed', async () => {
-  assert.equal(
-    await statusOf(runner, mutantEmptying('positive')),
-    MutantRunStatus.Killed,
+  await t.test(
+    'without retries, the flaky test kills a mutant it does not detect',
+    async () => {
+      const withoutRetries = await startRunner({ retries: 0 });
+
+      assert.equal(
+        await statusOf(withoutRetries, mutantEmptying('negative')),
+        MutantRunStatus.Killed,
+      );
+    },
   );
-});
 
-test('without retries, the flaky test kills a mutant it does not detect', async () => {
-  const withoutRetries = await startRunner({ retries: 0 });
+  await t.test(
+    "with the config's failOnFlakyTests, a test that passes only on its retry kills",
+    async () => {
+      const strict = await startRunner({}, fixture('strict.config.ts'));
 
-  assert.equal(
-    await statusOf(withoutRetries, mutantEmptying('negative')),
-    MutantRunStatus.Killed,
-  );
-});
-
-test("with the config's failOnFlakyTests, a test that passes only on its retry kills", async () => {
-  const strict = await startRunner({}, fixture('strict.config.ts'));
-
-  assert.equal(
-    await statusOf(strict, mutantEmptying('negative')),
-    MutantRunStatus.Killed,
+      assert.equal(
+        await statusOf(strict, mutantEmptying('negative')),
+        MutantRunStatus.Killed,
+      );
+    },
   );
 });

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { type TestContext, test } from 'node:test';
+import { it, type TestContext } from 'node:test';
 
 import {
   muirSirynPlaywrightArmDeadline,
@@ -17,7 +17,7 @@ import {
 
 const uncapped = { testTimeoutCap: Infinity, expectTimeout: 1000 };
 
-test('the config cap is the largest project timeout, and Infinity when a project has none', () => {
+it('the config cap is the largest project timeout, and Infinity when a project has none', () => {
   assert.equal(
     muirSirynPlaywrightConfigTimeouts([
       { project: { timeout: 30_000 } },
@@ -38,7 +38,7 @@ test('the config cap is the largest project timeout, and Infinity when a project
   });
 });
 
-test('the expect timeout is the largest over the projects, with Playwright default where unset', () => {
+it('the expect timeout is the largest over the projects, with Playwright default where unset', () => {
   assert.equal(
     muirSirynPlaywrightConfigTimeouts([
       { expect: { timeout: 1000 }, project: { timeout: 1 } },
@@ -55,7 +55,7 @@ test('the expect timeout is the largest over the projects, with Playwright defau
   );
 });
 
-test("each project gets its own retries, or the retries option's", () => {
+it("each project gets its own retries, or the retries option's", () => {
   const projects = [
     { project: { name: 'chromium', retries: 2 } },
     { project: { name: 'firefox', retries: 0 } },
@@ -77,7 +77,7 @@ test("each project gets its own retries, or the retries option's", () => {
   );
 });
 
-test('projects that share a name must share their retries, unless the retries option sets them all', () => {
+it('projects that share a name must share their retries, unless the retries option sets them all', () => {
   const unnamed = [
     { project: { name: '', retries: 2 } },
     { project: { name: '', retries: 0 } },
@@ -104,7 +104,7 @@ test('projects that share a name must share their retries, unless the retries op
   );
 });
 
-test('the assertion warning fires below the expect timeout plus the run start and stop headroom', () => {
+it('the assertion warning fires below the expect timeout plus the run start and stop headroom', () => {
   const config = { testTimeoutCap: Infinity, expectTimeout: 5000 };
 
   assert.equal(
@@ -117,7 +117,7 @@ test('the assertion warning fires below the expect timeout plus the run start an
   );
 });
 
-test('with retries, the warning asks for every attempt at the expect timeout and a worker start for each', () => {
+it('with retries, the warning asks for every attempt at the expect timeout and a worker start for each', () => {
   const config = { testTimeoutCap: Infinity, expectTimeout: 5000 };
 
   assert.equal(
@@ -142,7 +142,7 @@ test('with retries, the warning asks for every attempt at the expect timeout and
   );
 });
 
-test('the warning fires exactly when a test would get less than the expect timeout with no Stryker overhead', () => {
+it('the warning fires exactly when a test would get less than the expect timeout with no Stryker overhead', () => {
   const config = { testTimeoutCap: Infinity, expectTimeout: 7000 };
   const lowest =
     config.expectTimeout +
@@ -167,14 +167,14 @@ test('the warning fires exactly when a test would get less than the expect timeo
   );
 });
 
-test('a mutant run gets the timeout less the headroom as its test timeout, and a deadline', () => {
+it('a mutant run gets the timeout less the headroom as its test timeout, and a deadline', () => {
   assert.deepEqual(muirSirynPlaywrightMutantRunBudget(8000, uncapped), {
     testTimeout: 2400,
     deadlineMs: 5400,
   });
 });
 
-test('the test timeout keeps its floor and the config cap', () => {
+it('the test timeout keeps its floor and the config cap', () => {
   assert.equal(
     muirSirynPlaywrightMutantRunBudget(6000, uncapped).testTimeout,
     muirSirynPlaywrightMinTestTimeoutMs,
@@ -188,7 +188,7 @@ test('the test timeout keeps its floor and the config cap', () => {
   );
 });
 
-test('no deadline when it would leave too little time for a test to finish', () => {
+it('no deadline when it would leave too little time for a test to finish', () => {
   const shortest =
     muirSirynPlaywrightRunStartMs + muirSirynPlaywrightMinTestTimeoutMs;
 
@@ -212,20 +212,26 @@ test('no deadline when it would leave too little time for a test to finish', () 
   );
 });
 
-test('the deadline never comes before a test that starts on time hits its own timeout', () => {
-  for (let timeout = 4500; timeout <= 60_000; timeout += 250) {
+it('the deadline never comes before a test that starts on time hits its own timeout', () => {
+  const timeouts = Array.from(
+    { length: (60_000 - 4500) / 250 + 1 },
+    (_, index) => 4500 + index * 250,
+  );
+
+  const early = timeouts.filter((timeout) => {
     const { testTimeout, deadlineMs } = muirSirynPlaywrightMutantRunBudget(
       timeout,
       uncapped,
     );
 
-    if (deadlineMs !== undefined) {
-      assert.ok(
-        deadlineMs >= muirSirynPlaywrightRunStartMs + (testTimeout ?? 0),
-        `timeout ${timeout}: deadline ${deadlineMs}, test timeout ${testTimeout}`,
-      );
-    }
-  }
+    return (
+      deadlineMs !== undefined &&
+      deadlineMs < muirSirynPlaywrightRunStartMs + (testTimeout ?? 0)
+    );
+  });
+
+  assert.equal(timeouts.at(-1), 60_000);
+  assert.deepEqual(early, []);
 });
 
 const noTimeout = {
@@ -236,7 +242,7 @@ const noTimeout = {
   coveringTestsPassed: false,
 };
 
-test('a kill outranks a per-test timeout, which counts only in a mutant run', () => {
+it('a kill outranks a per-test timeout, which counts only in a mutant run', () => {
   assert.equal(
     muirSirynPlaywrightTimeoutReason({
       ...noTimeout,
@@ -260,7 +266,7 @@ test('a kill outranks a per-test timeout, which counts only in a mutant run', ()
   assert.equal(muirSirynPlaywrightTimeoutReason(noTimeout), undefined);
 });
 
-test('a deadline stop is a Timeout in either run kind, unless a test killed the mutant', () => {
+it('a deadline stop is a Timeout in either run kind, unless a test killed the mutant', () => {
   const reason =
     "The run reached the runner's deadline before Stryker's timeout";
 
@@ -294,7 +300,7 @@ test('a deadline stop is a Timeout in either run kind, unless a test killed the 
   );
 });
 
-test('a mutant run whose covering tests all passed is no Timeout, however the extra tests ended', () => {
+it('a mutant run whose covering tests all passed is no Timeout, however the extra tests ended', () => {
   const passed = { ...noTimeout, coveringTestsPassed: true };
 
   assert.equal(
@@ -318,8 +324,10 @@ function armed(t: TestContext, at: number | undefined) {
   const calls: number[] = [];
   const deadline = muirSirynPlaywrightArmDeadline(
     at,
-    async () => {
+    () => {
       calls.push(clock);
+
+      return Promise.resolve();
     },
     () => clock,
   );
@@ -331,7 +339,7 @@ function armed(t: TestContext, at: number | undefined) {
   return { deadline, calls, tick };
 }
 
-test('a deadline calls stop when it passes, and not before', (t) => {
+it('a deadline calls stop when it passes, and not before', (t) => {
   const { deadline, calls, tick } = armed(t, 6000);
 
   tick(5999);
@@ -346,7 +354,7 @@ test('a deadline calls stop when it passes, and not before', (t) => {
   deadline.disarm();
 });
 
-test('a deadline repeats stop until it is disarmed, since Playwright ignores it during config load', (t) => {
+it('a deadline repeats stop until it is disarmed, since Playwright ignores it during config load', (t) => {
   const { deadline, calls, tick } = armed(t, 1000);
 
   tick(1000);
@@ -362,7 +370,7 @@ test('a deadline repeats stop until it is disarmed, since Playwright ignores it 
   assert.deepEqual(calls, [1000, 1100, 1200]);
 });
 
-test('a deadline disarmed before it passes never calls stop', (t) => {
+it('a deadline disarmed before it passes never calls stop', (t) => {
   const { deadline, calls, tick } = armed(t, 1000);
 
   deadline.disarm();
@@ -372,7 +380,7 @@ test('a deadline disarmed before it passes never calls stop', (t) => {
   assert.equal(deadline.firedAt, undefined);
 });
 
-test('no deadline never calls stop', (t) => {
+it('no deadline never calls stop', (t) => {
   const { deadline, calls, tick } = armed(t, undefined);
 
   tick(2 ** 31);
@@ -382,7 +390,7 @@ test('no deadline never calls stop', (t) => {
   deadline.disarm();
 });
 
-test('a deadline further off than setTimeout can wait is clamped, not fired at once', (t) => {
+it('a deadline further off than setTimeout can wait is clamped, not fired at once', (t) => {
   const { deadline, calls, tick } = armed(t, 2 ** 33);
 
   tick(1);

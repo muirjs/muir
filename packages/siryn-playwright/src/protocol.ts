@@ -110,8 +110,8 @@ function nullPrototypeRecordOf<T>(
 
 function hitCounts(value: unknown): Record<string, number> {
   return nullPrototypeRecordOf(
-    entriesOf(value).flatMap(([mutantId, count]) =>
-      muirSirynPlaywrightIsHitCount(count) ? [[mutantId, count] as const] : [],
+    entriesOf(value).flatMap<readonly [string, number]>(([mutantId, count]) =>
+      muirSirynPlaywrightIsHitCount(count) ? [[mutantId, count]] : [],
     ),
   );
 }
@@ -128,9 +128,9 @@ function parseCoverage(value: unknown): MutantCoverage | undefined {
   return {
     static: hitCounts(value['static']),
     perTest: nullPrototypeRecordOf(
-      entriesOf(value['perTest']).map(
-        ([testId, hits]) => [testId, hitCounts(hits)] as const,
-      ),
+      entriesOf(value['perTest']).map<
+        readonly [string, Record<string, number>]
+      >(([testId, hits]) => [testId, hitCounts(hits)]),
     ),
   };
 }

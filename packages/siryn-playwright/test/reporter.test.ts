@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import { MuirSirynPlaywrightCollectingReporter } from '../src/reporter.ts';
 import { withAttempt } from './support/doubles.ts';
 
-test('a test window runs from the start Playwright reports to the time the reporter saw the test end', () => {
+it('a test window runs from the start Playwright reports to the time the reporter saw the test end', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter(
     new Map(),
     () => 5900,
@@ -15,7 +15,7 @@ test('a test window runs from the start Playwright reports to the time the repor
   assert.deepEqual(reporter.windows, [{ testId: 'a', start: 5000, end: 5900 }]);
 });
 
-test('the reporter keeps the last 4000 characters of stdout and stderr, and prints nothing itself', () => {
+it('the reporter keeps the last 4000 characters of stdout and stderr, and prints nothing itself', () => {
   const reporter = new MuirSirynPlaywrightCollectingReporter();
 
   reporter.onStdOut('a'.repeat(3998));
@@ -25,7 +25,7 @@ test('the reporter keeps the last 4000 characters of stdout and stderr, and prin
   assert.equal(reporter.outputTail, `${'a'.repeat(3997)}bcd`);
 });
 
-test('the reporter raises retries at onBegin only when a project has some, and reports a suite it cannot read', () => {
+it('the reporter raises retries at onBegin only when a project has some, and reports a suite it cannot read', () => {
   const unreadable = { allTests: () => [] };
 
   const noRetries = new MuirSirynPlaywrightCollectingReporter(

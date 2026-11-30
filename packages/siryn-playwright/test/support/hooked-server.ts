@@ -232,7 +232,7 @@ export async function startHeaderEcho(
   await once(echo, 'listening');
   t.after(() => echo.close());
   const address = echo.address();
-  assert.ok(address !== null && typeof address === 'object');
+  assert.ok(address instanceof Object, 'the echo server listens on a port');
 
   return address.port;
 }

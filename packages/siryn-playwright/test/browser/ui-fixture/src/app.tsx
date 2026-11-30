@@ -2,11 +2,11 @@ import { h } from './h.js';
 
 const state = { open: false, busy: true, revealed: false, total: 42 };
 const actions = {
-  toggle() {
+  toggle: () => {
     state.open = !state.open;
     render();
   },
-  reveal() {
+  reveal: () => {
     state.revealed = true;
     render();
   },

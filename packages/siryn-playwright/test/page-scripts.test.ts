@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { it } from 'node:test';
 import vm from 'node:vm';
 
 import {
@@ -17,7 +17,7 @@ function initScriptRun(script: string): Record<string, unknown> {
   return page;
 }
 
-test('the init script publishes the functions the header declares on globalThis', () => {
+it('the init script publishes the functions the header declares on globalThis', () => {
   const page = initScriptRun(
     muirSirynPlaywrightPageScriptsFromProbe(
       'function one() {\n  return 1;\n}\nfunction two() {\n  return 2;\n}\nmuirSirynPlaywrightStrykerProbe = one("0");\n',
@@ -29,7 +29,7 @@ test('the init script publishes the functions the header declares on globalThis'
   );
 });
 
-test('the init script leaves out the probe statement', () => {
+it('the init script leaves out the probe statement', () => {
   const page = initScriptRun(
     muirSirynPlaywrightPageScriptsFromProbe(
       'function one() {\n  return 1;\n}\nmuirSirynPlaywrightStrykerProbe = one("0");\n',
@@ -39,7 +39,7 @@ test('the init script leaves out the probe statement', () => {
   assert.equal('muirSirynPlaywrightStrykerProbe' in page, false);
 });
 
-test('a probe that calls a function the header does not declare refuses to start, naming it', () => {
+it('a probe that calls a function the header does not declare refuses to start, naming it', () => {
   assert.throws(
     () =>
       muirSirynPlaywrightPageScriptsFromProbe(
@@ -51,7 +51,7 @@ test('a probe that calls a function the header does not declare refuses to start
   );
 });
 
-test("with the installed instrumenter's page scripts, a page covers a callback mutant and switches it on", async () => {
+it("with the installed instrumenter's page scripts, a page covers a callback mutant and switches it on", async () => {
   const script = await muirSirynPlaywrightLoadPageScripts();
   const instrumentedCallback =
     '(() => stryMutAct_9fa48("0") ? 1 - 1 : (stryCov_9fa48("0"), 1 + 1))()';
@@ -68,7 +68,7 @@ test("with the installed instrumenter's page scripts, a page covers a callback m
   assert.equal(vm.runInContext(instrumentedCallback, switched), 0);
 });
 
-test('an instrumented probe without its probe statement refuses to start', () => {
+it('an instrumented probe without its probe statement refuses to start', () => {
   assert.throws(
     () =>
       muirSirynPlaywrightPageScriptsFromProbe(
@@ -83,7 +83,7 @@ test('an instrumented probe without its probe statement refuses to start', () =>
 [
   { instrumenterModule: {}, refusal: 'it exports no Instrumenter class' },
   {
-    instrumenterModule: { Instrumenter: class {} },
+    instrumenterModule: { Instrumenter: function Instrumenter() {} },
     refusal: 'its Instrumenter has no instrument method',
   },
   {
@@ -97,7 +97,7 @@ test('an instrumented probe without its probe statement refuses to start', () =>
     refusal: 'its Instrumenter returned no instrumented file',
   },
 ].forEach(({ instrumenterModule, refusal }) => {
-  test(`an instrumenter module where ${refusal} refuses to start, saying so`, async () => {
+  it(`an instrumenter module where ${refusal} refuses to start, saying so`, async () => {
     await assert.rejects(
       muirSirynPlaywrightPageScriptsFrom(instrumenterModule),
       (error) =>
@@ -107,7 +107,7 @@ test('an instrumented probe without its probe statement refuses to start', () =>
   });
 });
 
-test('a probe statement with no header before it refuses to start for the missing functions', () => {
+it('a probe statement with no header before it refuses to start for the missing functions', () => {
   assert.throws(
     () =>
       muirSirynPlaywrightPageScriptsFromProbe(
@@ -119,7 +119,7 @@ test('a probe statement with no header before it refuses to start for the missin
   );
 });
 
-test('a header that declares no function refuses to start', () => {
+it('a header that declares no function refuses to start', () => {
   assert.throws(
     () =>
       muirSirynPlaywrightPageScriptsFromProbe(

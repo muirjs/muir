@@ -1,4 +1,4 @@
-import { setTimeout } from 'node:timers/promises';
+import timers from 'node:timers/promises';
 
 import type { MuirSirynPlaywrightServerCheck } from './server-checks.ts';
 import type { MuirSirynPlaywrightServerMove } from './server-ports.ts';
@@ -38,7 +38,7 @@ export async function muirSirynPlaywrightGlobalSetupWatchingConfiguredPorts(
       }
 
       // Stryker disable next-line MuirProteusNodeTimerDelay: the delay only paces the watch; 1 ms more or less changes no result
-      await setTimeout(boundPollMs);
+      await timers.setTimeout(boundPollMs);
     }
 
     return undefined;

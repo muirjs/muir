@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { type TestContext, test } from 'node:test';
+import { it, type TestContext } from 'node:test';
 
 import type { MuirSirynPlaywrightStrykerNamespace } from '../src/namespace.ts';
 import {
@@ -32,7 +32,7 @@ function switched(t: TestContext) {
     dir,
     namespace,
     run,
-    write(control: Omit<MuirSirynPlaywrightServerControl, 'outDir'>) {
+    write: (control: Omit<MuirSirynPlaywrightServerControl, 'outDir'>) => {
       const outDir = path.join(dir, 'runs', String(runs++));
       mkdirSync(outDir, { recursive: true });
       muirSirynPlaywrightWriteServerControl(dir, { outDir, ...control });
@@ -49,7 +49,7 @@ function hitsOf(outDir: string): number {
   );
 }
 
-test('a request activates the mutant of the control file, and none before there is one', (t) => {
+it('a request activates the mutant of the control file, and none before there is one', (t) => {
   const { namespace, run, write } = switched(t);
 
   run.startRequest();
@@ -68,7 +68,7 @@ test('a request activates the mutant of the control file, and none before there 
   assert.equal(namespace.activeMutant, undefined);
 });
 
-test('the issued test ids are those of the current control file only', (t) => {
+it('the issued test ids are those of the current control file only', (t) => {
   const { run, write } = switched(t);
   write({ perTest: true, issuedTestIds: ['big', 'small'] });
   run.startRequest();
@@ -81,7 +81,7 @@ test('the issued test ids are those of the current control file only', (t) => {
   );
 });
 
-test('a control rewritten for the same run folder is the control a later request sees', (t) => {
+it('a control rewritten for the same run folder is the control a later request sees', (t) => {
   const { dir, run, write } = switched(t);
   const outDir = write({ perTest: true, testIdHosts: ['localhost:4200'] });
   run.startRequest();
@@ -95,7 +95,7 @@ test('a control rewritten for the same run folder is the control a later request
   assert.deepEqual(run.control()?.testIdHosts, ['localhost:4300']);
 });
 
-test('a control file that is gone leaves no control, not the previous run', (t) => {
+it('a control file that is gone leaves no control, not the previous run', (t) => {
   const { dir, namespace, run, write } = switched(t);
   write({ perTest: false, activeMutant: '2' });
   run.startRequest();
@@ -106,7 +106,7 @@ test('a control file that is gone leaves no control, not the previous run', (t) 
   assert.equal(namespace.activeMutant, undefined);
 });
 
-test('a control file that cannot be read keeps the previous control, and warns once', (t) => {
+it('a control file that cannot be read keeps the previous control, and warns once', (t) => {
   const { dir, namespace, run, write } = switched(t);
   const emitWarning = t.mock.method(process, 'emitWarning', () => undefined);
   write({ perTest: false, activeMutant: '2' });
@@ -125,7 +125,7 @@ test('a control file that cannot be read keeps the previous control, and warns o
   );
 });
 
-test('an invalid control file leaves no control, not the previous run, and warns once', (t) => {
+it('an invalid control file leaves no control, not the previous run, and warns once', (t) => {
   const { dir, namespace, run, write } = switched(t);
   const emitWarning = t.mock.method(process, 'emitWarning', () => undefined);
   write({ perTest: false, activeMutant: '2' });
@@ -143,7 +143,7 @@ test('an invalid control file leaves no control, not the previous run, and warns
   );
 });
 
-test("a run's hit count counts only the hits in that run", (t) => {
+it("a run's hit count counts only the hits in that run", (t) => {
   const { namespace, run, write } = switched(t);
   const first = write({ perTest: false, activeMutant: '7', hitLimit: 10 });
   run.startRequest();
@@ -165,7 +165,7 @@ test("a run's hit count counts only the hits in that run", (t) => {
   assert.equal(hitsOf(second), 1);
 });
 
-test('coverage before the first run goes to the first run, and each run gets only its own hits', (t) => {
+it('coverage before the first run goes to the first run, and each run gets only its own hits', (t) => {
   const { namespace, run, write } = switched(t);
   const coverage: {
     readonly static: Record<string, number>;
@@ -201,7 +201,7 @@ test('coverage before the first run goes to the first run, and each run gets onl
   );
 });
 
-test('a valid control file, a changed one and a removed one warn nothing', (t) => {
+it('a valid control file, a changed one and a removed one warn nothing', (t) => {
   const { dir, run, write } = switched(t);
   const emitWarning = t.mock.method(process, 'emitWarning', () => undefined);
   write({ perTest: false, activeMutant: '2' });
@@ -214,7 +214,7 @@ test('a valid control file, a changed one and a removed one warn nothing', (t) =
   assert.equal(emitWarning.mock.callCount(), 0);
 });
 
-test('a run without a hit limit counts no hits', (t) => {
+it('a run without a hit limit counts no hits', (t) => {
   const { namespace, run, write } = switched(t);
   write({ perTest: false, activeMutant: '7', hitLimit: 10 });
   run.startRequest();
@@ -227,7 +227,7 @@ test('a run without a hit limit counts no hits', (t) => {
   );
 });
 
-test('a flush writes only what was hit since the last one, and nothing when nothing was', (t) => {
+it('a flush writes only what was hit since the last one, and nothing when nothing was', (t) => {
   const { namespace, run, write } = switched(t);
   const coverage: {
     readonly static: Record<string, number>;
@@ -249,7 +249,7 @@ test('a flush writes only what was hit since the last one, and nothing when noth
   );
 });
 
-test('a flush writes static coverage without per-test coverage', (t) => {
+it('a flush writes static coverage without per-test coverage', (t) => {
   const { namespace, run, write } = switched(t);
   namespace.mutantCoverage = { static: { '0': 1 }, perTest: {} };
   const outDir = write({ perTest: true });
@@ -266,7 +266,7 @@ test('a flush writes static coverage without per-test coverage', (t) => {
   );
 });
 
-test('a flush tells the run that the server loaded instrumented code, though no mutant was reached', (t) => {
+it('a flush tells the run that the server loaded instrumented code, though no mutant was reached', (t) => {
   const { namespace, run, write } = switched(t);
   namespace.instrumented = true;
   const outDir = write({ perTest: false });
@@ -281,7 +281,7 @@ test('a flush tells the run that the server loaded instrumented code, though no 
   );
 });
 
-test('each run hears once that the server loaded instrumented code', (t) => {
+it('each run hears once that the server loaded instrumented code', (t) => {
   const { namespace, run, write } = switched(t);
   namespace.instrumented = true;
   const runs = [write({ perTest: false })];
@@ -301,14 +301,14 @@ test('each run hears once that the server loaded instrumented code', (t) => {
   );
 });
 
-test('a run folder that is gone drops the coverage without a throw', (t) => {
+it('a run folder that is gone drops the coverage without a throw', (t) => {
   const { dir, namespace, run } = switched(t);
-  muirSirynPlaywrightWriteServerControl(dir, {
-    outDir: path.join(dir, 'gone'),
-    perTest: true,
-  });
+  const gone = path.join(dir, 'gone');
+  muirSirynPlaywrightWriteServerControl(dir, { outDir: gone, perTest: true });
   run.startRequest();
   namespace.mutantCoverage = { static: {}, perTest: { small: { '7': 1 } } };
 
-  assert.doesNotThrow(() => run.flush());
+  run.flush();
+
+  assert.equal(existsSync(gone), false);
 });

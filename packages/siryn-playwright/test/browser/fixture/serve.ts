@@ -1,12 +1,20 @@
 import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http';
 
 const types: Record<string, string> = {
   '.html': 'text/html',
   '.js': 'text/javascript',
 };
 
-const server = createServer(async (request, response) => {
+const server = createServer((request, response) => {
+  void respond(request, response);
+});
+
+async function respond(request: IncomingMessage, response: ServerResponse) {
   // Lets a test kill the server between runs.
   if (request.url === '/__exit') {
     response.end();
@@ -37,6 +45,6 @@ const server = createServer(async (request, response) => {
   } catch {
     response.writeHead(404).end();
   }
-});
+}
 
 server.listen(Number(process.env['PORT'] ?? 4321), '127.0.0.1');

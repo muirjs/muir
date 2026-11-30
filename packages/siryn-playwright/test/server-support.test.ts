@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import {
   DryRunStatus,
@@ -23,6 +23,7 @@ import {
   activeMutantEnv,
   fakePlaywright,
   passAll,
+  type Status,
   stubEnv,
 } from './support/fake-playwright.ts';
 import {
@@ -35,7 +36,7 @@ import {
 
 const workerHookUrl = new URL('../src/worker-hook.ts', import.meta.url).href;
 
-test('without webServer.mutate, global setup gets neither the server hook nor its folder', async (t) => {
+it('without webServer.mutate, global setup gets neither the server hook nor its folder', async (t) => {
   const setups: (string | undefined)[] = [];
   const fake = fakePlaywright(t, {
     webServers: [webServer],
@@ -54,7 +55,7 @@ test('without webServer.mutate, global setup gets neither the server hook nor it
   assert.equal(fake.runs[0]?.settings.testIdHosts, undefined);
 });
 
-test('webServer.mutate: true gives global setup the server folder and tags the dry run requests to the webServer', async (t) => {
+it('webServer.mutate: true gives global setup the server folder and tags the dry run requests to the webServer', async (t) => {
   const fake = serverFake(t);
   const { shell } = fake.runner();
 
@@ -68,7 +69,7 @@ test('webServer.mutate: true gives global setup the server folder and tags the d
 const hint =
   'Server-side mutants stay NoCoverage: the code the Playwright webServer runs is mutated only with muirSirynPlaywright.webServer.mutate: true.';
 
-test('without webServer.mutate, the dry run of a config with a webServer logs one hint to turn it on', async (t) => {
+it('without webServer.mutate, the dry run of a config with a webServer logs one hint to turn it on', async (t) => {
   const fake = fakePlaywright(t, { webServers: [webServer] });
   const { shell, lines } = fake.runner();
   await shell.init();
@@ -81,7 +82,7 @@ test('without webServer.mutate, the dry run of a config with a webServer logs on
   );
 });
 
-test('with webServer.mutate: true, the dry run gives no hint', async (t) => {
+it('with webServer.mutate: true, the dry run gives no hint', async (t) => {
   const fake = serverFake(t);
   const { shell, lines } = fake.runner();
   await shell.init();
@@ -94,7 +95,7 @@ test('with webServer.mutate: true, the dry run gives no hint', async (t) => {
   );
 });
 
-test("webServer.mutate: 'auto' gives global setup the server hook and tags the dry run requests, like true", async (t) => {
+it("webServer.mutate: 'auto' gives global setup the server hook and tags the dry run requests, like true", async (t) => {
   const fake = serverFake(t);
   const { shell } = fake.runner({ mutate: 'auto' });
 
@@ -108,14 +109,15 @@ test("webServer.mutate: 'auto' gives global setup the server hook and tags the d
   assert.deepEqual(fake.runs[0]?.settings.testIdHosts, ['localhost:4820']);
 });
 
-test('global setup starts the webServer with the server hook before the base NODE_OPTIONS, and no mutant', async (t) => {
+it('global setup starts the webServer with the server hook before the base NODE_OPTIONS, and no mutant', async (t) => {
   const fake = serverFake(t);
   const { shell } = fake.runner();
 
   await shell.init();
 
   const [setup, ...more] = fake.setups;
-  assert.ok(setup && more.length === 0);
+  assert.ok(setup);
+  assert.equal(more.length, 0);
   assert.equal(setup.nodeOptions, `--import "${serverHookUrl}" --no-warnings`);
   assert.equal(path.basename(setup.serverDir ?? ''), 'server');
   assert.equal(setup.activeMutant, undefined);
@@ -153,7 +155,7 @@ const setupNodeOptions: readonly (readonly [string, () => void, string])[] = [
 ];
 
 setupNodeOptions.forEach(([change, setup, after]) => {
-  test(`the workers get the NODE_OPTIONS global setup leaves when it ${change}, without the server hook`, async (t) => {
+  it(`the workers get the NODE_OPTIONS global setup leaves when it ${change}, without the server hook`, async (t) => {
     const fake = serverFake(t, {
       globalSetup: () => {
         setup();
@@ -173,7 +175,7 @@ setupNodeOptions.forEach(([change, setup, after]) => {
   });
 });
 
-test('without base NODE_OPTIONS, global setup starts the webServer with only the server hook', async (t) => {
+it('without base NODE_OPTIONS, global setup starts the webServer with only the server hook', async (t) => {
   const fake = serverFake(t);
   stubEnv(t, { NODE_OPTIONS: undefined });
   const { shell } = fake.runner();
@@ -186,7 +188,7 @@ test('without base NODE_OPTIONS, global setup starts the webServer with only the
   );
 });
 
-test('each run writes the control file before its tests run, and a per-test dry run names the webServer hosts and issues the listed test ids', async (t) => {
+it('each run writes the control file before its tests run, and a per-test dry run names the webServer hosts and issues the listed test ids', async (t) => {
   const fake = serverFake(t, {
     listed: [fakeTestCase('a'), fakeTestCase('b')],
   });
@@ -203,7 +205,8 @@ test('each run writes the control file before its tests run, and a per-test dry 
   );
 
   const [dry, mutant] = fake.runs;
-  assert.ok(dry && mutant);
+  assert.ok(dry);
+  assert.ok(mutant);
   assert.deepEqual(fake.controls, [
     {
       outDir: dry.settings.outDir,
@@ -224,7 +227,7 @@ test('each run writes the control file before its tests run, and a per-test dry 
   assert.equal(mutant.settings.testIdHosts, undefined);
 });
 
-test('a static mutant run restarts the webServer with that mutant, and the next runtime run restarts it without', async (t) => {
+it('a static mutant run restarts the webServer with that mutant, and the next runtime run restarts it without', async (t) => {
   const fake = serverFake(t);
   const { shell } = fake.runner({ isolate: false });
   await shell.init();
@@ -255,7 +258,7 @@ test('a static mutant run restarts the webServer with that mutant, and the next 
 });
 
 for (const isolate of [false, true]) {
-  test(`a static mutant that the webServer did not reach in the dry run keeps the webServer (isolate ${isolate})`, async (t) => {
+  it(`a static mutant that the webServer did not reach in the dry run keeps the webServer (isolate ${String(isolate)})`, async (t) => {
     const fake = serverFake(t, {
       runTests: passAllWithDryRunServerMutants('2'),
     });
@@ -275,7 +278,7 @@ for (const isolate of [false, true]) {
   });
 }
 
-test('a static mutant the webServer did not reach restarts it without the static mutant it ran before', async (t) => {
+it('a static mutant the webServer did not reach restarts it without the static mutant it ran before', async (t) => {
   const fake = serverFake(t, { runTests: passAllWithDryRunServerMutants('2') });
   const { shell } = fake.runner({ isolate: false });
   await shell.init();
@@ -297,7 +300,7 @@ test('a static mutant the webServer did not reach restarts it without the static
   );
 });
 
-test('each webServer restart logs one debug line that names the static mutant it starts with, or none', async (t) => {
+it('each webServer restart logs one debug line that names the static mutant it starts with, or none', async (t) => {
   const fake = serverFake(t, { runTests: passAllWithDryRunServerMutants('2') });
   const { shell, lines } = fake.runner({ isolate: false });
   await shell.init();
@@ -322,18 +325,20 @@ test('each webServer restart logs one debug line that names the static mutant it
   );
 });
 
-test('a webServer restarted after it died keeps the static mutant it runs', async (t) => {
+it('a webServer restarted after it died keeps the static mutant it runs', async (t) => {
   let up = true;
   const fake = serverFake(t, {
     webServers: [{ url: 'http://localhost:4820/' }],
-    globalTeardown: async () => {
+    globalTeardown: () => {
       up = false;
+
+      return Promise.resolve();
     },
-    urlUp: async () => {
+    urlUp: () => {
       const answered = up;
       up = true;
 
-      return answered;
+      return Promise.resolve(answered);
     },
   });
   const { shell } = fake.runner({ isolate: false });
@@ -354,28 +359,30 @@ function lingeringWebServer(lingeringProbes: number) {
 
   return {
     hooked: () => !up && lingering === 0,
-    globalSetup: () => {
+    globalSetup: (): Status => {
       up = true;
 
-      return 'passed' as const;
+      return 'passed';
     },
-    globalTeardown: async () => {
+    globalTeardown: () => {
       lingering = up ? lingeringProbes : 0;
       up = false;
+
+      return Promise.resolve();
     },
-    urlUp: async () => {
+    urlUp: () => {
       if (lingering > 0) {
         lingering -= 1;
 
-        return true;
+        return Promise.resolve(true);
       }
 
-      return up;
+      return Promise.resolve(up);
     },
   };
 }
 
-test('a webServer restart waits after global teardown until the stopped server no longer answers, then runs global setup', async (t) => {
+it('a webServer restart waits after global teardown until the stopped server no longer answers, then runs global setup', async (t) => {
   const fake = serverFake(t, lingeringWebServer(3));
   const { shell } = fake.runner({ isolate: false });
   await shell.init();
@@ -398,7 +405,7 @@ test('a webServer restart waits after global teardown until the stopped server n
   ]);
 });
 
-test('a webServer restart whose stopped server keeps answering stops waiting after 2 s and rejects with the hook refusal', async (t) => {
+it('a webServer restart whose stopped server keeps answering stops waiting after 2 s and rejects with the hook refusal', async (t) => {
   const stoppedWaitMs = 2000;
   const hookedWaitMs = 1000;
   const fake = serverFake(t, lingeringWebServer(200));
@@ -416,7 +423,7 @@ test('a webServer restart whose stopped server keeps answering stops waiting aft
   assert.ok(performance.now() - startedAt < stoppedWaitMs + hookedWaitMs + 500);
 });
 
-test('a static mutant whose dead webServer starts again only without the mutant is killed', async (t) => {
+it('a static mutant whose dead webServer starts again only without the mutant is killed', async (t) => {
   let up = true;
   let failsWithMutant = false;
   const fake = serverFake(t, {
@@ -425,14 +432,16 @@ test('a static mutant whose dead webServer starts again only without the mutant 
       failsWithMutant && process.env[activeMutantEnv] !== undefined
         ? 'failed'
         : 'passed',
-    globalTeardown: async () => {
+    globalTeardown: () => {
       up = false;
+
+      return Promise.resolve();
     },
-    urlUp: async () => {
+    urlUp: () => {
       const answered = up;
       up = true;
 
-      return answered;
+      return Promise.resolve(answered);
     },
   });
   const { shell } = fake.runner({ isolate: false });
@@ -448,7 +457,7 @@ test('a static mutant whose dead webServer starts again only without the mutant 
   assert.equal(result.status, MutantRunStatus.Killed);
 });
 
-test('a static mutant that keeps the webServer from starting is killed, with the mutant and the second setup error as its message', async (t) => {
+it('a static mutant that keeps the webServer from starting is killed, with the mutant and the second setup error as its message', async (t) => {
   let startsWithMutant = 0;
   const fake = serverFake(t, {
     globalSetup: (reporter) => {
@@ -480,7 +489,7 @@ test('a static mutant that keeps the webServer from starting is killed, with the
   });
 });
 
-test('a static mutant whose webServer fails to start once with it, but starts with it again after a start without it, runs its tests', async (t) => {
+it('a static mutant whose webServer fails to start once with it, but starts with it again after a start without it, runs its tests', async (t) => {
   let failures = 1;
   const fake = serverFake(t, {
     globalSetup: () => {
@@ -507,7 +516,7 @@ test('a static mutant whose webServer fails to start once with it, but starts wi
   );
 });
 
-test('a static mutant run whose webServer, started without the mutant after it failed with it, loads no server hook rejects with that refusal', async (t) => {
+it('a static mutant run whose webServer, started without the mutant after it failed with it, loads no server hook rejects with that refusal', async (t) => {
   let hookLoads = true;
   const fake = serverFake(t, {
     hooked: () => hookLoads,
@@ -527,7 +536,7 @@ test('a static mutant run whose webServer, started without the mutant after it f
   );
 });
 
-test('a static mutant run whose webServer, started with the mutant again after a start without it, loads no server hook rejects with that refusal', async (t) => {
+it('a static mutant run whose webServer, started with the mutant again after a start without it, loads no server hook rejects with that refusal', async (t) => {
   let failures = 1;
   const fake = serverFake(t, {
     hooked: () => process.env[activeMutantEnv] === undefined,
@@ -553,7 +562,7 @@ test('a static mutant run whose webServer, started with the mutant again after a
   );
 });
 
-test('a static mutant run whose webServer starts neither with the mutant nor without it rejects with the setup error, so Stryker retries it', async (t) => {
+it('a static mutant run whose webServer starts neither with the mutant nor without it rejects with the setup error, so Stryker retries it', async (t) => {
   let broken = false;
   const fake = serverFake(t, {
     globalSetup: (reporter) => {
@@ -562,7 +571,7 @@ test('a static mutant run whose webServer starts neither with the mutant nor wit
       }
 
       reporter.onError?.({
-        message: `seed database unreachable (mutant ${process.env[activeMutantEnv]})`,
+        message: `seed database unreachable (mutant ${String(process.env[activeMutantEnv])})`,
       });
 
       return 'failed';
@@ -581,7 +590,7 @@ test('a static mutant run whose webServer starts neither with the mutant nor wit
   );
 });
 
-test('a static mutant run whose webServer fails its last start without the mutant rejects with that error, so Stryker retries it', async (t) => {
+it('a static mutant run whose webServer fails its last start without the mutant rejects with that error, so Stryker retries it', async (t) => {
   let startsWithout = 0;
   const fake = serverFake(t, {
     globalSetup: (reporter) => {
@@ -613,7 +622,7 @@ test('a static mutant run whose webServer fails its last start without the mutan
   );
 });
 
-test('a static mutant whose webServer did not start with it twice is killed and leaves the webServer started without it, so the next run needs no restart', async (t) => {
+it('a static mutant whose webServer did not start with it twice is killed and leaves the webServer started without it, so the next run needs no restart', async (t) => {
   let up = true;
   const fake = serverFake(t, {
     globalSetup: () => {
@@ -621,10 +630,12 @@ test('a static mutant whose webServer did not start with it twice is killed and 
 
       return up ? 'passed' : 'failed';
     },
-    globalTeardown: async () => {
+    globalTeardown: () => {
       up = false;
+
+      return Promise.resolve();
     },
-    urlUp: async () => up,
+    urlUp: () => Promise.resolve(up),
   });
   const { shell, lines } = fake.runner({ isolate: false });
   await shell.init();
@@ -648,7 +659,7 @@ test('a static mutant whose webServer did not start with it twice is killed and 
   assert.equal(fake.runs.length, 1);
 });
 
-test("the dry run merges the server's snapshots with the workers'", async (t) => {
+it("the dry run merges the server's snapshots with the workers'", async (t) => {
   const fake = serverFake(t, {
     runTests: async (run) => {
       await passAll(run);

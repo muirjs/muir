@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { test } from 'node:test';
+import { it } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 
 import {
@@ -15,7 +15,7 @@ import {
 } from './support/doubles.ts';
 import { autoOff, serverFake, webServer } from './support/server-fake.ts';
 
-test('init refuses a webServer whose env sets NODE_OPTIONS', async (t) => {
+it('init refuses a webServer whose env sets NODE_OPTIONS', async (t) => {
   const fake = serverFake(t, {
     webServers: [{ ...webServer, env: { NODE_OPTIONS: '--inspect' } }],
   });
@@ -27,13 +27,13 @@ test('init refuses a webServer whose env sets NODE_OPTIONS', async (t) => {
   assert.deepEqual(fake.setups, []);
 });
 
-test('init refuses a config where only one of two webServers sets NODE_OPTIONS in its env', async (t) => {
+it('init refuses a config where only one of two webServers sets NODE_OPTIONS in its env', async (t) => {
   const fake = serverFake(t, {
     webServers: [
       { url: 'http://127.0.0.1:4820/' },
       { url: 'http://127.0.0.1:4821/', env: { NODE_OPTIONS: '--inspect' } },
     ],
-    urlUp: async () => false,
+    urlUp: () => Promise.resolve(false),
   });
 
   await assert.rejects(fake.runner().shell.init(), {
@@ -43,7 +43,7 @@ test('init refuses a config where only one of two webServers sets NODE_OPTIONS i
   assert.deepEqual(fake.setups, []);
 });
 
-test("with webServer.mutate: 'auto', init turns server support off with one warning when a webServer's env sets NODE_OPTIONS", async (t) => {
+it("with webServer.mutate: 'auto', init turns server support off with one warning when a webServer's env sets NODE_OPTIONS", async (t) => {
   const fake = serverFake(t, {
     webServers: [{ ...webServer, env: { NODE_OPTIONS: '--inspect' } }],
   });
@@ -62,10 +62,10 @@ test("with webServer.mutate: 'auto', init turns server support off with one warn
   );
 });
 
-test('init refuses a reuseExistingServer server that already answers, and starts one that does not', async (t) => {
+it('init refuses a reuseExistingServer server that already answers, and starts one that does not', async (t) => {
   const shared = serverFake(t, {
     webServers: [{ url: 'http://localhost:4820/', reuseExistingServer: true }],
-    urlUp: async () => true,
+    urlUp: () => Promise.resolve(true),
   });
 
   await assert.rejects(shared.runner().shell.init(), (error) => {
@@ -82,10 +82,10 @@ test('init refuses a reuseExistingServer server that already answers, and starts
   assert.deepEqual(shared.setups, []);
 });
 
-test("with webServer.mutate: 'auto', init turns server support off with one warning when a reuseExistingServer server already answers", async (t) => {
+it("with webServer.mutate: 'auto', init turns server support off with one warning when a reuseExistingServer server already answers", async (t) => {
   const fake = serverFake(t, {
     webServers: [{ url: 'http://localhost:4820/', reuseExistingServer: true }],
-    urlUp: async () => true,
+    urlUp: () => Promise.resolve(true),
   });
   const { shell, lines } = fake.runner({ mutate: 'auto' });
 
@@ -104,13 +104,13 @@ test("with webServer.mutate: 'auto', init turns server support off with one warn
   );
 });
 
-test('init names every reuseExistingServer server that already answers', async (t) => {
+it('init names every reuseExistingServer server that already answers', async (t) => {
   const fake = serverFake(t, {
     webServers: [
       { url: 'http://localhost:4820/', reuseExistingServer: true },
       { url: 'http://localhost:4821/', reuseExistingServer: true },
     ],
-    urlUp: async () => true,
+    urlUp: () => Promise.resolve(true),
   });
 
   await assert.rejects(fake.runner().shell.init(), {
@@ -119,10 +119,10 @@ test('init names every reuseExistingServer server that already answers', async (
   });
 });
 
-test('init starts a reuseExistingServer server that does not answer yet', async (t) => {
+it('init starts a reuseExistingServer server that does not answer yet', async (t) => {
   const fake = serverFake(t, {
     webServers: [{ url: 'http://localhost:4820/', reuseExistingServer: true }],
-    urlUp: async () => false,
+    urlUp: () => Promise.resolve(false),
   });
 
   await fake.runner().shell.init();
@@ -130,7 +130,7 @@ test('init starts a reuseExistingServer server that does not answer yet', async 
   assert.equal(fake.setups.length, 1);
 });
 
-test("with webServer.mutate: 'auto', init turns server support off with one warning when no process global setup started loaded the server hook", async (t) => {
+it("with webServer.mutate: 'auto', init turns server support off with one warning when no process global setup started loaded the server hook", async (t) => {
   const fake = serverFake(t, { hooked: false });
   const { shell, lines } = fake.runner({ mutate: 'auto' });
 
@@ -147,10 +147,10 @@ test("with webServer.mutate: 'auto', init turns server support off with one warn
   assert.equal(fake.runs[0]?.settings.testIdHosts, undefined);
 });
 
-test('the dry run tags requests to the host of each webServer by its port or its url, and to no host for a webServer with neither', async (t) => {
+it('the dry run tags requests to the host of each webServer by its port or its url, and to no host for a webServer with neither', async (t) => {
   const fake = serverFake(t, {
     webServers: [{ port: 4820 }, { url: 'http://app.test:4821/' }, {}],
-    urlUp: async () => false,
+    urlUp: () => Promise.resolve(false),
   });
   const { shell } = fake.runner();
   await shell.init();
@@ -163,7 +163,7 @@ test('the dry run tags requests to the host of each webServer by its port or its
   ]);
 });
 
-test("with webServer.mutate: 'auto', init that turns server support off gives the timeout warning once, after the warning that turns it off", async (t) => {
+it("with webServer.mutate: 'auto', init that turns server support off gives the timeout warning once, after the warning that turns it off", async (t) => {
   const fake = serverFake(t, { hooked: false });
   const { shell, lines } = fake.runner({ mutate: 'auto', timeoutMS: 100 });
 
@@ -175,19 +175,19 @@ test("with webServer.mutate: 'auto', init that turns server support off gives th
   assert.deepEqual(more, []);
 });
 
-test('init accepts a webServer that loads the server hook shortly after global setup returns', async (t) => {
+it('init accepts a webServer that loads the server hook shortly after global setup returns', async (t) => {
   const fake = serverFake(t, {
     hooked: false,
     globalSetup: () => {
       const serverDir = process.env[muirSirynPlaywrightServerDirEnv];
 
       if (serverDir !== undefined) {
-        void setTimeout(100).then(() =>
+        void setTimeout(100).then(() => {
           writeFileSync(
             path.join(serverDir, `${muirSirynPlaywrightHookedPrefix}1`),
             '',
-          ),
-        );
+          );
+        });
       }
 
       return 'passed';
@@ -199,7 +199,7 @@ test('init accepts a webServer that loads the server hook shortly after global s
   assert.equal(fake.setups.length, 1);
 });
 
-test('init fails when no process global setup started loaded the server hook', async (t) => {
+it('init fails when no process global setup started loaded the server hook', async (t) => {
   const fake = serverFake(t, { hooked: false });
 
   await assert.rejects(fake.runner().shell.init(), {
@@ -210,7 +210,7 @@ test('init fails when no process global setup started loaded the server hook', a
   });
 });
 
-test("with webServer.mutate: 'auto', a later webServer restart that loads no server hook fails with a message that says 'auto'", async (t) => {
+it("with webServer.mutate: 'auto', a later webServer restart that loads no server hook fails with a message that says 'auto'", async (t) => {
   let hooks = true;
   const fake = serverFake(t, { hooked: () => hooks });
   const { shell } = fake.runner({ mutate: 'auto', isolate: false });

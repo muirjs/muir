@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { before, test } from 'node:test';
+import { it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import type { Mutant } from '@stryker-mutator/api/core';
@@ -15,9 +15,7 @@ const fixture = (file: string) =>
   fileURLToPath(new URL(`./load-fixture/${file}`, import.meta.url));
 const { log } = logger();
 
-let unusedMutants: readonly Mutant[];
-
-before(async () => {
+async function instrumentUnused(): Promise<readonly Mutant[]> {
   const name = fixture('src/unused.ts');
   const result = await new Instrumenter(log).instrument(
     [{ name, content: readFileSync(name, 'utf8'), mutate: true }],
@@ -26,12 +24,14 @@ before(async () => {
   const [file] = result.files;
   assert.ok(file, 'the instrumented module');
   assert.ok(result.mutants.length > 0, 'the module has mutants');
-  unusedMutants = result.mutants;
   writeFileSync(fixture('pages/unused.js'), transpile(file.content));
   rmSync(fixture('test-results'), { recursive: true, force: true });
-});
 
-test('a dry run whose page loads instrumented code but reaches no mutant completes without coverage', async () => {
+  return result.mutants;
+}
+
+it('a dry run whose page loads instrumented code but reaches no mutant completes without coverage', async () => {
+  const unusedMutants = await instrumentUnused();
   const session = await startSession(
     fixture('loaded.config.ts'),
     fixture('src/unused.ts'),
@@ -54,7 +54,7 @@ test('a dry run whose page loads instrumented code but reaches no mutant complet
   }
 });
 
-test('a dry run on pages without instrumented code is still refused, with a frame and a popup that start on about:blank', async () => {
+it('a dry run on pages without instrumented code is still refused, with a frame and a popup that start on about:blank', async () => {
   const runner = new MuirSirynPlaywrightTestRunner(
     {
       muirSirynPlaywright: { configFile: fixture('plain.config.ts') },

@@ -5,7 +5,7 @@ import http from 'node:http';
 import http2 from 'node:http2';
 import https from 'node:https';
 import path from 'node:path';
-import { before, test } from 'node:test';
+import { it } from 'node:test';
 
 import { muirSirynPlaywrightReadSnapshotDir } from '../src/protocol.ts';
 import {
@@ -17,6 +17,7 @@ import {
   muirSirynPlaywrightWriteServerControl,
 } from '../src/server-protocol.ts';
 import {
+  definedOrThrow,
   hookTestActiveMutantEnv,
   withoutPrototypes,
 } from './support/doubles.ts';
@@ -35,7 +36,7 @@ import {
 } from './support/hooked-server.ts';
 import { serverHookUrl } from './support/server-fake.ts';
 
-before(instrumentApp);
+await instrumentApp();
 
 async function askHttp2(
   origin: string,
@@ -58,13 +59,13 @@ async function askHttp2(
   }
 }
 
-test('the hook marks its server hooked once it listens', async (t) => {
+it('the hook marks its server hooked once it listens', async (t) => {
   const server = await startServer(t);
 
   assert.equal(muirSirynPlaywrightAnyHooked(server.serverDir), true);
 });
 
-test('the active mutant switches per request from the control file, without a restart', async (t) => {
+it('the active mutant switches per request from the control file, without a restart', async (t) => {
   const server = await startServer(t);
 
   assert.equal(await server.ask({ n: 0 }), 'one', 'no control file yet');
@@ -83,7 +84,7 @@ test('the active mutant switches per request from the control file, without a re
   assert.equal(await server.ask({ n: 0 }), 'one');
 });
 
-test('a server process that the runner forgot as hooked does not mark itself hooked again when it listens again', async (t) => {
+it('a server process that the runner forgot as hooked does not mark itself hooked again when it listens again', async (t) => {
   const server = await startServer(t, { server: 'listen-again' });
   muirSirynPlaywrightForgetHooked(server.serverDir);
 
@@ -91,20 +92,20 @@ test('a server process that the runner forgot as hooked does not mark itself hoo
   assert.equal(muirSirynPlaywrightAnyHooked(server.serverDir), false);
 });
 
-test('an http2 server switches the active mutant per request too', async (t) => {
+it('an http2 server switches the active mutant per request too', async (t) => {
   const server = await startServer(t, { server: 'answer-http2' });
   server.run({ perTest: false, activeMutant: '2' });
 
   assert.equal(await askHttp2(`http://127.0.0.1:${server.port}`, 0), 'hi many');
 });
 
-test('an http2 server is marked hooked once it listens', async (t) => {
+it('an http2 server is marked hooked once it listens', async (t) => {
   const server = await startServer(t, { server: 'answer-http2' });
 
   assert.equal(muirSirynPlaywrightAnyHooked(server.serverDir), true);
 });
 
-test('an http2 server collects coverage per test id header', async (t) => {
+it('an http2 server collects coverage per test id header', async (t) => {
   const server = await startServer(t, { server: 'answer-http2' });
   const outDir = server.run({ perTest: true });
   await askHttp2(
@@ -120,7 +121,7 @@ test('an http2 server collects coverage per test id header', async (t) => {
   );
 });
 
-test('a secure http2 server switches the active mutant per request too', async (t) => {
+it('a secure http2 server switches the active mutant per request too', async (t) => {
   const server = await startServer(t, { server: 'answer-secure-http2' });
   server.run({ perTest: false, activeMutant: '2' });
 
@@ -132,7 +133,7 @@ test('a secure http2 server switches the active mutant per request too', async (
   );
 });
 
-test('a secure http2 server that allows HTTP/1 switches the active mutant for an HTTP/1 request too', async (t) => {
+it('a secure http2 server that allows HTTP/1 switches the active mutant for an HTTP/1 request too', async (t) => {
   const server = await startServer(t, {
     server: 'answer-secure-http2',
     args: ['--allow-http1'],
@@ -149,7 +150,7 @@ test('a secure http2 server that allows HTTP/1 switches the active mutant for an
   assert.equal((await response.toArray()).join(''), 'hi many');
 });
 
-test("a server that answers 'Expect: 100-continue' itself switches the active mutant per request too", async (t) => {
+it("a server that answers 'Expect: 100-continue' itself switches the active mutant per request too", async (t) => {
   const server = await startServer(t, { server: 'answer-continue' });
   server.run({ perTest: false, activeMutant: '2' });
   const request = http.request(`http://127.0.0.1:${server.port}/?n=0`, {
@@ -165,7 +166,7 @@ test("a server that answers 'Expect: 100-continue' itself switches the active mu
   assert.equal((await response.toArray()).join(''), 'hi many');
 });
 
-test("instrumentation that wraps emit, an agent's addRequest or a response's end after the hook, by assignment and by redefining it, wraps them, and the mutant still switches", async (t) => {
+it("instrumentation that wraps emit, an agent's addRequest or a response's end after the hook, by assignment and by redefining it, wraps them, and the mutant still switches", async (t) => {
   const server = await startServer(t, { server: 'wrapped-after-hook' });
   server.run({ perTest: false, activeMutant: '2' });
 
@@ -176,7 +177,7 @@ test("instrumentation that wraps emit, an agent's addRequest or a response's end
   });
 });
 
-test('a server that fails to listen is not marked hooked', async (t) => {
+it('a server that fails to listen is not marked hooked', async (t) => {
   const takenPort = await startHeaderEcho(t);
   const server = await startServer(t, {
     server: 'fails-to-listen',
@@ -186,7 +187,7 @@ test('a server that fails to listen is not marked hooked', async (t) => {
   assert.equal(muirSirynPlaywrightAnyHooked(server.serverDir), false);
 });
 
-test('a mutant run once at module scope is active only in a server started with it', async (t) => {
+it('a mutant run once at module scope is active only in a server started with it', async (t) => {
   const switched = await startServer(t);
   switched.run({ perTest: false, activeMutant: '0' });
 
@@ -200,7 +201,7 @@ test('a mutant run once at module scope is active only in a server started with 
   assert.equal(await started.ask({ n: 2 }), ' many');
 });
 
-test('code the server runs in a vm realm reports no coverage and gets only the mutant the server started with', async (t) => {
+it('code the server runs in a vm realm reports no coverage and gets only the mutant the server started with', async (t) => {
   const switched = await startServer(t, { server: 'vm-realm-answer' });
   const dryRun = switched.run({ perTest: true });
 
@@ -224,7 +225,7 @@ test('code the server runs in a vm realm reports no coverage and gets only the m
   );
 });
 
-test('coverage goes to the run folder per test id header, with what ran before the first run as static', async (t) => {
+it('coverage goes to the run folder per test id header, with what ran before the first run as static', async (t) => {
   const server = await startServer(t);
   await server.ask({ n: 2, testId: 'before-any-run' });
   const first = server.run({ perTest: true });
@@ -260,7 +261,7 @@ test('coverage goes to the run folder per test id header, with what ran before t
   );
 });
 
-test('a run whose requests reach no mutant still hears that the server loaded instrumented code', async (t) => {
+it('a run whose requests reach no mutant still hears that the server loaded instrumented code', async (t) => {
   const server = await startServer(t, { server: 'load-only' });
   server.run({ perTest: true });
   await server.ask({ n: 0 });
@@ -278,7 +279,7 @@ test('a run whose requests reach no mutant still hears that the server loaded in
   );
 });
 
-test('a server that reads the namespace without instrumented code tells the run nothing', async (t) => {
+it('a server that reads the namespace without instrumented code tells the run nothing', async (t) => {
   const server = await startServer(t, { server: 'outside-any-request' });
   const outDir = server.run({ perTest: true });
   await server.ask({ n: 0 });
@@ -286,7 +287,7 @@ test('a server that reads the namespace without instrumented code tells the run 
   assert.deepEqual(muirSirynPlaywrightReadSnapshotDir(outDir).snapshots, []);
 });
 
-test('hits a request makes after its response ended reach the run folder when the server exits', async (t) => {
+it('hits a request makes after its response ended reach the run folder when the server exits', async (t) => {
   const server = await startServer(t, { server: 'answer-then-exit' });
   const outDir = server.run({ perTest: true });
   await server.ask({ n: 0, testId: 'small' });
@@ -303,7 +304,7 @@ test('hits a request makes after its response ended reach the run folder when th
   ]);
 });
 
-test("module scope evaluated lazily inside a request is static, and the rest of that request is its test's", async (t) => {
+it("module scope evaluated lazily inside a request is static, and the rest of that request is its test's", async (t) => {
   const server = await startServer(t, { server: 'lazy-answer' });
   const outDir = server.run({ perTest: true });
   await server.ask({ n: 2, testId: 'big' });
@@ -314,21 +315,21 @@ test("module scope evaluated lazily inside a request is static, and the rest of 
   assert.deepEqual(mutantIdsOf(coverage.perTest['big']), bigRequestIds);
 });
 
-test('hits count as static only until the microtask after the first read of the namespace global', async (t) => {
+it('hits count as static only until the microtask after the first read of the namespace global', async (t) => {
   const server = await startServer(t, { server: 'window-first-read' });
   server.run({ perTest: true });
 
   assert.equal(await server.ask({ n: 0, testId: 'small' }), '[null,"small"]');
 });
 
-test('a read of the namespace global inside an open window does not keep it open', async (t) => {
+it('a read of the namespace global inside an open window does not keep it open', async (t) => {
   const server = await startServer(t, { server: 'window-read-while-open' });
   server.run({ perTest: true });
 
   assert.equal(await server.ask({ n: 0, testId: 'small' }), 'small');
 });
 
-test('a read of the namespace global inside an open window schedules no close that ends a later window early', async (t) => {
+it('a read of the namespace global inside an open window schedules no close that ends a later window early', async (t) => {
   const server = await startServer(t, {
     server: 'window-read-then-later-window',
   });
@@ -337,14 +338,14 @@ test('a read of the namespace global inside an open window schedules no close th
   assert.equal(await server.ask({ n: 0, testId: 'small' }), '[null]');
 });
 
-test('code that runs outside any request names no test', async (t) => {
+it('code that runs outside any request names no test', async (t) => {
   const server = await startServer(t, { server: 'outside-any-request' });
   server.run({ perTest: true });
 
   assert.equal(await server.ask({ n: 0, testId: 'small' }), 'undefined');
 });
 
-test('a second copy of the hook leaves lazily evaluated module scope static', async (t) => {
+it('a second copy of the hook leaves lazily evaluated module scope static', async (t) => {
   const server = await startServer(t, {
     server: 'lazy-answer',
     hooks: [serverHookUrl, `${serverHookUrl}?copy`],
@@ -358,7 +359,7 @@ test('a second copy of the hook leaves lazily evaluated module scope static', as
   assert.deepEqual(mutantIdsOf(coverage.perTest['big']), bigRequestIds);
 });
 
-test('a copy of the hook from another install that loaded first leaves the server to it', async (t) => {
+it('a copy of the hook from another install that loaded first leaves the server to it', async (t) => {
   const otherInstall = `globalThis[Symbol.for('@muirjs/siryn-playwright/server-hook')] = true;`;
   const server = await startServer(t, {
     hooks: [
@@ -370,7 +371,7 @@ test('a copy of the hook from another install that loaded first leaves the serve
   assert.equal(muirSirynPlaywrightAnyHooked(server.serverDir), false);
 });
 
-test('without per-test coverage lazily evaluated module scope and the request are static', async (t) => {
+it('without per-test coverage lazily evaluated module scope and the request are static', async (t) => {
   const server = await startServer(t, { server: 'lazy-answer' });
   const outDir = server.run({ perTest: false });
   await server.ask({ n: 2, testId: 'big' });
@@ -381,13 +382,13 @@ test('without per-test coverage lazily evaluated module scope and the request ar
   assert.deepEqual(mutantIdsOf(coverage.static), moduleScopeAndBigRequestIds);
 });
 
-test('assigning the namespace global is ignored, not a throw', async (t) => {
+it('assigning the namespace global is ignored, not a throw', async (t) => {
   const server = await startServer(t, { server: 'assign-namespace' });
 
   assert.equal(await server.ask({ n: 0 }), 'true');
 });
 
-test('a request without the header counts under its arrival time', async (t) => {
+it('a request without the header counts under its arrival time', async (t) => {
   const server = await startServer(t);
   await server.ask({ n: 2 });
   const outDir = server.run({ perTest: true });
@@ -399,17 +400,22 @@ test('a request without the header counts under its arrival time', async (t) => 
 
   assert.equal(keys.length, 1);
   const [key = ''] = keys;
-  const arrivedAt = muirSirynPlaywrightUntaggedArrival(key);
+  const arrivedAt = definedOrThrow(
+    muirSirynPlaywrightUntaggedArrival(key),
+    `an arrival time in ${key}`,
+  );
   const crossProcessClockSkewMs = 50;
   assert.ok(
-    arrivedAt !== undefined &&
-      sent - crossProcessClockSkewMs <= arrivedAt &&
-      arrivedAt <= answered + crossProcessClockSkewMs,
-    `${sent} ${key} ${answered}`,
+    sent - crossProcessClockSkewMs <= arrivedAt,
+    `sent ${String(sent)}, arrived ${key}`,
+  );
+  assert.ok(
+    arrivedAt <= answered + crossProcessClockSkewMs,
+    `arrived ${key}, answered ${String(answered)}`,
   );
 });
 
-test('a test id header the runner did not issue counts as untagged, under its arrival time', async (t) => {
+it('a test id header the runner did not issue counts as untagged, under its arrival time', async (t) => {
   const server = await startServer(t);
   const outDir = server.run({ perTest: true });
   await server.ask({ n: 0, testId: '__proto__' });
@@ -424,7 +430,7 @@ test('a test id header the runner did not issue counts as untagged, under its ar
   );
 });
 
-test('without per-test coverage every hit is static, header or not', async (t) => {
+it('without per-test coverage every hit is static, header or not', async (t) => {
   const server = await startServer(t);
   const outDir = server.run({ perTest: false });
   await server.ask({ n: 0, testId: 'small' });
@@ -435,7 +441,7 @@ test('without per-test coverage every hit is static, header or not', async (t) =
   assert.deepEqual(mutantIdsOf(coverage.static), moduleScopeAndSmallRequestIds);
 });
 
-test("a run's hit count counts only the active mutant's hits in that run", async (t) => {
+it("a run's hit count counts only the active mutant's hits in that run", async (t) => {
   const server = await startServer(t);
   const first = server.run({ perTest: false, activeMutant: '7', hitLimit: 10 });
   await server.ask({ n: 0 });
@@ -458,7 +464,7 @@ test("a run's hit count counts only the active mutant's hits in that run", async
   assert.equal(hits(second), 1);
 });
 
-test('a run folder that is gone drops the coverage, and the server keeps serving', async (t) => {
+it('a run folder that is gone drops the coverage, and the server keeps serving', async (t) => {
   const server = await startServer(t);
   muirSirynPlaywrightWriteServerControl(server.serverDir, {
     outDir: path.join(server.serverDir, 'gone'),

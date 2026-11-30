@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { after, before, test } from 'node:test';
+import { it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import type { CoverageData, Mutant } from '@stryker-mutator/api/core';
@@ -44,8 +44,9 @@ const start = Date.now();
 const { log, lines: logged } = logger({
   debug: verbose,
   onLine: verbose
-    ? (level, ...args) =>
-        console.log(((Date.now() - start) / 1000).toFixed(1), level, ...args)
+    ? (level, ...args) => {
+        console.log(((Date.now() - start) / 1000).toFixed(1), level, ...args);
+      }
     : undefined,
 });
 
@@ -145,12 +146,17 @@ async function timedLoopRun(title: string) {
   };
 }
 
-function assertTimedOut(result: MutantRunResult, reason: RegExp): void {
-  assert.equal(result.status, MutantRunStatus.Timeout, JSON.stringify(result));
-  assert.match(result.reason ?? '', reason);
+function runSlowGroup(coveringTest: string): Promise<MutantRunResult> {
+  return session.mutantRun(
+    mutant('BooleanLiteral', 'true', 'src/node-only.ts'),
+    {
+      testFilter: [testId(coveringTest)],
+      timeout: loopRunTimeout,
+    },
+  );
 }
 
-before(async () => {
+async function startRunnerSession(): Promise<Session> {
   const instrumenter = new Instrumenter(log);
   const result = await instrumenter.instrument(
     ['app.ts', 'lib.ts', 'node-only.ts'].map((file) => ({
@@ -177,384 +183,527 @@ before(async () => {
   );
   mkdirSync(oldSchemeRoot, { recursive: true });
 
-  session = await startSession(
+  return startSession(
     fixture('playwright.config.ts'),
     fixture('src/app.ts'),
     log,
   );
-});
-
-let disposed = false;
-
-after(async () => {
-  rmSync(deadRoot, { recursive: true, force: true });
-  rmSync(oldSchemeRoot, { recursive: true, force: true });
-
-  if (!disposed) {
-    await session?.dispose();
-  }
-});
-
-test('init removes the temp roots of dead runners and leaves those of the old scheme', () => {
-  assert.equal(existsSync(deadRoot), false);
-  assert.equal(existsSync(oldSchemeRoot), true);
-});
-
-test('dry run completes with every test passing', () => {
-  const { tests } = session.dryRun;
-
-  assert.equal(tests.length, 18);
-  assert.ok(
-    tests.every((t) => t.status === TestStatus.Success),
-    JSON.stringify(tests),
-  );
-});
-
-test('the hook stays out of worker threads that a test starts', () => {
-  const probe = session.dryRun.tests.find((t) =>
-    t.name.endsWith(
-      'a worker thread it starts does not install the Stryker hook',
-    ),
-  );
-
-  assert.equal(probe?.status, TestStatus.Success, JSON.stringify(probe));
-});
-
-// Playwright skips the rest of a serial group after a failure, so the `countTo` kill names only the group's first
-// test, and the test count shows the group ran whole while the `double` mutant survives.
-test('a mutant run filtered to one test of a describe.serial group runs the whole group, and only that', async () => {
-  const doubleMutant = mutant('ArithmeticOperator', 'n / 2');
-  const serial = await session.mutantRun(doubleMutant, {
-    testFilter: [testId('second user of the shared page')],
-  });
-  const alone = await session.mutantRun(doubleMutant, {
-    testFilter: [testId('shows the greeting')],
-  });
-  const killed = await session.mutantRun(mutant('EqualityOperator', 'i <= n'), {
-    testFilter: [testId('second user of the shared page')],
-  });
-
-  assert.equal(serial.status, MutantRunStatus.Survived, JSON.stringify(serial));
-  assert.equal(serial.nrOfTests, 2);
-  assert.equal(alone.status, MutantRunStatus.Survived, JSON.stringify(alone));
-  assert.equal(alone.nrOfTests, 1);
-  assert.equal(killed.status, MutantRunStatus.Killed, JSON.stringify(killed));
-  assert.deepEqual(killed.killedBy, [testId('first user of the shared page')]);
-});
-
-function runSlowGroup(coveringTest: string): Promise<MutantRunResult> {
-  return session.mutantRun(
-    mutant('BooleanLiteral', 'true', 'src/node-only.ts'),
-    {
-      testFilter: [testId(coveringTest)],
-      timeout: loopRunTimeout,
-    },
-  );
 }
 
-test('a serial peer stopped at the deadline leaves a survivor when the covering test passed', async () => {
-  const loggedBefore = logged.length;
-  const result = await runSlowGroup('passes under any mutant');
+it('the runner against a Playwright project with a webServer', async (t) => {
+  // Undefined once disposed, or when it never started.
+  let live: Session | undefined;
+  t.after(async () => {
+    rmSync(deadRoot, { recursive: true, force: true });
+    rmSync(oldSchemeRoot, { recursive: true, force: true });
+    await live?.dispose();
+  });
+  live = await startRunnerSession();
+  session = live;
 
-  assert.equal(result.status, MutantRunStatus.Survived, JSON.stringify(result));
-  assert.equal(result.nrOfTests, 1);
-  assert.notEqual(deadlineStopTook(loggedBefore), undefined);
-});
-
-test('a covering test stopped at the deadline in a serial group is a Timeout', async () => {
-  const result = await runSlowGroup(
-    'waits past the deadline under the slow mutant',
+  await t.test(
+    'init removes the temp roots of dead runners and leaves those of the old scheme',
+    () => {
+      assert.equal(existsSync(deadRoot), false);
+      assert.equal(existsSync(oldSchemeRoot), true);
+    },
   );
 
-  assertTimedOut(result, /deadline/);
-});
+  await t.test('dry run completes with every test passing', () => {
+    const { tests } = session.dryRun;
 
-test('per-test coverage separates tests that reach different code', () => {
-  const greeting = perTestCoverage('shows the greeting');
-  const counting = perTestCoverage('counts to three');
-  const loopMutant = mutant('UpdateOperator', 'i--').id;
-  const greetingMutant = mutant('StringLiteral', '""').id;
-
-  assert.ok(
-    greeting[greetingMutant],
-    'the module-level greeting is covered by the test that loads the page',
-  );
-  assert.equal(
-    greeting[loopMutant],
-    undefined,
-    'the greeting test never calls countTo',
-  );
-  assert.ok(counting[loopMutant], 'the counting test covers the loop');
-});
-
-test('per-test coverage holds exactly the mutants each test reaches, with their hit counts', () => {
-  const greeting = perTestCoverage('shows the greeting');
-  const counting = perTestCoverage('counts to three');
-
-  assert.deepEqual(Object.keys(greeting).sort(), mutantsReached(['add']));
-  assert.deepEqual(
-    Object.keys(counting).sort(),
-    mutantsReached(['add', 'countTo']),
-  );
-  assert.equal(counting[mutant('UpdateOperator', 'i--').id], 3);
-});
-
-test('a page shared from beforeAll reports its coverage as static', () => {
-  const loopMutant = mutant('UpdateOperator', 'i--').id;
-
-  assert.ok(
-    session.mutantCoverage.static[loopMutant],
-    'shared-page coverage lands in static',
-  );
-  assert.equal(
-    session.mutantCoverage.perTest[testId('first user of the shared page')],
-    undefined,
-  );
-});
-
-test('coverage survives a navigation to a page without instrumented code', () => {
-  const greetingMutant = mutant('StringLiteral', '""').id;
-  const coverage =
-    session.mutantCoverage.perTest[
-      testId('keeps coverage across a navigation to a page without the app')
-    ];
-
-  assert.ok(coverage?.[greetingMutant]);
-});
-
-test('a page never closed before the worker closes the browser still reports coverage, as static', () => {
-  const doubleMutant = mutant('ArithmeticOperator', 'n / 2').id;
-
-  assert.ok(session.mutantCoverage.static[doubleMutant]);
-});
-
-test('a page the test closes still reports its coverage, for that test', () => {
-  const halfMutant = mutant('ArithmeticOperator', 'n * 2').id;
-  const coverage =
-    session.mutantCoverage.perTest[
-      testId('halves on a second page it closes before the test ends')
-    ];
-
-  assert.ok(coverage?.[halfMutant]);
-});
-
-test('reused contexts still get per-test coverage', () => {
-  const { perTest } = session.mutantCoverage;
-  const loopMutant = mutant('UpdateOperator', 'i--').id;
-
-  assert.equal(
-    perTest[testId('reused context, first test')]?.[loopMutant],
-    undefined,
-  );
-  assert.ok(perTest[testId('reused context, second test')]?.[loopMutant]);
-});
-
-test('app code a test runs in the Playwright worker gets per-test coverage', () => {
-  const { perTest } = session.mutantCoverage;
-
-  assert.deepEqual(
-    Object.keys(perTest[testId('adds in the worker')] ?? {}).sort(),
-    mutantsReached(['add'], false),
-  );
-});
-
-test('app code imported into the Playwright worker, outside any test, is static coverage', () => {
-  const { perTest, static: atImport } = session.mutantCoverage;
-  const importMutant = mutant('StringLiteral', '""', 'src/node-only.ts').id;
-
-  assert.ok(atImport[importMutant], 'the import counts as static');
-  assert.deepEqual(
-    Object.keys(perTest).filter((id) => perTest[id]?.[importMutant]),
-    [],
-  );
-});
-
-test('app code a beforeAll hook or a worker fixture runs in the Playwright worker is static coverage', () => {
-  const { perTest, static: shared } = session.mutantCoverage;
-  const groupMutants = [
-    mutant('ArithmeticOperator', 'n - 1', 'src/node-only.ts').id,
-    mutant('ArithmeticOperator', 'n + 1', 'src/node-only.ts').id,
-  ];
-
-  groupMutants.forEach((id) => {
-    assert.ok(shared[id], `mutant ${id} counts as static`);
-    assert.deepEqual(
-      Object.keys(perTest).filter((test) => perTest[test]?.[id]),
-      [],
+    assert.equal(tests.length, 18);
+    assert.ok(
+      tests.every((t) => t.status === TestStatus.Success),
+      JSON.stringify(tests),
     );
   });
-});
 
-test('a page a beforeAll hook opens and closes in its own context is static coverage', () => {
-  assert.equal(
-    session.mutantCoverage.perTest[
-      testId('reads what the beforeAll page computed')
-    ],
-    undefined,
-  );
-});
+  await t.test(
+    'the hook stays out of worker threads that a test starts',
+    () => {
+      const probe = session.dryRun.tests.find((t) =>
+        t.name.endsWith(
+          'a worker thread it starts does not install the Stryker hook',
+        ),
+      );
 
-test('a mutant in app code that only the worker runs is killed by the test the dry run says covers it', async () => {
-  const workerMutant = mutant('ArithmeticOperator', 'a - b');
-  const worker = testId('adds in the worker');
-
-  assert.ok(session.mutantCoverage.perTest[worker]?.[workerMutant.id]);
-
-  const result = await session.mutantRun(workerMutant, {
-    testFilter: [worker],
-  });
-
-  assert.equal(result.status, MutantRunStatus.Killed, JSON.stringify(result));
-  assert.deepEqual(result.killedBy, [worker]);
-});
-
-test('an infinite loop in app code that the worker runs trips the hit limit', async () => {
-  const result = await session.mutantRun(mutant('UpdateOperator', 'i--'), {
-    testFilter: [testId('counts in the worker')],
-    hitLimit: 1000,
-  });
-
-  assertTimedOut(result, /Hit limit reached/);
-});
-
-test('a runtime mutant is killed by the test that covers it', async () => {
-  const result = await runKnownKill();
-
-  assert.equal(result.status, MutantRunStatus.Killed);
-  assert.deepEqual(result.killedBy, [testId('shows the greeting')]);
-});
-
-test('a module-level mutant in page code is killed by the test whose page loads it', async () => {
-  const result = await session.mutantRun(mutant('StringLiteral', '""'), {
-    testFilter: [testId('shows the greeting')],
-  });
-
-  assert.equal(result.status, MutantRunStatus.Killed);
-});
-
-test('a static mutant run as Stryker plans one, with no test filter and static activation, is killed', async () => {
-  const result = await session.mutantRun(
-    mutant('ArithmeticOperator', 'n - 1', 'src/node-only.ts'),
-    { mutantActivation: 'static', reloadEnvironment: true },
+      assert.equal(probe?.status, TestStatus.Success, JSON.stringify(probe));
+    },
   );
 
-  assert.equal(result.status, MutantRunStatus.Killed, JSON.stringify(result));
-  assert.deepEqual(result.killedBy, [
-    testId('reads what the beforeAll hook computed'),
-  ]);
-});
+  // Playwright skips the rest of a serial group after a failure, so the `countTo` kill names only the group's first
+  // test, and the test count shows the group ran whole while the `double` mutant survives.
+  await t.test(
+    'a mutant run filtered to one test of a describe.serial group runs the whole group, and only that',
+    async () => {
+      const doubleMutant = mutant('ArithmeticOperator', 'n / 2');
+      const serial = await session.mutantRun(doubleMutant, {
+        testFilter: [testId('second user of the shared page')],
+      });
+      const alone = await session.mutantRun(doubleMutant, {
+        testFilter: [testId('shows the greeting')],
+      });
+      const killed = await session.mutantRun(
+        mutant('EqualityOperator', 'i <= n'),
+        {
+          testFilter: [testId('second user of the shared page')],
+        },
+      );
 
-test('a mutant the selected tests do not reach survives, and the next run starts clean', async () => {
-  const survived = await session.mutantRun(
-    mutant('ArithmeticOperator', 'a - b'),
-    { testFilter: [testId('counts to three')] },
-  );
-  const killed = await runKnownKill();
-
-  assert.equal(survived.status, MutantRunStatus.Survived);
-  assert.equal(killed.status, MutantRunStatus.Killed);
-});
-
-test('a run whose selected tests no longer exist is an error, not a survivor', async () => {
-  const result = await session.mutantRun(
-    mutant('ArithmeticOperator', 'a - b'),
-    { testFilter: ['no-such-test-id'] },
-  );
-
-  assert.equal(result.status, MutantRunStatus.Error);
-});
-
-test('an infinite loop without a hit limit times out within its budget, and the next run is clean', async (t) => {
-  const { timedOut, elapsed, stopTook, killed } =
-    await timedLoopRun('counts to three');
-
-  assert.equal(
-    timedOut.status,
-    MutantRunStatus.Timeout,
-    JSON.stringify(timedOut),
-  );
-  // The per-test timeout and the deadline fall at about the same moment, so either may end the run.
-  // A deadline stop is timed from when it started, as in the deadline test; without one the whole
-  // run ended before the deadline. Playwright's teardown after either is reported, not asserted.
-  const endedAt = stopTook === undefined ? elapsed : elapsed - stopTook;
-  t.diagnostic(
-    `run took ${Math.round(elapsed)} ms, deadline stop ${stopTook === undefined ? 'none' : `took ${stopTook} ms`}`,
-  );
-  assert.ok(
-    endedAt < deadlineMs + 1000,
-    `the runner ended the run after ${Math.round(endedAt)} ms, deadline ${deadlineMs} ms`,
-  );
-  assert.equal(killed.status, MutantRunStatus.Killed, JSON.stringify(killed));
-});
-
-test('an infinite loop trips the hit limit and reports a timeout', async () => {
-  const result = await session.mutantRun(mutant('UpdateOperator', 'i--'), {
-    testFilter: [testId('counts to three')],
-    hitLimit: 1000,
-  });
-
-  assertTimedOut(result, /Hit limit reached/);
-});
-
-test('a loop in a test that raised its own timeout stops at the deadline, without a new init', async (t) => {
-  const serverPid = () =>
-    fetch('http://127.0.0.1:4321/__pid').then((response) => response.text());
-  const before = await serverPid();
-  const { timedOut, elapsed, stopTook, killed } = await timedLoopRun(
-    'counts to three under a raised timeout',
+      assert.equal(
+        serial.status,
+        MutantRunStatus.Survived,
+        JSON.stringify(serial),
+      );
+      assert.equal(serial.nrOfTests, 2);
+      assert.equal(
+        alone.status,
+        MutantRunStatus.Survived,
+        JSON.stringify(alone),
+      );
+      assert.equal(alone.nrOfTests, 1);
+      assert.equal(
+        killed.status,
+        MutantRunStatus.Killed,
+        JSON.stringify(killed),
+      );
+      assert.deepEqual(killed.killedBy, [
+        testId('first user of the shared page'),
+      ]);
+    },
   );
 
-  assertTimedOut(timedOut, /deadline/);
-  // The runner decides when the stop starts; how long Playwright's teardown then takes is not its
-  // to decide (2.1 s in 8 of 9 measured runs, 6.5 s once), so that part is reported, not asserted.
-  const stoppedAfter = elapsed - Number(stopTook);
-  t.diagnostic(
-    `stop started after ${Math.round(stoppedAfter)} ms, took ${stopTook} ms`,
-  );
-  assert.ok(stopTook !== undefined, 'the runner logged the stop');
-  assert.ok(
-    stoppedAfter >= deadlineMs - 1 && stoppedAfter < deadlineMs + 1000,
-    `stop started after ${Math.round(stoppedAfter)} ms, deadline ${deadlineMs} ms`,
-  );
-  assert.equal(killed.status, MutantRunStatus.Killed, JSON.stringify(killed));
-  assert.equal(await serverPid(), before, 'the same webServer still serves');
-});
+  await t.test(
+    'a serial peer stopped at the deadline leaves a survivor when the covering test passed',
+    async () => {
+      const loggedBefore = logged.length;
+      const result = await runSlowGroup('passes under any mutant');
 
-test('a webServer that dies between runs is restarted instead of failing every test', async () => {
-  await fetch('http://127.0.0.1:4321/__exit').catch(() => undefined);
-  assert.equal(
-    await muirSirynPlaywrightAcceptsConnections(4321),
-    false,
-    'the fixture server stopped',
+      assert.equal(
+        result.status,
+        MutantRunStatus.Survived,
+        JSON.stringify(result),
+      );
+      assert.equal(result.nrOfTests, 1);
+      assert.notEqual(deadlineStopTook(loggedBefore), undefined);
+    },
   );
 
-  const survived = await session.mutantRun(
-    mutant('ArithmeticOperator', 'a - b'),
-    { testFilter: [testId('counts to three')] },
+  await t.test(
+    'a covering test stopped at the deadline in a serial group is a Timeout',
+    async () => {
+      const result = await runSlowGroup(
+        'waits past the deadline under the slow mutant',
+      );
+
+      assert.equal(
+        result.status,
+        MutantRunStatus.Timeout,
+        JSON.stringify(result),
+      );
+      assert.match(result.reason ?? '', /deadline/);
+    },
   );
-  const killed = await runKnownKill();
 
-  assert.equal(survived.status, MutantRunStatus.Survived);
-  assert.equal(killed.status, MutantRunStatus.Killed);
-});
+  await t.test(
+    'per-test coverage separates tests that reach different code',
+    () => {
+      const greeting = perTestCoverage('shows the greeting');
+      const counting = perTestCoverage('counts to three');
+      const loopMutant = mutant('UpdateOperator', 'i--').id;
+      const greetingMutant = mutant('StringLiteral', '""').id;
 
-test('no Playwright artifacts are written next to the config', () => {
-  assert.equal(existsSync(fixture('test-results')), false);
-});
+      assert.ok(
+        greeting[greetingMutant],
+        'the module-level greeting is covered by the test that loads the page',
+      );
+      assert.equal(
+        greeting[loopMutant],
+        undefined,
+        'the greeting test never calls countTo',
+      );
+      assert.ok(counting[loopMutant], 'the counting test covers the loop');
+    },
+  );
 
-test('dispose removes the temp directory the runner kept its output and runs in', async () => {
-  const ownRoots = () =>
-    readdirSync(tmpdir()).filter((name) =>
-      name.startsWith(`muir-playwright-${process.pid}-`),
+  await t.test(
+    'per-test coverage holds exactly the mutants each test reaches, with their hit counts',
+    () => {
+      const greeting = perTestCoverage('shows the greeting');
+      const counting = perTestCoverage('counts to three');
+
+      assert.deepEqual(Object.keys(greeting).sort(), mutantsReached(['add']));
+      assert.deepEqual(
+        Object.keys(counting).sort(),
+        mutantsReached(['add', 'countTo']),
+      );
+      assert.equal(counting[mutant('UpdateOperator', 'i--').id], 3);
+    },
+  );
+
+  await t.test(
+    'a page shared from beforeAll reports its coverage as static',
+    () => {
+      const loopMutant = mutant('UpdateOperator', 'i--').id;
+
+      assert.ok(
+        session.mutantCoverage.static[loopMutant],
+        'shared-page coverage lands in static',
+      );
+      assert.equal(
+        session.mutantCoverage.perTest[testId('first user of the shared page')],
+        undefined,
+      );
+    },
+  );
+
+  await t.test(
+    'coverage survives a navigation to a page without instrumented code',
+    () => {
+      const greetingMutant = mutant('StringLiteral', '""').id;
+      const coverage =
+        session.mutantCoverage.perTest[
+          testId('keeps coverage across a navigation to a page without the app')
+        ];
+
+      assert.ok(coverage?.[greetingMutant]);
+    },
+  );
+
+  await t.test(
+    'a page never closed before the worker closes the browser still reports coverage, as static',
+    () => {
+      const doubleMutant = mutant('ArithmeticOperator', 'n / 2').id;
+
+      assert.ok(session.mutantCoverage.static[doubleMutant]);
+    },
+  );
+
+  await t.test(
+    'a page the test closes still reports its coverage, for that test',
+    () => {
+      const halfMutant = mutant('ArithmeticOperator', 'n * 2').id;
+      const coverage =
+        session.mutantCoverage.perTest[
+          testId('halves on a second page it closes before the test ends')
+        ];
+
+      assert.ok(coverage?.[halfMutant]);
+    },
+  );
+
+  await t.test('reused contexts still get per-test coverage', () => {
+    const { perTest } = session.mutantCoverage;
+    const loopMutant = mutant('UpdateOperator', 'i--').id;
+
+    assert.equal(
+      perTest[testId('reused context, first test')]?.[loopMutant],
+      undefined,
     );
-  assert.equal(
-    ownRoots().length,
-    1,
-    'the temp directory exists while the runner is up',
+    assert.ok(perTest[testId('reused context, second test')]?.[loopMutant]);
+  });
+
+  await t.test(
+    'app code a test runs in the Playwright worker gets per-test coverage',
+    () => {
+      const { perTest } = session.mutantCoverage;
+
+      assert.deepEqual(
+        Object.keys(perTest[testId('adds in the worker')] ?? {}).sort(),
+        mutantsReached(['add'], false),
+      );
+    },
   );
 
-  await session.dispose();
-  disposed = true;
+  await t.test(
+    'app code imported into the Playwright worker, outside any test, is static coverage',
+    () => {
+      const { perTest, static: atImport } = session.mutantCoverage;
+      const importMutant = mutant('StringLiteral', '""', 'src/node-only.ts').id;
 
-  assert.deepEqual(ownRoots(), []);
+      assert.ok(atImport[importMutant], 'the import counts as static');
+      assert.deepEqual(
+        Object.keys(perTest).filter((id) => perTest[id]?.[importMutant]),
+        [],
+      );
+    },
+  );
+
+  await t.test(
+    'app code a beforeAll hook or a worker fixture runs in the Playwright worker is static coverage',
+    () => {
+      const { perTest, static: shared } = session.mutantCoverage;
+      const groupMutants = [
+        mutant('ArithmeticOperator', 'n - 1', 'src/node-only.ts').id,
+        mutant('ArithmeticOperator', 'n + 1', 'src/node-only.ts').id,
+      ];
+
+      assert.deepEqual(
+        groupMutants.filter((id) => !shared[id]),
+        [],
+        'every group mutant counts as static',
+      );
+      assert.deepEqual(
+        Object.keys(perTest).filter((test) =>
+          groupMutants.some((id) => perTest[test]?.[id]),
+        ),
+        [],
+      );
+    },
+  );
+
+  await t.test(
+    'a page a beforeAll hook opens and closes in its own context is static coverage',
+    () => {
+      assert.equal(
+        session.mutantCoverage.perTest[
+          testId('reads what the beforeAll page computed')
+        ],
+        undefined,
+      );
+    },
+  );
+
+  await t.test(
+    'a mutant in app code that only the worker runs is killed by the test the dry run says covers it',
+    async () => {
+      const workerMutant = mutant('ArithmeticOperator', 'a - b');
+      const worker = testId('adds in the worker');
+
+      assert.ok(session.mutantCoverage.perTest[worker]?.[workerMutant.id]);
+
+      const result = await session.mutantRun(workerMutant, {
+        testFilter: [worker],
+      });
+
+      assert.equal(
+        result.status,
+        MutantRunStatus.Killed,
+        JSON.stringify(result),
+      );
+      assert.deepEqual(result.killedBy, [worker]);
+    },
+  );
+
+  await t.test(
+    'an infinite loop in app code that the worker runs trips the hit limit',
+    async () => {
+      const result = await session.mutantRun(mutant('UpdateOperator', 'i--'), {
+        testFilter: [testId('counts in the worker')],
+        hitLimit: 1000,
+      });
+
+      assert.equal(
+        result.status,
+        MutantRunStatus.Timeout,
+        JSON.stringify(result),
+      );
+      assert.match(result.reason ?? '', /Hit limit reached/);
+    },
+  );
+
+  await t.test(
+    'a runtime mutant is killed by the test that covers it',
+    async () => {
+      const result = await runKnownKill();
+
+      assert.equal(result.status, MutantRunStatus.Killed);
+      assert.deepEqual(result.killedBy, [testId('shows the greeting')]);
+    },
+  );
+
+  await t.test(
+    'a module-level mutant in page code is killed by the test whose page loads it',
+    async () => {
+      const result = await session.mutantRun(mutant('StringLiteral', '""'), {
+        testFilter: [testId('shows the greeting')],
+      });
+
+      assert.equal(result.status, MutantRunStatus.Killed);
+    },
+  );
+
+  await t.test(
+    'a static mutant run as Stryker plans one, with no test filter and static activation, is killed',
+    async () => {
+      const result = await session.mutantRun(
+        mutant('ArithmeticOperator', 'n - 1', 'src/node-only.ts'),
+        { mutantActivation: 'static', reloadEnvironment: true },
+      );
+
+      assert.equal(
+        result.status,
+        MutantRunStatus.Killed,
+        JSON.stringify(result),
+      );
+      assert.deepEqual(result.killedBy, [
+        testId('reads what the beforeAll hook computed'),
+      ]);
+    },
+  );
+
+  await t.test(
+    'a mutant the selected tests do not reach survives, and the next run starts clean',
+    async () => {
+      const survived = await session.mutantRun(
+        mutant('ArithmeticOperator', 'a - b'),
+        { testFilter: [testId('counts to three')] },
+      );
+      const killed = await runKnownKill();
+
+      assert.equal(survived.status, MutantRunStatus.Survived);
+      assert.equal(killed.status, MutantRunStatus.Killed);
+    },
+  );
+
+  await t.test(
+    'a run whose selected tests no longer exist is an error, not a survivor',
+    async () => {
+      const result = await session.mutantRun(
+        mutant('ArithmeticOperator', 'a - b'),
+        { testFilter: ['no-such-test-id'] },
+      );
+
+      assert.equal(result.status, MutantRunStatus.Error);
+    },
+  );
+
+  await t.test(
+    'an infinite loop without a hit limit times out within its budget, and the next run is clean',
+    async (t) => {
+      const { timedOut, elapsed, stopTook, killed } =
+        await timedLoopRun('counts to three');
+
+      assert.equal(
+        timedOut.status,
+        MutantRunStatus.Timeout,
+        JSON.stringify(timedOut),
+      );
+      // The per-test timeout and the deadline fall at about the same moment, so either may end the run.
+      // A deadline stop is timed from when it started, as in the deadline test; without one the whole
+      // run ended before the deadline. Playwright's teardown after either is reported, not asserted.
+      const endedAt = stopTook === undefined ? elapsed : elapsed - stopTook;
+      t.diagnostic(
+        `run took ${Math.round(elapsed)} ms, deadline stop ${stopTook === undefined ? 'none' : `took ${stopTook} ms`}`,
+      );
+      assert.ok(
+        endedAt < deadlineMs + 1000,
+        `the runner ended the run after ${Math.round(endedAt)} ms, deadline ${deadlineMs} ms`,
+      );
+      assert.equal(
+        killed.status,
+        MutantRunStatus.Killed,
+        JSON.stringify(killed),
+      );
+    },
+  );
+
+  await t.test(
+    'an infinite loop trips the hit limit and reports a timeout',
+    async () => {
+      const result = await session.mutantRun(mutant('UpdateOperator', 'i--'), {
+        testFilter: [testId('counts to three')],
+        hitLimit: 1000,
+      });
+
+      assert.equal(
+        result.status,
+        MutantRunStatus.Timeout,
+        JSON.stringify(result),
+      );
+      assert.match(result.reason ?? '', /Hit limit reached/);
+    },
+  );
+
+  await t.test(
+    'a loop in a test that raised its own timeout stops at the deadline, without a new init',
+    async (t) => {
+      const serverPid = () =>
+        fetch('http://127.0.0.1:4321/__pid').then((response) =>
+          response.text(),
+        );
+      const before = await serverPid();
+      const { timedOut, elapsed, stopTook, killed } = await timedLoopRun(
+        'counts to three under a raised timeout',
+      );
+
+      assert.equal(
+        timedOut.status,
+        MutantRunStatus.Timeout,
+        JSON.stringify(timedOut),
+      );
+      assert.match(timedOut.reason ?? '', /deadline/);
+      // The runner decides when the stop starts; how long Playwright's teardown then takes is not its
+      // to decide (2.1 s in 8 of 9 measured runs, 6.5 s once), so that part is reported, not asserted.
+      const stoppedAfter = elapsed - Number(stopTook);
+      t.diagnostic(
+        `stop started after ${Math.round(stoppedAfter)} ms, took ${String(stopTook)} ms`,
+      );
+      assert.notStrictEqual(stopTook, undefined, 'the runner logged the stop');
+      assert.ok(
+        stoppedAfter >= deadlineMs - 1,
+        `stop started after ${Math.round(stoppedAfter)} ms, deadline ${deadlineMs} ms`,
+      );
+      assert.ok(
+        stoppedAfter < deadlineMs + 1000,
+        `stop started after ${Math.round(stoppedAfter)} ms, deadline ${deadlineMs} ms`,
+      );
+      assert.equal(
+        killed.status,
+        MutantRunStatus.Killed,
+        JSON.stringify(killed),
+      );
+      assert.equal(
+        await serverPid(),
+        before,
+        'the same webServer still serves',
+      );
+    },
+  );
+
+  await t.test(
+    'a webServer that dies between runs is restarted instead of failing every test',
+    async () => {
+      await fetch('http://127.0.0.1:4321/__exit').catch(() => undefined);
+      assert.equal(
+        await muirSirynPlaywrightAcceptsConnections(4321),
+        false,
+        'the fixture server stopped',
+      );
+
+      const survived = await session.mutantRun(
+        mutant('ArithmeticOperator', 'a - b'),
+        { testFilter: [testId('counts to three')] },
+      );
+      const killed = await runKnownKill();
+
+      assert.equal(survived.status, MutantRunStatus.Survived);
+      assert.equal(killed.status, MutantRunStatus.Killed);
+    },
+  );
+
+  await t.test('no Playwright artifacts are written next to the config', () => {
+    assert.equal(existsSync(fixture('test-results')), false);
+  });
+
+  await t.test(
+    'dispose removes the temp directory the runner kept its output and runs in',
+    async () => {
+      const ownRoots = () =>
+        readdirSync(tmpdir()).filter((name) =>
+          name.startsWith(`muir-playwright-${process.pid}-`),
+        );
+      assert.equal(
+        ownRoots().length,
+        1,
+        'the temp directory exists while the runner is up',
+      );
+
+      await session.dispose();
+      live = undefined;
+
+      assert.deepEqual(ownRoots(), []);
+    },
+  );
 });

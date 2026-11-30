@@ -23,7 +23,7 @@ export function muirSirynPlaywrightSetEnv(
 ) {
   Object.entries(values).forEach(([name, value]) => {
     if (value === undefined) {
-      delete process.env[name];
+      Reflect.deleteProperty(process.env, name);
     } else {
       process.env[name] = value;
     }

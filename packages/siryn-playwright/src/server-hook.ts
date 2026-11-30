@@ -270,7 +270,7 @@ function flushBeforeEnd(
   response: http.ServerResponse | http2.Http2ServerResponse,
   flush: () => void,
 ) {
-  const { end } = response;
+  const end = response.end.bind(response);
 
   Object.defineProperty(response, 'end', {
     configurable: true,

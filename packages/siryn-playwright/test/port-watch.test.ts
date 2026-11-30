@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { it } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 
 import { muirSirynPlaywrightGlobalSetupWatchingConfiguredPorts } from '../src/port-watch.ts';
 
-test('the watch on a configured port waits between checks, so a global setup that waits on a timer finishes', async () => {
+it('the watch on a configured port waits between checks, so a global setup that waits on a timer finishes', async () => {
   let checks = 0;
 
   await muirSirynPlaywrightGlobalSetupWatchingConfiguredPorts(
@@ -14,10 +14,10 @@ test('the watch on a configured port waits between checks, so a global setup tha
       configuredChecks: [
         {
           name: 'webServer 0',
-          isUp: async () => {
+          isUp: () => {
             checks += 1;
 
-            return false;
+            return Promise.resolve(false);
           },
         },
       ],

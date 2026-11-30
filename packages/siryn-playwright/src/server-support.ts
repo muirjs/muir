@@ -32,7 +32,7 @@ export type MuirSirynPlaywrightServerSupport =
       readonly mutants: MuirSirynPlaywrightServerMutants | undefined;
     };
 
-const off = { kind: 'off' } as const;
+const off: MuirSirynPlaywrightServerSupport = { kind: 'off' };
 
 /** `side` is undefined when `mutate` is false, or when `'auto'` was refused. */
 export function muirSirynPlaywrightServerSupportAtInit(

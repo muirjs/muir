@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import { strykerPlugins } from '../src/index.ts';
 
@@ -30,12 +30,12 @@ async function readmeConfig(): Promise<unknown> {
 
 const init = field(packageJson, 'initStrykerConfig');
 
-test('stryker init selects the test runner the package declares', () => {
+it('stryker init selects the test runner the package declares', () => {
   assert.deepEqual(field(init, 'appendPlugins'), [field(packageJson, 'name')]);
   assert.equal(field(init, 'testRunner'), strykerPlugins[0]?.name);
 });
 
-test("stryker init's comment links the package homepage", () => {
+it("stryker init's comment links the package homepage", () => {
   const comment = field(init, 'testRunner_comment');
   const homepage = field(packageJson, 'homepage');
   assert.equal(typeof homepage, 'string');
@@ -43,16 +43,16 @@ test("stryker init's comment links the package homepage", () => {
   assert.ok(String(comment).includes(String(homepage)));
 });
 
-test('stryker init writes the settings the README recommends', async () => {
+it('stryker init writes the settings the README recommends', async () => {
   const config = await readmeConfig();
   const settings = Object.keys(init ?? {}).filter(
     (key) => key !== 'testRunner_comment',
   );
 
-  for (const key of settings) {
-    assert.deepEqual(field(config, key), field(init, key), key);
-  }
-
+  assert.deepEqual(
+    settings.map((key) => [key, field(config, key)]),
+    settings.map((key) => [key, field(init, key)]),
+  );
   assert.deepEqual(
     Object.keys(config ?? {}).filter((key) => key !== 'mutate'),
     settings,

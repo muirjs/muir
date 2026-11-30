@@ -55,7 +55,7 @@ export function muirSirynPlaywrightReportKey(
   fileName: string,
   { mutatorName, replacement, location: { start, end } }: ReportedMutant,
 ): string {
-  return `${fileName}@${start.line}:${start.column}-${end.line}:${end.column}\n${mutatorName}: ${replacement}`;
+  return `${fileName}@${start.line}:${start.column}-${end.line}:${end.column}\n${mutatorName}: ${String(replacement)}`;
 }
 
 export function muirSirynPlaywrightMutantKey(

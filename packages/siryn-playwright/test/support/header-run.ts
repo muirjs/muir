@@ -35,7 +35,7 @@ async function recordingServer(t: TestContext) {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => server.close());
   const address = server.address();
-  assert.ok(address !== null && typeof address === 'object');
+  assert.ok(address instanceof Object, 'the server listens on a port');
 
   return { requests, port: address.port };
 }

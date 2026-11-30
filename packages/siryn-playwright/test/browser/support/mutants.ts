@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { after, before, test } from 'node:test';
-import { dirname, join } from 'node:path';
+import { it } from 'node:test';
+import { basename, dirname, join } from 'node:path';
 
 import {
   muirProteusPlaywrightMutators,
@@ -95,7 +95,7 @@ export function playwrightMutatorRows(
 
   // The runner's init probes the instrumenter with a built-in mutator, which the install removes from this process.
   // So init lists the plain spec, and the instrumented one replaces it before the dry run.
-  before(async () => {
+  async function startMutatedSession(): Promise<Session> {
     const compiled = join(testDir, 'mutated.spec.js');
     rmSync(testDir, { recursive: true, force: true });
     rmSync(join(dirname(configFile), 'test-results'), {
@@ -105,7 +105,7 @@ export function playwrightMutatorRows(
     mkdirSync(testDir, { recursive: true });
     writeFileSync(compiled, transpile(source));
 
-    session = await startSession(configFile, spec, log, async () => {
+    return startSession(configFile, spec, log, async () => {
       await muirProteusPlaywrightMutators(options);
       const result = await new Instrumenter(log).instrument(
         [{ name: spec, content: source, mutate: true }],
@@ -116,47 +116,55 @@ export function playwrightMutatorRows(
       assert.ok(instrumented, 'the instrumented spec');
       writeFileSync(compiled, transpile(instrumented.content));
     });
-  });
+  }
 
-  after(async () => {
-    await session?.dispose();
-  });
+  it(`the Playwright mutators in ${basename(spec)}`, async (t) => {
+    const current = await startMutatedSession();
+    session = current;
+    t.after(() => current.dispose());
 
-  test('every test of the spec passes in the dry run', () => {
-    const { tests } = started().dryRun;
+    await t.test('every test of the spec passes in the dry run', () => {
+      const { tests } = started().dryRun;
 
-    assert.equal(tests.length, testCount, JSON.stringify(tests));
-    assert.ok(
-      tests.every((t) => t.status === TestStatus.Success),
-      JSON.stringify(tests),
+      assert.equal(tests.length, testCount, JSON.stringify(tests));
+      assert.ok(
+        tests.every((test) => test.status === TestStatus.Success),
+        JSON.stringify(tests),
+      );
+    });
+
+    await Promise.all(
+      rows.flatMap((row) => {
+        const { mutator, original, replacement, killer, bystander } = row;
+        const change = `${original} -> ${replacement === ';' ? 'removed' : replacement}`;
+
+        return [
+          // The bystander's test body never reaches the mutant, so this pins the runner's test filter and its
+          // Survived report, not the mutator.
+          t.test(
+            `${mutator}: "${bystander}" never reaches ${change}, so the runner reports it Survived`,
+            async () => {
+              const result = await mutantRun(row, bystander);
+
+              assert.equal(
+                result.status,
+                MutantRunStatus.Survived,
+                JSON.stringify(result),
+              );
+            },
+          ),
+          t.test(`${mutator}: "${killer}" kills ${change}`, async () => {
+            const result = await mutantRun(row, killer);
+
+            assert.equal(
+              result.status,
+              MutantRunStatus.Killed,
+              JSON.stringify(result),
+            );
+            assert.deepEqual(result.killedBy, [started().testId(killer)]);
+          }),
+        ];
+      }),
     );
-  });
-
-  rows.forEach((row) => {
-    const { mutator, original, replacement, killer, bystander } = row;
-    const change = `${original} -> ${replacement === ';' ? 'removed' : replacement}`;
-
-    // The bystander's test body never reaches the mutant, so this pins the runner's test filter and its Survived
-    // report, not the mutator.
-    test(`${mutator}: "${bystander}" never reaches ${change}, so the runner reports it Survived`, async () => {
-      const result = await mutantRun(row, bystander);
-
-      assert.equal(
-        result.status,
-        MutantRunStatus.Survived,
-        JSON.stringify(result),
-      );
-    });
-
-    test(`${mutator}: "${killer}" kills ${change}`, async () => {
-      const result = await mutantRun(row, killer);
-
-      assert.equal(
-        result.status,
-        MutantRunStatus.Killed,
-        JSON.stringify(result),
-      );
-      assert.deepEqual(result.killedBy, [started().testId(killer)]);
-    });
   });
 }

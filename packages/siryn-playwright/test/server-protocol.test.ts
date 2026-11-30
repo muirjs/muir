@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import {
   muirSirynPlaywrightAnyHooked,
@@ -18,7 +18,7 @@ import {
 } from '../src/server-protocol.ts';
 import { tempTree } from './support/doubles.ts';
 
-test('a control file written by the runner reads back whole, and its temp file is gone', (t) => {
+it('a control file written by the runner reads back whole, and its temp file is gone', (t) => {
   const dir = tempTree(t, 'server-control-');
   const control = {
     outDir: 'runs/3',
@@ -38,12 +38,12 @@ test('a control file written by the runner reads back whole, and its temp file i
   assert.deepEqual(readdirSync(dir), [muirSirynPlaywrightControlFile]);
 });
 
-test('a missing or invalid control file reads as none', (t) => {
+it('a missing or invalid control file reads as none', (t) => {
   const dir = tempTree(t, 'server-control-');
 
   assert.equal(muirSirynPlaywrightReadServerControl(dir), undefined);
 
-  [
+  const refused = [
     '{"outDir":"o"',
     'null',
     '[]',
@@ -55,11 +55,16 @@ test('a missing or invalid control file reads as none', (t) => {
     '{"outDir":"o","perTest":true,"issuedTestIds":["a",1]}',
     '{"outDir":"o","perTest":true,"testIdHosts":"localhost:4820"}',
     '{"outDir":"o","perTest":true,"testIdHosts":["localhost:4820",1]}',
-  ].forEach((raw) => {
-    writeFileSync(path.join(dir, muirSirynPlaywrightControlFile), raw);
+  ];
 
-    assert.equal(muirSirynPlaywrightReadServerControl(dir), undefined, raw);
-  });
+  assert.deepEqual(
+    refused.map((raw) => {
+      writeFileSync(path.join(dir, muirSirynPlaywrightControlFile), raw);
+
+      return [raw, muirSirynPlaywrightReadServerControl(dir)];
+    }),
+    refused.map((raw) => [raw, undefined]),
+  );
   assert.deepEqual(
     muirSirynPlaywrightParseServerControl('{"outDir":"o","perTest":true}'),
     {
@@ -71,7 +76,7 @@ test('a missing or invalid control file reads as none', (t) => {
   );
 });
 
-test('hooked marks are found and forgotten, and nothing else in the folder is touched', (t) => {
+it('hooked marks are found and forgotten, and nothing else in the folder is touched', (t) => {
   const dir = tempTree(t, 'server-hooked-', {
     [muirSirynPlaywrightControlFile]: '{}',
   });
@@ -88,7 +93,7 @@ test('hooked marks are found and forgotten, and nothing else in the folder is to
   assert.deepEqual(readdirSync(dir), [muirSirynPlaywrightControlFile]);
 });
 
-test('a host key names every loopback host as localhost and fills in the default port', () => {
+it('a host key names every loopback host as localhost and fills in the default port', () => {
   assert.equal(
     muirSirynPlaywrightHostKey(new URL('http://localhost:4820/a')),
     'localhost:4820',
@@ -111,7 +116,7 @@ test('a host key names every loopback host as localhost and fills in the default
   );
 });
 
-test('a host key names the any-addresses 0.0.0.0 and [::] as localhost, like the loopback hosts', () => {
+it('a host key names the any-addresses 0.0.0.0 and [::] as localhost, like the loopback hosts', () => {
   assert.equal(
     muirSirynPlaywrightHostKey(new URL('http://0.0.0.0:4820/a')),
     'localhost:4820',
@@ -122,7 +127,7 @@ test('a host key names the any-addresses 0.0.0.0 and [::] as localhost, like the
   );
 });
 
-test('an untagged key carries its arrival time, and no other key reads as untagged', () => {
+it('an untagged key carries its arrival time, and no other key reads as untagged', () => {
   assert.equal(
     muirSirynPlaywrightUntaggedArrival(
       muirSirynPlaywrightUntaggedKey(1700000000123),

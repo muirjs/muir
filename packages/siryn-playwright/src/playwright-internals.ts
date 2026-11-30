@@ -84,7 +84,7 @@ export interface MuirSirynPlaywrightProjectSelection {
   ): readonly MuirSirynPlaywrightConfigProject[];
 }
 
-export const muirSirynPlaywrightTestRunnerMethods = [
+export const muirSirynPlaywrightTestRunnerMethods = Object.freeze([
   'initialize',
   'loadConfig',
   'listTests',
@@ -92,7 +92,7 @@ export const muirSirynPlaywrightTestRunnerMethods = [
   'runGlobalTeardown',
   'runTests',
   'stopTests',
-] as const satisfies readonly (keyof MuirSirynPlaywrightInternalTestRunner)[];
+] satisfies (keyof MuirSirynPlaywrightInternalTestRunner)[]);
 
 export interface MuirSirynPlaywrightCoreBundleModule {
   readonly utils: {
@@ -677,7 +677,19 @@ export function muirSirynPlaywrightInstrumentationOf(
 }
 
 /** What the timeout manager of Playwright 1.63 and 1.64 runs: the test body, hooks, worker teardown, modifiers. */
-const slotTypes = [
+export type MuirSirynPlaywrightSlotType =
+  | 'test'
+  | 'beforeEach'
+  | 'afterEach'
+  | 'beforeAll'
+  | 'afterAll'
+  | 'teardown'
+  | 'skip'
+  | 'slow'
+  | 'fail'
+  | 'fixme';
+
+const slotTypes = Object.freeze([
   'test',
   'beforeEach',
   'afterEach',
@@ -688,9 +700,7 @@ const slotTypes = [
   'slow',
   'fail',
   'fixme',
-] as const;
-
-export type MuirSirynPlaywrightSlotType = (typeof slotTypes)[number];
+] satisfies MuirSirynPlaywrightSlotType[]);
 
 export interface MuirSirynPlaywrightRunningSlot {
   readonly type: MuirSirynPlaywrightSlotType;

@@ -128,7 +128,9 @@ export function muirSirynPlaywrightAnyHooked(dir: string): boolean {
 export function muirSirynPlaywrightForgetHooked(dir: string) {
   fs.readdirSync(dir)
     .filter((file) => file.startsWith(muirSirynPlaywrightHookedPrefix))
-    .forEach((file) => fs.rmSync(path.join(dir, file)));
+    .forEach((file) => {
+      fs.rmSync(path.join(dir, file));
+    });
 }
 
 const localhostAliases: ReadonlySet<string> = new Set([
