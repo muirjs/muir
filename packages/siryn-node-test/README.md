@@ -31,12 +31,13 @@ pnpm exec stryker run
 Answer the initializer's questions as follows:
 
 1. For the preset, pick `None/other`.
-2. For the test runner, pick `@muirjs/siryn`. The initializer names each runner after its package: it removes
-   `@stryker-mutator/` and the first `stryker-` from the package name, then keeps the text before the first hyphen.
-   `@muirjs/siryn-playwright` shows as `@muirjs/siryn` too, and the initializer takes the first package of that
-   name, so check the configuration it writes: it names the runner `muir-siryn-node-test` and loads
-   `@muirjs/siryn-node-test` through `appendPlugins`. When it names the Playwright runner instead, set both by hand, as
-   [Configure Stryker](#configure-stryker) shows.
+2. For the test runner, pick `@muirjs/siryn`. The initializer of StrykerJS 10.1.1 names each runner after its
+   package: it removes `@stryker-mutator/` and the first `stryker-` from the package name, then keeps the text before
+   the first hyphen. `@muirjs/siryn-playwright` shows as `@muirjs/siryn` too, and the initializer installs and
+   configures the first package of that name, so check which package it installed and the configuration it writes:
+   it names the runner `muir-siryn-node-test` and loads `@muirjs/siryn-node-test` through `appendPlugins`. When it
+   installed the Playwright runner instead, install this runner by name, as [Install](#install) shows, and set both
+   options by hand, as [Configure Stryker](#configure-stryker) shows.
 3. For the build command, keep the default, `none`, unless your tests need a build.
 
 The other questions ask for the reporters, the package manager, and the configuration file type. Answer them as you
@@ -70,11 +71,16 @@ export default {
   appendPlugins: ['@muirjs/siryn-node-test'],
   testRunner: 'muir-siryn-node-test',
   muirSirynNodeTest: { testFiles: ['test/**/*.test.js'] },
+  thresholds: { break: 80 },
 };
 ```
 
 `appendPlugins` adds the runner to the plugins that Stryker loads by default, so Stryker still loads its own plugins,
 such as the TypeScript checker. The initializer writes the same option.
+
+Stryker's `thresholds.break` defaults to none, so a run passes at any score, and the initializer sets none. Run once,
+then set `break` to the measured score, rounded down, and raise it as the score rises. The `80` above stands for that
+score.
 
 By default, the runner runs the test files that Nx's convention names: every `.spec` or `.test` file that ends in
 `.js`, `.jsx`, `.ts` or `.tsx`, such as `app.spec.ts` or `app.test.js`, outside `node_modules`. The default also
