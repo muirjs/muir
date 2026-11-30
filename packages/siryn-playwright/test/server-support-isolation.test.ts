@@ -258,13 +258,17 @@ test('isolate restarts the webServer before the first mutant run when the dry ru
 
 test("webServer.mutate: 'auto' with server coverage in the dry run isolates a server mutant run, like true", async (t) => {
   const fake = serverFake(t, { runTests: passAllWithDryRunServerMutants('2') });
-  const { shell } = fake.runner({ mutate: 'auto' });
+  const { shell, lines } = fake.runner({ mutate: 'auto' });
   await shell.init();
   await shell.dryRun(dryRunOptions());
 
   await shell.mutantRun(runtimeRun('2'));
 
   assert.equal(fake.setups.length, 3);
+  assert.deepEqual(
+    lines.filter(([, message]) => message.includes('stays off')),
+    [],
+  );
 });
 
 test("webServer.mutate: 'auto' whose dry run reached no server mutant turns server support off with one info line, so a static mutant run keeps the webServer", async (t) => {

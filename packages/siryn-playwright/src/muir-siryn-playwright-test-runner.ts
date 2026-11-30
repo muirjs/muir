@@ -9,7 +9,6 @@ import { commonTokens, tokens } from '@stryker-mutator/api/plugin';
 import type {
   DryRunOptions,
   DryRunResult,
-  ErrorMutantRunResult,
   MutantRunOptions,
   MutantRunResult,
   TestRunner as StrykerTestRunner,
@@ -92,6 +91,14 @@ import {
   muirSirynPlaywrightWriteServerMutantsFile,
 } from './server-isolation.ts';
 import {
+  muirSirynPlaywrightServerSideOf,
+  type MuirSirynPlaywrightServerSide,
+  type MuirSirynPlaywrightServerSupport,
+  muirSirynPlaywrightServerSupportAfterDryRun,
+  muirSirynPlaywrightServerSupportAtInit,
+  muirSirynPlaywrightServerSupportFromSandbox,
+} from './server-support.ts';
+import {
   muirSirynPlaywrightCopySurvivorTraces,
   muirSirynPlaywrightReadTracesTarget,
   type MuirSirynPlaywrightTracesTarget,
@@ -109,20 +116,11 @@ import {
   muirSirynPlaywrightConfigTimeouts,
 } from './timeouts.ts';
 
-/** The webServer side of a session, when server support is on. */
-interface ServerSide {
-  readonly mutate: MuirSirynPlaywrightServerMutate;
-  /** Holds the control file and the hooked marks of the processes global setup starts. */
-  readonly dir: string;
-  readonly testIdHosts: readonly string[];
-}
-
 interface Session {
   readonly options: MuirSirynPlaywrightRunnerOptions;
   readonly playwright: MuirSirynPlaywrightInternalTestRunner;
   readonly root: MuirSirynPlaywrightTempRoot;
   readonly servers: readonly MuirSirynPlaywrightServerCheck[];
-  readonly server: ServerSide | undefined;
   readonly serialGroups: MuirSirynPlaywrightSerialGroups;
   readonly listedTestIds: readonly string[];
   readonly timeouts: MuirSirynPlaywrightConfigTimeouts;
@@ -191,7 +189,7 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
   #session: Session | undefined;
   /** The static mutant the webServer last started with. */
   #serverMutant: string | undefined;
-  #dryRunServerMutants: MuirSirynPlaywrightServerMutants | undefined;
+  #serverSupport: MuirSirynPlaywrightServerSupport = { kind: 'off' };
   #serverMutantsFile: MuirSirynPlaywrightServerMutantsFile | undefined;
   // Stryker disable next-line StringLiteral: equivalent, as only 'server' is ever compared, so any other kind restarts the same
   #previousRun: MuirSirynPlaywrightRunKind = 'other';
@@ -331,12 +329,15 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
       // Listed after global setup, like Playwright's own CLI, because test files may read what it
       // creates.
       const listed = await muirSirynPlaywrightListTests(playwright, running);
+      this.#serverSupport = muirSirynPlaywrightServerSupportAtInit(
+        options.webServer.mutate,
+        server,
+      );
       this.#session = {
         options,
         playwright,
         root,
         servers,
-        server,
         serialGroups: muirSirynPlaywrightSerialGroups(listed, (suite) =>
           muirSirynPlaywrightIsSerialSuite(suite, pw.version),
         ),
@@ -386,9 +387,13 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
       undefined,
       session.options.webServer.isolate && output.serverMutants.length > 0,
     );
-    this.#dryRunServerMutants = new Set(output.serverMutants);
+    const before = this.#serverSupport;
+    this.#serverSupport = muirSirynPlaywrightServerSupportAfterDryRun(
+      before,
+      output.serverMutants,
+    );
 
-    if (session.options.webServer.mutate) {
+    if (before.kind !== 'off') {
       muirSirynPlaywrightWriteServerMutantsFile(
         this.#sandbox,
         output.serverMutants,
@@ -408,21 +413,13 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
       logCoverageGaps(this.#log, gaps);
     }
 
-    if (
-      session.options.webServer.mutate === 'auto' &&
-      session.server &&
-      output.serverMutants.length === 0
-    ) {
-      this.#session = { ...session, server: undefined };
+    if (before.kind === 'pending' && this.#serverSupport.kind === 'off') {
       this.#log.info(
         `Server-side mutants stay NoCoverage: with ${muirSirynPlaywrightMutateOption}: 'auto', the dry run reached no mutant in the code the Playwright webServer runs, so server support stays off.`,
       );
     }
 
-    if (
-      session.options.webServer.mutate === false &&
-      session.servers.length > 0
-    ) {
+    if (before.kind === 'off' && session.servers.length > 0) {
       this.#log.info(
         `Server-side mutants stay NoCoverage: the code the Playwright webServer runs is mutated only with ${muirSirynPlaywrightMutateOption}: true.`,
       );
@@ -432,11 +429,17 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
   }
 
   async mutantRun(options: MutantRunOptions): Promise<MutantRunResult> {
-    const session = this.#adoptDryRunDecision(this.#ready());
+    const session = this.#ready();
+    const support = muirSirynPlaywrightServerSupportFromSandbox(
+      this.#serverSupport,
+      () => this.#readServerMutantsFile(),
+    );
 
-    if ('status' in session) {
-      return session;
+    if ('error' in support) {
+      return { status: MutantRunStatus.Error, errorMessage: support.error };
     }
+
+    this.#serverSupport = support;
 
     const request = muirSirynPlaywrightMutantRunRequest(options, session);
     let output: MuirSirynPlaywrightRunOutput;
@@ -489,41 +492,6 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
         `Mutant ${mutant.id}: could not copy its traces: ${String(error)}`,
       );
     }
-  }
-
-  #adoptDryRunDecision(session: Session): Session | ErrorMutantRunResult {
-    if (
-      session.options.webServer.mutate !== 'auto' ||
-      this.#dryRunServerMutants !== undefined
-    ) {
-      return session;
-    }
-
-    const file = this.#readServerMutantsFile();
-
-    if (!('mutants' in file)) {
-      return session;
-    }
-
-    if (file.mutants.size > 0 && !session.server) {
-      return {
-        status: MutantRunStatus.Error,
-        errorMessage:
-          `${muirSirynPlaywrightMutateOption} is 'auto' and the dry run reached server-side mutants, but this process turned server ` +
-          `support off at init (see its warning), so it cannot run them. Set ${muirSirynPlaywrightMutateOption}: true to see the ` +
-          'cause as an error.',
-      };
-    }
-
-    this.#dryRunServerMutants = file.mutants;
-
-    if (file.mutants.size > 0) {
-      return session;
-    }
-
-    this.#session = { ...session, server: undefined };
-
-    return this.#session;
   }
 
   #ready(): Session {
@@ -584,16 +552,17 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
     );
 
     try {
+      const side = muirSirynPlaywrightServerSideOf(this.#serverSupport);
       const { env, params, control } = muirSirynPlaywrightRunPlan(
         request,
         outDir,
-        session.server?.testIdHosts,
+        side?.testIdHosts,
         session.listedTestIds,
         session.pageScripts,
       );
 
-      if (session.server) {
-        muirSirynPlaywrightWriteServerControl(session.server.dir, control);
+      if (side) {
+        muirSirynPlaywrightWriteServerControl(side.dir, control);
       }
 
       // Only the workers this run forks see these; the webServer started earlier never does.
@@ -657,24 +626,28 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
   }
 
   #serverMutants(session: Session): MuirSirynPlaywrightServerMutants {
-    if (!session.server) {
+    const support = this.#serverSupport;
+
+    if (support.kind === 'off' || support.kind === 'refused') {
       return new Set();
     }
 
-    if (this.#dryRunServerMutants === undefined) {
-      const file = this.#readServerMutantsFile();
-
-      if ('mutants' in file) {
-        this.#dryRunServerMutants = file.mutants;
-      } else {
-        this.#log.warn(
-          `This process did not run the dry run and cannot read the mutants the webServer ran in it (${file.cause}), so it restarts the webServer ${session.options.webServer.isolate ? 'around every mutant run' : 'for every static mutant'}.`,
-        );
-        this.#dryRunServerMutants = 'unknown';
-      }
+    if (support.kind === 'on' && support.mutants !== undefined) {
+      return support.mutants;
     }
 
-    return this.#dryRunServerMutants;
+    const file = this.#readServerMutantsFile();
+
+    if (!('mutants' in file)) {
+      this.#log.warn(
+        `This process did not run the dry run and cannot read the mutants the webServer ran in it (${file.cause}), so it restarts the webServer ${session.options.webServer.isolate ? 'around every mutant run' : 'for every static mutant'}.`,
+      );
+    }
+
+    const mutants = 'mutants' in file ? file.mutants : 'unknown';
+    this.#serverSupport = { kind: 'on', side: support.side, mutants };
+
+    return mutants;
   }
 
   #readServerMutantsFile(): MuirSirynPlaywrightServerMutantsFile {
@@ -690,7 +663,10 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
     mutant: string | undefined,
     isolate: boolean,
   ) {
-    if (!session.server || (!isolate && mutant === this.#serverMutant)) {
+    if (
+      !muirSirynPlaywrightServerSideOf(this.#serverSupport) ||
+      (!isolate && mutant === this.#serverMutant)
+    ) {
       return;
     }
 
@@ -704,7 +680,7 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
     const start = (startMutant: string | undefined) => () =>
       this.#globalSetup(
         session.playwright,
-        session.server,
+        muirSirynPlaywrightServerSideOf(this.#serverSupport),
         startMutant,
         session.servers,
       );
@@ -748,7 +724,7 @@ export class MuirSirynPlaywrightTestRunner implements StrykerTestRunner {
 
   async #globalSetup(
     playwright: MuirSirynPlaywrightInternalTestRunner,
-    server: ServerSide | undefined,
+    server: MuirSirynPlaywrightServerSide | undefined,
     mutant: string | undefined,
     running: readonly MuirSirynPlaywrightServerCheck[] = [],
   ) {
@@ -798,7 +774,7 @@ async function serverSide(
   root: Pick<MuirSirynPlaywrightTempRoot, 'dir'>,
   webServers: readonly MuirSirynPlaywrightConfigWebServer[],
   isURLAvailable: MuirSirynPlaywright['isURLAvailable'],
-): Promise<ServerSide> {
+): Promise<MuirSirynPlaywrightServerSide> {
   if (webServers.some((server) => server.setsNodeOptions)) {
     throw new MuirSirynPlaywrightServerSupportRefused(
       mutate,
