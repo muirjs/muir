@@ -1,6 +1,7 @@
 export type { MuirTestModified } from './modified.ts';
 export type {
   MuirTestName,
+  MuirTestSubtestOptions,
   MuirTestTableOptions,
   MuirTestTableReturn,
 } from './register.ts';

@@ -11,7 +11,7 @@ describe('the options of muirTestEach and muirTestFor', () => {
       muirTestEach([1])('no function %s');
       muirTestFor([1])('options only %s', { timeout: 100 });
       // @ts-expect-error The types take no timeout after options, which untyped callers can still pass.
-      muirTestEach([1])('options and a timeout %s', { skip: true }, 5000);
+      void muirTestEach([1])('options and a timeout %s', { skip: true }, 5000);
       muirTestEach([1])('a todo reason %s', { todo: 'later' });
       muirTestEach([1])('skipped %s', { skip: true });
     }, [
@@ -70,16 +70,16 @@ describe('the options of muirTestEach and muirTestFor', () => {
   it('throws before registering a test for options after a function, two functions, or null options', () => {
     assert.throws(() => {
       // @ts-expect-error -- options after the function, which the types refuse and the check must catch
-      muirTestEach([1])('x', () => {}, {});
+      void muirTestEach([1])('x', () => {}, {});
     }, signatures);
     const second = () => {};
     assert.throws(() => {
       // @ts-expect-error -- a second function, which the types refuse and the check must catch
-      muirTestFor([1])('x', () => {}, second);
+      void muirTestFor([1])('x', () => {}, second);
     }, signatures);
     assert.throws(() => {
       // @ts-expect-error -- null options, which the types refuse and the check must catch
-      muirTestEach([1])('x', null, () => {});
+      void muirTestEach([1])('x', null, () => {});
     }, signatures);
   });
 });
@@ -94,7 +94,7 @@ describe('t.assert.reports', () => {
       }, []),
       {
         message:
-          't.assert.reports cases can use only muirTestEach, muirTestFor, report and globals, not captured.',
+          't.assert.reports cases can use only it, muirTestEach, muirTestFor, report and globals, not captured.',
       },
     );
   });

@@ -34,7 +34,8 @@ declare module 'node:test' {
     interface TestContextAssert {
       /**
        * Runs a test file that calls `cases` and asserts that node:test reports `expected`, in order. The file has
-       * `muirTestEach`, `muirTestFor` and `report` and nothing else of the caller's, so `cases` can use only those and globals.
+       * node:test's `it`, `muirTestEach`, `muirTestFor` and `report` and nothing else of the caller's, so `cases` can use
+       * only those and globals.
        * With `only`, node:test runs only the tests marked only.
        */
       reports(
@@ -64,7 +65,7 @@ async function reported(cases: () => void, only = false): Promise<Reported[]> {
 
   if (captured.length > 0) {
     throw new Error(
-      `t.assert.reports cases can use only muirTestEach, muirTestFor, report and globals, not ${captured.join(', ')}.`,
+      `t.assert.reports cases can use only it, muirTestEach, muirTestFor, report and globals, not ${captured.join(', ')}.`,
     );
   }
 
@@ -77,6 +78,7 @@ async function reported(cases: () => void, only = false): Promise<Reported[]> {
     writeFileSync(
       file,
       [
+        `import { it } from 'node:test';`,
         `import { muirTestEach } from ${JSON.stringify(testEach)};`,
         `import { muirTestFor } from ${JSON.stringify(testFor)};`,
         String(report),
@@ -136,7 +138,7 @@ const libraries = new Map<string, ts.SourceFile | undefined>();
  * checker reports as names it cannot find. The library files are parsed once and shared by every call.
  */
 function capturedNames(source: string): string[] {
-  const text = `declare const muirTestEach: any, muirTestFor: any, report: any;\n(${source})();\n`;
+  const text = `declare const it: any, muirTestEach: any, muirTestFor: any, report: any;\n(${source})();\n`;
   const program = ts.createProgram([casesFile], compilerOptions, {
     ...host,
     getSourceFile: (name, version) => {

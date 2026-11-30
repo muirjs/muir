@@ -24,18 +24,40 @@ export type MuirFlags = Pick<
 export type MuirEachCallback = (...args: never) => void | Promise<void>;
 type Body = (t: TestContext) => void | Promise<void>;
 
-/** The typed function a table returns, with the callback type its table function gives `fn`. */
+/** A subtest table's options: the table's options and `parent`, the running test whose subtests the cases become. */
+export interface MuirTestSubtestOptions extends MuirTestTableOptions {
+  readonly parent: TestContext;
+}
+
+/**
+ * The typed function a table returns, with the callback type its table function gives `fn`. With `parent`, it returns
+ * the promise of the cases, which settles once they have run, for the parent to await.
+ */
 export interface MuirTestTableReturn<TCallback> {
   (name: MuirTestName, fn?: TCallback, timeout?: number): void;
-  (name: MuirTestName, options: MuirTestTableOptions, fn?: TCallback): void;
+  (
+    name: MuirTestName,
+    options: MuirTestTableOptions & { readonly parent?: undefined },
+    fn?: TCallback,
+  ): void;
+  (
+    name: MuirTestName,
+    options: MuirTestSubtestOptions,
+    fn?: TCallback,
+  ): Promise<void>;
 }
+
+/** The options a table's returned function reads: a table's, with `parent` for a subtest table. */
+type Options = MuirTestTableOptions & {
+  readonly parent?: MuirTestSubtestOptions['parent'] | undefined;
+};
 
 /** What the table's returned function takes, in any of Vitest's call shapes. */
 export type MuirRegister<TCallback> = (
   name: MuirTestName,
-  optionsOrFn?: TCallback | MuirTestTableOptions,
+  optionsOrFn?: TCallback | Options,
   fnOrTimeout?: TCallback | number,
-) => void;
+) => Promise<void>;
 
 /** One test of the table: the values its name formats, and how it calls the table's function. */
 interface Case<TCallback> {
@@ -52,9 +74,9 @@ const signatures =
  * other shapes, which throw; the parameter types include the nulls and the misplaced options they can pass.
  */
 export function muirParseArguments<TCallback extends MuirEachCallback>(
-  optionsOrFn: TCallback | MuirTestTableOptions | null | undefined,
+  optionsOrFn: TCallback | Options | null | undefined,
   fnOrTimeout: TCallback | MuirTestTableOptions | number | null | undefined,
-): { options: MuirTestTableOptions; fn?: TCallback } {
+): { options: Options; fn?: TCallback } {
   if (
     optionsOrFn === null ||
     (typeof fnOrTimeout === 'object' && fnOrTimeout !== null) ||
@@ -87,8 +109,11 @@ export function muirRegister<TCallback extends MuirEachCallback>(
 ): MuirRegister<TCallback> {
   return (name, optionsOrFn, fnOrTimeout) => {
     const template = muirFormatName(name);
-    const { options, fn } = muirParseArguments(optionsOrFn, fnOrTimeout);
-    const defined = Object.entries(options).filter(
+    const {
+      options: { parent, ...given },
+      fn,
+    } = muirParseArguments(optionsOrFn, fnOrTimeout);
+    const defined = Object.entries(given).filter(
       ([, value]) => value !== undefined,
     );
     const { fails, ...testOptions }: MuirTestTableOptions = {
@@ -100,16 +125,18 @@ export function muirRegister<TCallback extends MuirEachCallback>(
       testOptions.todo ||= true;
     }
 
-    cases.forEach((row, index) => {
+    const registered = cases.map((row, index) => {
       const { items, run } = caseOf(row);
       const body = fn && ((t: TestContext) => run(fn, t));
+      const title = muirFormatTitle(template, items, index);
+      const testFn = fails ? body && failing(body) : body;
 
-      it(
-        muirFormatTitle(template, items, index),
-        testOptions,
-        fails ? body && failing(body) : body,
-      );
+      return parent
+        ? parent.test(title, testOptions, testFn)
+        : it(title, testOptions, testFn);
     });
+
+    return Promise.all(registered).then(() => undefined);
   };
 }
 

@@ -24,7 +24,7 @@ export interface MuirTestForFunction {
 type ForCallback = (row: never, t: TestContext) => void | Promise<void>;
 
 /**
- * Registers one node:test `it` test per case of the table, as `muirTestEach` does, except that `fn` always gets the case
+ * Registers one node:test test per case of the table, as `muirTestEach` does, except that `fn` always gets the case
  * whole and node:test's test context as its second argument.
  */
 export const muirTestFor: MuirTestModified<MuirTestForFunction> = muirModified(

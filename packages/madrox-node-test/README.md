@@ -65,6 +65,18 @@ name, so build names from values that the code under test does not compute.
   again, on every run. The results stay correct, but each run takes longer. Call the code under test in the test
   function instead.
 
+- A table whose cases the code under test computes, such as a list a function of the package returns, calls that
+  code while the test file loads, outside every test. `@muirjs/siryn-node-test` then runs the whole test file for each
+  mutant of that code. Build such a table inside a test instead, as a [subtest table](#subtest-tables):
+
+  ```ts
+  it('reads every config', async (t) => {
+    await muirTestEach(listConfigs())('reads %s', { parent: t }, (config) => {
+      assert.ok(readConfig(config));
+    });
+  });
+  ```
+
 Vitest's `test.each` and `test.for` behave the same way under Stryker's Vitest runner, which also names tests by their
 titles.
 
@@ -104,7 +116,15 @@ as its second argument.
 
 Both functions take the options as the second argument instead of a timeout: `(name, options, fn?)`. The options are
 `node:test`'s test options (`timeout`, `skip`, `only`, `todo`, and the others), plus `fails`, which makes a test pass
-only when its body fails.
+only when its body fails, and `parent`, which makes the table a [subtest table](#subtest-tables).
+
+### Subtest tables
+
+With the option `parent`, the context of a running test, the table runs its cases as subtests of that test instead of
+as top-level tests: `muirTestEach(cases)(name, { parent: t }, fn)`, and the same for `muirTestFor`. The cases run one
+after another, unless the parent test sets `concurrency`, and the returned promise settles when every case has run.
+Await it: code after an un-awaited table runs before the cases. A subtest table takes a timeout in its options, as
+`{ parent: t, timeout }`.
 
 ### Outcomes that come from `node:test`
 
@@ -115,19 +135,20 @@ The tests run on `node:test`, which decides two outcomes that a Vitest user may 
 
 ### Types
 
-The package exports a type for each value its functions take or return:
+The package exports a type for each value its functions take or return.
 
-| Type                             | Describes                                                              |
-| -------------------------------- | ---------------------------------------------------------------------- |
-| `MuirTestName`                   | a test's name: a string, or a function, which names it by its own name |
-| `MuirTestTableOptions`           | the options, with `fails`                                              |
-| `MuirTestEachFunction`           | `muirTestEach`, without its modifiers                                  |
-| `MuirTestEachFunctionReturn<T>`  | what `muirTestEach(cases)` returns, for `fn`'s arguments `T`           |
-| `MuirTestForFunction`            | `muirTestFor`, without its modifiers                                   |
-| `MuirTestForFunctionReturn<T>`   | what `muirTestFor(cases)` returns, for the case type `T`               |
-| `MuirTestTableReturn<TCallback>` | the function both tables return, for its callback type `TCallback`     |
-| `MuirTestModified<TFunction>`    | the table function `TFunction` with its modifiers, as both values are  |
-| `MuirTestEachCallbackArgs<T>`    | `fn`'s arguments for a tuple row `T` of up to 10 values, as in Vitest  |
+| Type                             | Describes                                                                                                   |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `MuirTestName`                   | a test's name: a string, or a function, which names it by its own name                                      |
+| `MuirTestTableOptions`           | the options, with `fails`                                                                                   |
+| `MuirTestSubtestOptions`         | a subtest table's options: the options with `parent`                                                        |
+| `MuirTestEachFunction`           | `muirTestEach`, without its modifiers                                                                       |
+| `MuirTestEachFunctionReturn<T>`  | what `muirTestEach(cases)` returns, for `fn`'s arguments `T`                                                |
+| `MuirTestForFunction`            | `muirTestFor`, without its modifiers                                                                        |
+| `MuirTestForFunctionReturn<T>`   | what `muirTestFor(cases)` returns, for the case type `T`                                                    |
+| `MuirTestTableReturn<TCallback>` | the function both tables return, for its callback type `TCallback`; it returns a promise only with `parent` |
+| `MuirTestModified<TFunction>`    | the table function `TFunction` with its modifiers                                                           |
+| `MuirTestEachCallbackArgs<T>`    | `fn`'s arguments for a tuple row `T` of up to 10 values, as in Vitest                                       |
 
 ### Modifiers
 

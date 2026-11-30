@@ -10,8 +10,12 @@ The cases given to `muirTestEach` or `muirTestFor`: an array, or a template tabl
 _Avoid_: dataset, matrix
 
 **Case**:
-One entry of a table, which becomes one node:test test.
+One entry of a table, which becomes one node:test test, or one subtest in a subtest table.
 _Avoid_: example, row (outside template tables)
+
+**Subtest table**:
+A table whose cases run as subtests of a running test, its `parent` option, which awaits them.
+_Avoid_: nested table, dynamic table
 
 **Template table**:
 A table written as a tagged template whose first line names the columns and whose other lines are rows.

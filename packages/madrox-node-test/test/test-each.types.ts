@@ -36,7 +36,7 @@ muirTestEach([1, 2])('scalar', (n) => {
   n satisfies number;
 });
 // @ts-expect-error Every argument is a value of the case.
-muirTestEach([1, 2])('extra', (_n, _extra: string) => {});
+void muirTestEach([1, 2])('extra', (_n, _extra: string) => {});
 muirTestEach`a | b ${1} | ${2}`('template', (row) => {
   true satisfies Equal<typeof row, Readonly<Record<string, unknown>>>;
   const { a, b } = row;
@@ -51,7 +51,7 @@ muirTestEach([1])(Date, () => {});
 muirTestEach([1])(Shape, () => {});
 muirTestEach([1])(Math.max, () => {});
 // @ts-expect-error A name is a string, a function or a class.
-muirTestEach([1])({ name: 'x' }, () => {});
+void muirTestEach([1])({ name: 'x' }, () => {});
 muirTestEach([1])('timeout', () => {}, 100);
 muirTestEach([1])(
   'options',
@@ -60,6 +60,6 @@ muirTestEach([1])(
 );
 muirTestEach([1])('todo');
 // @ts-expect-error The options go before the function.
-muirTestEach([1])('options last', () => {}, { timeout: 100 });
+void muirTestEach([1])('options last', () => {}, { timeout: 100 });
 // @ts-expect-error A test of muirTestEach gets no context.
-muirTestEach([1])('context', (_n: number, _t: TestContext) => {});
+void muirTestEach([1])('context', (_n: number, _t: TestContext) => {});

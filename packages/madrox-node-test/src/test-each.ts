@@ -111,11 +111,11 @@ export interface MuirTestEachFunction {
 }
 
 /**
- * Registers one node:test `it` test per case of the table. A case that is an array is spread into `fn`'s arguments
- * when every case is an array; any other case is passed whole. `fn` gets no test context; use `muirTestFor` for that.
- * A template literal table names its columns in its first line and gives `fn` one object per row, whose columns are
- * `unknown`. The name formats the case as in Vitest's `test.each`: `%s %d %i %f %j %o %O %c`, `%#`, `%$`, `%%` and `$`
- * paths.
+ * Registers one node:test test per case of the table: an `it` test, or a subtest of the `parent` option. A case that is
+ * an array is spread into `fn`'s arguments when every case is an array; any other case is passed whole. `fn` gets no
+ * test context; use `muirTestFor` for that. A template literal table names its columns in its first line and gives
+ * `fn` one object per row, whose columns are `unknown`. The name formats the case as in Vitest's `test.each`:
+ * `%s %d %i %f %j %o %O %c`, `%#`, `%$`, `%%` and `$` paths.
  */
 export const muirTestEach: MuirTestModified<MuirTestEachFunction> =
   muirModified(eachCases, {});
