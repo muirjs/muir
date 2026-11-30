@@ -13,6 +13,11 @@
   then `gh run download` its reports. Keep local runs to a few line ranges
 - For several ranges, join them with commas in one flag (`--mutate a.ts:18-31,a.ts:330-330`). A repeated `--mutate`
   flag ran no mutants and still reported success
+- `@muirjs/moira-storybook`'s source configuration mutates in place (`inPlace: true`), because other packages' tests
+  import it through `node_modules`, which a sandbox links to the unmutated source. While its run goes, and after a run
+  that was killed before it ended, `packages/moira-storybook/src` holds Stryker's instrumented code, which every other
+  build, test or commit in that checkout picks up. Stryker puts the originals back when the run ends; after a killed run,
+  check `git status` and restore the files from the copy Stryker keeps in its temp directory or from Git
 
 ## Git history
 
