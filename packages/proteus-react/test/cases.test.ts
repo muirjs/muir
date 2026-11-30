@@ -3,7 +3,9 @@
 // them, so that an error there fails every case instead of the file.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { it } from 'node:test';
+
+import { muirTestEach } from '@muirjs/madrox-node-test';
+import { muirLoaded } from '@muirjs/test-util-mutator-packages';
 
 import { muirProteusReactResolveFromCore } from '../src/install.ts';
 import { cases, type Case } from './cases.ts';
@@ -38,31 +40,37 @@ async function instrumentAll(): Promise<InstrumentResult> {
   return instrumentFully(instrumenter, files);
 }
 
-// Instrumented while the file loads, outside every case, so Stryker runs every case for a mutant it reaches.
-const result = await instrumentAll();
+// Instrumented while the file loads, outside every case, so Stryker runs every case for a mutant it reaches, and an
+// error it throws fails every case.
+const loadedResult = await muirLoaded(instrumentAll());
 
-cases.forEach((testCase, index) => {
-  it(`${testCase.id}: ${testCase.title}`, () => {
-    const file = defined(files[index]).name;
-    const actual = result.mutants
-      .filter(
-        ({ fileName, mutatorName }) =>
-          fileName === file && ours.has(mutatorName),
-      )
-      .map(
-        ({ mutatorName, replacement }) =>
-          `${mutatorName} ${normalize(replacement)}`,
-      )
-      .sort();
-    const expected = testCase.expect
-      .map(([mutator, replacement]) => `${mutator} ${normalize(replacement)}`)
-      .sort();
+// The name goes in as a value: a $title path would cut a title past 40 characters.
+muirTestEach(
+  cases.map((testCase, index) => [
+    `${testCase.id}: ${testCase.title}`,
+    testCase,
+    index,
+  ]),
+)('%s', (_name, testCase, index) => {
+  const file = defined(files[index]).name;
+  const result = loadedResult();
+  const actual = result.mutants
+    .filter(
+      ({ fileName, mutatorName }) => fileName === file && ours.has(mutatorName),
+    )
+    .map(
+      ({ mutatorName, replacement }) =>
+        `${mutatorName} ${normalize(replacement)}`,
+    )
+    .sort();
+  const expected = testCase.expect
+    .map(([mutator, replacement]) => `${mutator} ${normalize(replacement)}`)
+    .sort();
 
-    assert.deepEqual(actual, expected, `origin ${testCase.origin}`);
+  assert.deepEqual(actual, expected, `origin ${testCase.origin}`);
 
-    // A case without an instrumented text checks only its mutants: every file includes ''.
-    const { content } = defined(result.files[index]);
+  // A case without an instrumented text checks only its mutants: every file includes ''.
+  const { content } = defined(result.files[index]);
 
-    assert.ok(content.includes(testCase.instrumented ?? ''), content);
-  });
+  assert.ok(content.includes(testCase.instrumented ?? ''), content);
 });

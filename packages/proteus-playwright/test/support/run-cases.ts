@@ -1,9 +1,11 @@
 // Each case must give exactly the mutants it lists, through the real instrumenter with the real install and the
 // given options. The install and the instrumentation run while the test file loads, outside every case, so Stryker
-// runs every case for a mutant they reach.
+// runs every case for a mutant they reach, and an error they throw fails every case.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { it } from 'node:test';
+
+import { muirTestEach } from '@muirjs/madrox-node-test';
+import { muirLoaded } from '@muirjs/test-util-mutator-packages';
 
 import {
   muirProteusPlaywrightMutators,
@@ -24,28 +26,34 @@ export async function runCases(
 ): Promise<void> {
   const source = (testCase: Case): string =>
     `import { expect, test } from '${testModule}';\n\n${testCase.source}\n`;
-  const instrumenter = await muirProteusPlaywrightResolveFromCore();
+  const loadedMutants = await muirLoaded(
+    (async () => {
+      const instrumenter = await muirProteusPlaywrightResolveFromCore();
 
-  await muirProteusPlaywrightMutators(options);
-  const mutants = await mutantsOf(
-    instrumenter,
-    cases.map((testCase) => ({
-      name: fileOf(testCase),
-      content: source(testCase),
-    })),
+      await muirProteusPlaywrightMutators(options);
+
+      return mutantsOf(
+        instrumenter,
+        cases.map((testCase) => ({
+          name: fileOf(testCase),
+          content: source(testCase),
+        })),
+      );
+    })(),
   );
 
-  cases.forEach((testCase) => {
-    it(`${testCase.id}: ${testCase.title}`, () => {
-      const actual = mutants
-        .filter(({ fileName }) => fileName === fileOf(testCase))
-        .map(({ mutatorName, replacement }) => `${mutatorName} ${replacement}`)
-        .sort();
-      const expected = testCase.expect
-        .map(([mutator, replacement]) => `${mutator} ${replacement}`)
-        .sort();
+  // The name goes in as a value: a $title path would cut a title past 40 characters.
+  muirTestEach(
+    cases.map((testCase) => [`${testCase.id}: ${testCase.title}`, testCase]),
+  )('%s', (_name, testCase) => {
+    const actual = loadedMutants()
+      .filter(({ fileName }) => fileName === fileOf(testCase))
+      .map(({ mutatorName, replacement }) => `${mutatorName} ${replacement}`)
+      .sort();
+    const expected = testCase.expect
+      .map(([mutator, replacement]) => `${mutator} ${replacement}`)
+      .sort();
 
-      assert.deepEqual(actual, expected);
-    });
+    assert.deepEqual(actual, expected);
   });
 }

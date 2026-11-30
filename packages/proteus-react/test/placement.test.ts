@@ -6,6 +6,9 @@ import { basename, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
+import { muirLoaded } from '@muirjs/test-util-mutator-packages';
+
 import {
   muirProteusReactResolveFromCore,
   type MuirProteusReactInstrumenter,
@@ -100,9 +103,10 @@ async function placeCorpus(): Promise<Placement> {
   return { instrumenter, parsedType, stock, excluded, oneLeftOn, on };
 }
 
-// Placed while the file loads, outside every test, so Stryker runs every test for a mutant it reaches.
-const placement = await placeCorpus();
-const placed = (): Promise<Placement> => Promise.resolve(placement);
+// Placed while the file loads, outside every test, so Stryker runs every test for a mutant it reaches, and an error it
+// throws fails every test.
+const loadedPlacement = await muirLoaded(placeCorpus());
+const placed = (): Promise<Placement> => Promise.resolve(loadedPlacement());
 
 describe('the JSX placement, with every JSX mutator excluded', () => {
   corpus.forEach(({ name }, index) => {
@@ -153,17 +157,15 @@ describe('the JSX placement, with every JSX mutator excluded', () => {
 });
 
 describe('the JSX placement, with the JSX mutators on', () => {
-  corpus
-    .flatMap(({ name }, index) =>
+  muirTestEach(
+    corpus.flatMap(({ name }, index) =>
       name.endsWith('.tsx') ? [{ file: basename(name), index }] : [],
-    )
-    .forEach(({ file, index }) => {
-      it(`instruments ${file} to TSX that Babel parses again`, async () => {
-        const { on, parsedType } = await placed();
+    ),
+  )('instruments $file to TSX that Babel parses again', async ({ index }) => {
+    const { on, parsedType } = await placed();
 
-        assert.equal(parsedType(firstContent(on[index])), 'File');
-      });
-    });
+    assert.equal(parsedType(firstContent(on[index])), 'File');
+  });
 
   it('gives the stock built-in mutants with the JSX mutators on, for each corpus file', async () => {
     const { on, stock } = await placed();

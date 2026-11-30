@@ -1,3 +1,4 @@
+export { muirLoaded } from './loaded.ts';
 export {
   muirTestReadmeTierReasons,
   muirTestReadmeTiers,

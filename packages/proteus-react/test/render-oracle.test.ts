@@ -16,6 +16,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
 
+import { muirLoaded } from '@muirjs/test-util-mutator-packages';
 import ts from 'typescript';
 
 import { muirProteusReactResolveFromCore } from '../src/install.ts';
@@ -105,8 +106,6 @@ function withReplacement({ location, replacement }: InstrumentedMutant) {
   return source.slice(0, start) + replacement + source.slice(end);
 }
 
-// The install and the instrumentation run once, in the first test, and every test awaits them, so that an error there
-// fails every test instead of the file.
 async function instrumentSample(): Promise<Sample> {
   const instrumenter = await installInto(
     await muirProteusReactResolveFromCore(),
@@ -137,9 +136,11 @@ async function instrumentSample(): Promise<Sample> {
   };
 }
 
-// Instrumented while the file loads, outside every test, so Stryker runs every test for a mutant it reaches.
-const sample = await instrumentSample();
-const instrumentedSample = (): Promise<Sample> => Promise.resolve(sample);
+// Instrumented while the file loads, outside every test, so Stryker runs every test for a mutant it reaches, and an
+// error it throws fails every test.
+const loadedSample = await muirLoaded(instrumentSample());
+const instrumentedSample = (): Promise<Sample> =>
+  Promise.resolve(loadedSample());
 
 function versionIn(dir: string): string {
   return String(

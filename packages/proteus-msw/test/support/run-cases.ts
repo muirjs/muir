@@ -1,15 +1,16 @@
 // Each case must give exactly the MuirProteusMsw mutants it lists, through the real instrumenter with the real install; the
 // built-ins' mutants are left out. The install and the instrumentation run while the test file loads, outside every
-// case, so Stryker runs every case for a mutant they reach.
+// case, so Stryker runs every case for a mutant they reach, and an error they throw fails every case.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { it } from 'node:test';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
 import {
   muirMoiraMutatorsCoreInstrument,
   muirMoiraMutatorsFieldOf,
   type MuirMoiraMutatorsSourceFile,
 } from '@muirjs/moira-mutators';
+import { muirLoaded } from '@muirjs/test-util-mutator-packages';
 
 import { muirProteusMswMutators } from '../../src/index.ts';
 import { muirProteusMswResolveFromCore } from '../../src/install.ts';
@@ -61,31 +62,35 @@ function normalize(code: string): string {
 }
 
 export async function runCases(cases: readonly Case[]): Promise<void> {
-  await muirProteusMswMutators();
-  const mutants = await mutantsOf(
-    cases.map((testCase) => ({
-      name: fileOf(testCase),
-      content: testCase.source,
-    })),
+  const loadedMutants = await muirLoaded(
+    muirProteusMswMutators().then(() =>
+      mutantsOf(
+        cases.map((testCase) => ({
+          name: fileOf(testCase),
+          content: testCase.source,
+        })),
+      ),
+    ),
   );
 
-  cases.forEach((testCase) => {
-    it(`${testCase.id}: ${testCase.title}`, () => {
-      const actual = mutants
-        .filter(
-          ({ fileName, mutatorName }) =>
-            fileName === fileOf(testCase) && ours.has(mutatorName),
-        )
-        .map(
-          ({ mutatorName, replacement }) =>
-            `${mutatorName} ${normalize(replacement)}`,
-        )
-        .sort();
-      const expected = testCase.expect
-        .map(([mutator, replacement]) => `${mutator} ${normalize(replacement)}`)
-        .sort();
+  // The name goes in as a value: a $title path would cut a title past 40 characters.
+  muirTestEach(
+    cases.map((testCase) => [`${testCase.id}: ${testCase.title}`, testCase]),
+  )('%s', (_name, testCase) => {
+    const actual = loadedMutants()
+      .filter(
+        ({ fileName, mutatorName }) =>
+          fileName === fileOf(testCase) && ours.has(mutatorName),
+      )
+      .map(
+        ({ mutatorName, replacement }) =>
+          `${mutatorName} ${normalize(replacement)}`,
+      )
+      .sort();
+    const expected = testCase.expect
+      .map(([mutator, replacement]) => `${mutator} ${normalize(replacement)}`)
+      .sort();
 
-      assert.deepEqual(actual, expected);
-    });
+    assert.deepEqual(actual, expected);
   });
 }

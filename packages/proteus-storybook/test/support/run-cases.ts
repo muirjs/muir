@@ -1,10 +1,12 @@
 // Each case must give exactly the MuirProteusStorybook mutants it lists, through the real instrumenter with the real install;
 // the built-ins' mutants are left out. The install and the instrumentation run while the test file loads, outside
-// every case, so Stryker runs every case for a mutant they reach.
+// every case, so Stryker runs every case for a mutant they reach, and an error they throw fails every case.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { it } from 'node:test';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
+import { muirLoaded } from '@muirjs/test-util-mutator-packages';
 import {
   muirMoiraMutatorsCoreInstrument,
   muirMoiraMutatorsFieldOf,
@@ -122,13 +124,14 @@ export function runCaseAlone(testCase: Case): void {
 }
 
 export async function runCases(cases: readonly Case[]): Promise<void> {
-  const mutants = await installAndInstrument(cases);
+  const loadedMutants = await muirLoaded(installAndInstrument(cases));
 
-  cases.forEach((testCase) => {
-    it(`${testCase.id}: ${testCase.title}`, () => {
-      const { actual, expected } = linesOf(mutants, testCase);
+  // The name goes in as a value: a $title path would cut a title past 40 characters.
+  muirTestEach(
+    cases.map((testCase) => [`${testCase.id}: ${testCase.title}`, testCase]),
+  )('%s', (_name, testCase) => {
+    const { actual, expected } = linesOf(loadedMutants(), testCase);
 
-      assert.deepEqual(actual, expected);
-    });
+    assert.deepEqual(actual, expected);
   });
 }
