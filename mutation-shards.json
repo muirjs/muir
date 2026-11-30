@@ -144,5 +144,14 @@
         "e2e/src/oss/verdicts.ts"
       ]
     ]
+  },
+  "@muirjs/eslint-rules": {
+    "src": [
+      ["tools/eslint-rules/mutation-matrix.ts"],
+      [
+        "tools/eslint-rules/no-assertion-in-iteration.ts",
+        "tools/eslint-rules/stryker-disable-comment.ts"
+      ]
+    ]
   }
 }
