@@ -3,6 +3,7 @@ import { readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { it } from 'node:test';
 
+import { muirTestFor } from '@muirjs/madrox-node-test';
 import {
   DryRunStatus,
   MutantRunStatus,
@@ -465,8 +466,9 @@ it('isolate false never restarts the webServer around server runs', async (t) =>
   assert.equal(fake.setups.length, 1);
 });
 
-for (const isolate of [true, false]) {
-  it(`a static server mutant restarts the webServer once, with that mutant (isolate ${String(isolate)})`, async (t) => {
+muirTestFor([true, false])(
+  'a static server mutant restarts the webServer once, with that mutant (isolate %s)',
+  async (isolate, t) => {
     const fake = serverFake(t, {
       runTests: passAllWithDryRunServerMutants('2'),
     });
@@ -485,8 +487,8 @@ for (const isolate of [true, false]) {
       fake.setups.map(({ activeMutant }) => activeMutant),
       isolate ? [undefined, undefined, '2'] : [undefined, '2'],
     );
-  });
-}
+  },
+);
 
 it('webServer.mutate: false never restarts the webServer to isolate a run', async (t) => {
   const fake = fakePlaywright(t, {

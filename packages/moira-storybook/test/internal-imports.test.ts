@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe } from 'node:test';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
 import {
   experimental_loadStorybook,
   getStoriesPathsFromConfig,
@@ -8,13 +9,11 @@ import {
 import { MainFileMissingError } from 'storybook/internal/server-errors';
 
 describe('storybook/internal exports the loader child uses', () => {
-  [
+  muirTestEach([
     ['core-server experimental_loadStorybook', experimental_loadStorybook],
     ['core-server getStoriesPathsFromConfig', getStoriesPathsFromConfig],
     ['server-errors MainFileMissingError', MainFileMissingError],
-  ].forEach(([name, value]) => {
-    it(`exports ${String(name)}`, () => {
-      assert.equal(typeof value, 'function');
-    });
+  ])('exports %s', (_name, value) => {
+    assert.equal(typeof value, 'function');
   });
 });

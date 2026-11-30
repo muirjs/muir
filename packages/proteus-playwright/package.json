@@ -49,6 +49,7 @@
   },
   "devDependencies": {
     "@babel/core": "8.0.9",
+    "@muirjs/madrox-node-test": "0.0.0",
     "@muirjs/test-util-mutator-packages": "0.0.0"
   },
   "nx": {

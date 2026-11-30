@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
 import { muirMoiraMutatorsBuiltInNames } from '@muirjs/moira-mutators';
 
 import { strykerPlugins } from '../src/index.ts';
@@ -25,23 +26,24 @@ describe('muir-proteus-playwright-serialized', () => {
     );
   });
 
-  [
+  muirTestEach([
     { method: 'evaluateHandle', call: 'page.evaluateHandle(' },
     { method: 'evaluateAll', call: 'list.evaluateAll(' },
     { method: '$eval', call: 'frame.$eval(heading, ' },
     { method: '$$eval', call: 'page.$$eval(items, ' },
     { method: 'addInitScript', call: 'context.addInitScript(' },
     { method: 'waitForFunction', call: 'page.waitForFunction(' },
-  ].forEach(({ method, call }) => {
-    it(`ignores every mutant of a function passed to ${method}, with a reason naming ${method}`, async () => {
+  ])(
+    'ignores every mutant of a function passed to $method, with a reason naming $method',
+    async ({ method, call }) => {
       assert.deepEqual(
         await outcomes(
           `export const title = ${call}() => document.title === 'a' ? 1 : 2);`,
         ),
         new Set([reasonFor(method)]),
       );
-    });
-  });
+    },
+  );
 
   it('ignores every mutant of a function expression passed to evaluate', async () => {
     assert.deepEqual(

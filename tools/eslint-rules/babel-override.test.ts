@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
+
 import {
   instrumenterOverrideSnippet,
   instrumenterTraverseOverride,
@@ -83,17 +85,15 @@ describe("the workspace's @babel/traverse override", () => {
     );
   });
 
-  for (const path of [
+  muirTestEach([
     'packages/shadowcat-storybook/README.md',
     'packages/proteus-playwright/README.md',
     'packages/moira-storybook/src/node-field.ts',
     'packages/moira-mutators/src/same-file-swap.ts',
-  ]) {
-    it(`is the override ${path} names`, () => {
-      assert.ok(
-        read(path).includes(instrumenterOverrideSnippet(version ?? '')),
-        `${path} does not name ${instrumenterOverrideSnippet(version ?? '')}`,
-      );
-    });
-  }
+  ])('is the override %s names', (path) => {
+    assert.ok(
+      read(path).includes(instrumenterOverrideSnippet(version ?? '')),
+      `${path} does not name ${instrumenterOverrideSnippet(version ?? '')}`,
+    );
+  });
 });

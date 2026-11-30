@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
+
 import { muirProteusPlaywrightInstall } from '../src/install.ts';
 import { muirProteusPlaywrightMutatorSets } from '../src/mutators.ts';
 import { fakeInstrumenter } from './support/fake-instrumenter.ts';
@@ -53,17 +55,15 @@ it('turns every experimental mutator on with experimental', async () => {
   );
 });
 
-for (const name of [
+muirTestEach([
   'MuirProteusPlaywrightRequestData',
   'MuirProteusPlaywrightRequestUrl',
   'MuirProteusPlaywrightClock',
-]) {
-  it(`turns ${name} on alone by its name inside experimental`, async () => {
-    const line = await startLineWith({ experimental: { [name]: true } });
+])('turns %s on alone by its name inside experimental', async (name) => {
+  const line = await startLineWith({ experimental: { [name]: true } });
 
-    assert.match(line, new RegExp(` Opt-in or experimental: ${name}\\.$`));
-  });
-}
+  assert.match(line, new RegExp(` Opt-in or experimental: ${name}\\.$`));
+});
 
 it('names muirProteusPlaywrightMutators when options reach a roster with no opt-in or experimental mutators', async () => {
   const { instrumenter } = fakeInstrumenter();

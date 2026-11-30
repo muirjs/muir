@@ -12,10 +12,13 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
+      "path": "../proteus-react/tsconfig.lib.json"
+    },
+    {
       "path": "../proteus-playwright/tsconfig.lib.json"
     },
     {
-      "path": "../proteus-react/tsconfig.lib.json"
+      "path": "../madrox-node-test/tsconfig.lib.json"
     }
   ]
 }

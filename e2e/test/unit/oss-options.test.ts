@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
+
 import { muirRemoveDeadRunDirs } from '../../src/fixture.ts';
 import {
   muirNodeTestCommand,
@@ -71,14 +73,15 @@ describe('muirParseOptions', () => {
     });
   });
 
-  for (const value of [
+  muirTestEach([
     'yesterday',
     '11/04',
     '2026-02-30',
     '2026-11-04T12:00',
     '2026-11-04T24:00:00Z',
-  ]) {
-    it(`refuses ${value} as --npm-before: no date, no day of its month, a time without a zone, or one on the next day`, () => {
+  ])(
+    'refuses %s as --npm-before: no date, no day of its month, a time without a zone, or one on the next day',
+    (value) => {
       assert.throws(
         () =>
           muirParseOptions([...required.slice(0, -2), '--npm-before', value]),
@@ -87,8 +90,8 @@ describe('muirParseOptions', () => {
             /--npm-before is a date such as 2026-11-04 or a UTC time such as 2026-11-04T12:00:00Z\.$/,
         },
       );
-    });
-  }
+    },
+  );
 
   it('refuses an --npm-before in the future', () => {
     assert.throws(
@@ -359,13 +362,11 @@ describe('muirParseOptions', () => {
     );
   });
 
-  for (const value of ['0', '05', '5x']) {
-    it(`refuses a concurrency of ${value}`, () => {
-      assert.throws(() => muirParseOptions(required.with(7, value)), {
-        message: /--concurrency is a positive integer/,
-      });
+  muirTestEach(['0', '05', '5x'])('refuses a concurrency of %s', (value) => {
+    assert.throws(() => muirParseOptions(required.with(7, value)), {
+      message: /--concurrency is a positive integer/,
     });
-  }
+  });
 
   it('refuses a positional argument', () => {
     assert.throws(() => muirParseOptions([...required, 'extra']), {
@@ -420,14 +421,15 @@ describe('muirParseOptions', () => {
     ],
   ];
 
-  for (const [name, settings] of plainProjects) {
-    it(`mutates ${name}'s sources and runs its test files with no flags or patches`, () => {
+  muirTestEach(plainProjects)(
+    "mutates %s's sources and runs its test files with no flags or patches",
+    (name, settings) => {
       assert.deepEqual(muirParseOptions(required.with(1, name)).project, {
         name,
         ...settings,
       });
-    });
-  }
+    },
+  );
 
   it("mutates execa's sources, runs its test files but those that fail on Windows one at a time, with a 240 s test timeout", () => {
     const { project } = muirParseOptions(required.with(1, 'execa'));

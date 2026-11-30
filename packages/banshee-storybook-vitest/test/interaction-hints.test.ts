@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
 import {
   muirMoiraStorybookCsfShapes,
   muirMoiraStorybookInteractionsOf,
@@ -24,6 +25,7 @@ import { muirBansheeStorybookVitestShapesOf } from '../src/interaction-shapes.ts
 import { interactionHintCases } from './interaction-hint-cases.ts';
 import {
   inPlay,
+  type InteractionHintCase,
   survives,
   type Survivor,
 } from './support/interaction-hint-case.ts';
@@ -100,17 +102,24 @@ await muirProteusStorybookTestMutators({
 });
 
 describe('interactionHints', () => {
-  interactionHintCases.forEach(({ id, title, source, survived, expect }) => {
-    it(`${id}: ${title}`, async () => {
-      const report = await reportOf(source, survived);
+  // A row leads with the id and the title, as `%s` prints them whole where `$title` would cut it short.
+  muirTestEach(
+    interactionHintCases.map(
+      (hintCase): readonly [string, string, InteractionHintCase] => [
+        hintCase.id,
+        hintCase.title,
+        hintCase,
+      ],
+    ),
+  )('%s: %s', async (_id, _title, { source, survived, expect }) => {
+    const report = await reportOf(source, survived);
 
-      assert.deepEqual(
-        muirBansheeStorybookVitestInteractionHints(report, failOnWarning).map(
-          ({ line, shape, mutatorNames }) => [line, shape, mutatorNames],
-        ),
-        expect,
-      );
-    });
+    assert.deepEqual(
+      muirBansheeStorybookVitestInteractionHints(report, failOnWarning).map(
+        ({ line, shape, mutatorNames }) => [line, shape, mutatorNames],
+      ),
+      expect,
+    );
   });
 
   describe('a pasted comment', () => {

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
 import timers from 'node:timers/promises';
 
+import { muirTestFor } from '@muirjs/madrox-node-test';
 import {
   DryRunStatus,
   MutantRunStatus,
@@ -343,8 +344,9 @@ describe('MuirSirynNodeTestTestRunner deadline', () => {
     });
   });
 
-  for (const kind of ['callback', 'promise']) {
-    it(`times out a mutant run Stryker's timeoutMS after a ${kind} test is left pending with nothing to settle it`, async (t) => {
+  muirTestFor(['callback', 'promise'])(
+    "times out a mutant run Stryker's timeoutMS after a %s test is left pending with nothing to settle it",
+    async (kind, t) => {
       project(t, { 'a.test.mjs': pending });
       const runner = await initRunner(['a.test.mjs'], undefined, {
         timeoutMS: 300,
@@ -384,8 +386,8 @@ describe('MuirSirynNodeTestTestRunner deadline', () => {
         expected,
       );
       assert.ok(elapsed < 5000, `${elapsed} ms`);
-    });
-  }
+    },
+  );
 
   it("keeps the results of a test that an unref'd timer settles within Stryker's timeoutMS and of the tests after it", async (t) => {
     project(t, { 'a.test.mjs': unrefWait });

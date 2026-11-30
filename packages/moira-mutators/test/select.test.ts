@@ -164,7 +164,7 @@ describe('selectMutators', () => {
     });
   });
 
-  for (const [title, experimental, shown] of [
+  muirTestEach([
     [
       'an array',
       ['MuirMoiraMutatorsExperimentalA'],
@@ -175,15 +175,16 @@ describe('selectMutators', () => {
       inheriting({ MuirMoiraMutatorsExperimentalA: true }),
       '{}',
     ],
-  ] satisfies readonly (readonly [string, unknown, string])[]) {
-    it(`rejects ${title} as the value of experimental`, () => {
+  ] satisfies readonly (readonly [string, unknown, string])[])(
+    'rejects %s as the value of experimental',
+    (_title, experimental, shown) => {
       assert.throws(() => select({ experimental }), {
         message:
           `@muirjs/test-mutators: experimental takes only true or an object of names, not ${shown}; Stryker's ` +
           'mutator.excludedMutations turns mutators off.',
       });
-    });
-  }
+    },
+  );
 
   it('selects by the keys the options own, not by keys on Object.prototype', () => {
     const inherited = [
@@ -225,7 +226,7 @@ describe('selectMutators', () => {
     assert.deepEqual(select(options), [...sets.defaults, ...sets.optIn]);
   });
 
-  for (const [title, options, shown] of [
+  muirTestEach([
     ['null', null, 'null'],
     ['a Map', new Map([['extended', true]]), "Map(1) { 'extended' => true }"],
     ['a Date', new Date(0), '1970-01-01T00:00:00.000Z'],
@@ -234,13 +235,14 @@ describe('selectMutators', () => {
       inheriting({ MuirMoiraMutatorsOptInB: true, experimental: true }),
       '{}',
     ],
-  ] satisfies readonly (readonly [string, unknown, string])[]) {
-    it(`rejects ${title} as the options`, () => {
+  ] satisfies readonly (readonly [string, unknown, string])[])(
+    'rejects %s as the options',
+    (_title, options, shown) => {
       assert.throws(() => select(options), {
         message: `@muirjs/test-mutators: the options must be a plain object, not ${shown}.`,
       });
-    });
-  }
+    },
+  );
 
   it('lists none when an opt-in name is given and the package has no opt-in mutators', () => {
     assert.throws(

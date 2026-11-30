@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
 
 import { types } from '@babel/core';
+import { muirTestEach } from '@muirjs/madrox-node-test';
 import {
   muirMoiraMutatorsTestedVersion,
   type MuirMoiraMutatorsStrykerMutator,
@@ -180,36 +181,35 @@ describe('install', () => {
     assert.equal(slot(expressionPlacer, 'canPlace'), canPlace);
   });
 
-  (
+  muirTestEach([
+    ["a name of Stryker's", [mutator('StringLiteral')], 'StringLiteral'],
     [
-      ["a name of Stryker's", [mutator('StringLiteral')], 'StringLiteral'],
-      [
-        "a name of Stryker's in another case",
-        [mutator('stringliteral')],
-        'stringliteral',
-      ],
-      [
-        "two names of Stryker's",
-        [mutator('BooleanLiteral'), mutator('Alpha'), mutator('StringLiteral')],
-        'BooleanLiteral, StringLiteral',
-      ],
-      [
-        'a name twice among its mutators',
-        [mutator('Alpha'), mutator('Beta'), mutator('Alpha')],
-        'Alpha',
-      ],
-      [
-        'a name twice among its mutators in another case',
-        [mutator('Alpha'), mutator('ALPHA')],
-        'ALPHA',
-      ],
-    ] satisfies readonly (readonly [
-      string,
-      readonly MuirProteusReactMutator[],
-      string,
-    ])[]
-  ).forEach(([title, mutators, taken]) => {
-    it(`refuses ${title}, before it changes the list or the placer`, async () => {
+      "a name of Stryker's in another case",
+      [mutator('stringliteral')],
+      'stringliteral',
+    ],
+    [
+      "two names of Stryker's",
+      [mutator('BooleanLiteral'), mutator('Alpha'), mutator('StringLiteral')],
+      'BooleanLiteral, StringLiteral',
+    ],
+    [
+      'a name twice among its mutators',
+      [mutator('Alpha'), mutator('Beta'), mutator('Alpha')],
+      'Alpha',
+    ],
+    [
+      'a name twice among its mutators in another case',
+      [mutator('Alpha'), mutator('ALPHA')],
+      'ALPHA',
+    ],
+  ] satisfies readonly (readonly [
+    string,
+    readonly MuirProteusReactMutator[],
+    string,
+  ])[])(
+    'refuses %s, before it changes the list or the placer',
+    async (_title, mutators, taken) => {
       const { run, names, instrumented, expressionPlacer } = setup();
       const canPlace = slot(expressionPlacer, 'canPlace');
 
@@ -221,8 +221,8 @@ describe('install', () => {
       assert.deepEqual(instrumented, []);
       assert.equal(slot(expressionPlacer, 'canPlace'), canPlace);
       assert.equal(ownMark in expressionPlacer, false);
-    });
-  });
+    },
+  );
 
   it("treats a Stryker mutator whose name lowercases to one of this package's mutator names as a collision", async () => {
     const { run, instrumenter } = setup();
@@ -276,19 +276,18 @@ describe('install', () => {
     );
   });
 
-  (
+  muirTestEach([
     [
-      [
-        'a mutant of a mutator only from its own sample file',
-        { fileName: 'Other.self-check.tsx' },
-      ],
-      [
-        'a mutant in the sample file of a mutator only when that mutator made it',
-        { mutatorName: 'StringLiteral' },
-      ],
-    ] satisfies [string, Partial<MuirMoiraMutatorsMutantOrigin>][]
-  ).forEach(([title, fields]) => {
-    it(`counts ${title}`, async () => {
+      'a mutant of a mutator only from its own sample file',
+      { fileName: 'Other.self-check.tsx' },
+    ],
+    [
+      'a mutant in the sample file of a mutator only when that mutator made it',
+      { mutatorName: 'StringLiteral' },
+    ],
+  ] satisfies [string, Partial<MuirMoiraMutatorsMutantOrigin>][])(
+    'counts %s',
+    async (_title, fields) => {
       const { run, instrumenter } = setup();
       const changed: MuirProteusReactInstrumenter = {
         ...instrumenter,
@@ -303,8 +302,8 @@ describe('install', () => {
         run([mutator('Alpha')], changed),
         /made no mutants of Alpha from their samples/,
       );
-    });
-  });
+    },
+  );
 
   it('leaves the list as it was when the self-check throws', async () => {
     const { run, instrumenter } = setup({ silent: ['Alpha'] });
@@ -329,8 +328,9 @@ describe('install', () => {
     assert.equal(ownMark in expressionPlacer, false);
   });
 
-  ['10.1.2', '10.2.0', '110.1.1'].forEach((version) => {
-    it(`warns about the instrumenter version ${version} after the self-check passed`, async () => {
+  muirTestEach(['10.1.2', '10.2.0', '110.1.1'])(
+    'warns about the instrumenter version %s after the self-check passed',
+    async (version) => {
       const { run, names, warnings } = setup({ version });
 
       await run([mutator('Alpha')]);
@@ -340,8 +340,8 @@ describe('install', () => {
         `@muirjs/proteus-react was tested with @stryker-mutator/instrumenter ${muirMoiraMutatorsTestedVersion}, not ${version} in ` +
           '/stryker/instrumenter; its self-check passed.',
       ]);
-    });
-  });
+    },
+  );
 
   it('does not warn when the self-check fails, and the error names the version', async () => {
     const { run, warnings } = setup({ version: '10.2.0', silent: ['Alpha'] });

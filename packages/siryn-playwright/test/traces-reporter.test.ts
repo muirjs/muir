@@ -4,6 +4,7 @@ import path from 'node:path';
 import { it, type TestContext } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
+import { muirTestFor } from '@muirjs/madrox-node-test';
 import type { schema } from '@stryker-mutator/api/core';
 
 import {
@@ -96,8 +97,9 @@ it('with survivorTraces, the reporter warns that tracing can change timing', (t)
   ]);
 });
 
-for (const survivorTraces of ['', '.', '..', path.parse(process.cwd()).root]) {
-  it(`the reporter refuses survivorTraces "${survivorTraces}", which holds the project, and empties nothing`, (t) => {
+muirTestFor(['', '.', '..', path.parse(process.cwd()).root])(
+  'the reporter refuses survivorTraces "%s", which holds the project, and empties nothing',
+  (survivorTraces, t) => {
     isolateEnv(t);
     const { log } = logger();
     const rmSync = t.mock.method(fs, 'rmSync', () => {
@@ -116,8 +118,8 @@ for (const survivorTraces of ['', '.', '..', path.parse(process.cwd()).root]) {
     );
     assert.equal(process.env[muirSirynPlaywrightTracesDirEnv], undefined);
     assert.equal(rmSync.mock.callCount(), 0);
-  });
-}
+  },
+);
 
 it('the reporter accepts a folder on another drive or under another root', (t) => {
   isolateEnv(t);
@@ -147,8 +149,9 @@ const acceptedFolders: readonly (readonly [string, string, string])[] = [
   ['inside the project', 'reports/traces', 'project/reports/traces'],
 ];
 
-for (const [where, survivorTraces, folder] of acceptedFolders) {
-  it(`the reporter accepts a folder ${where}`, (t) => {
+muirTestFor(acceptedFolders)(
+  'the reporter accepts a folder %s',
+  ([, survivorTraces, folder], t) => {
     isolateEnv(t);
     const tmp = inTempProject(t);
 
@@ -158,8 +161,8 @@ for (const [where, survivorTraces, folder] of acceptedFolders) {
       fs.realpathSync(process.env[muirSirynPlaywrightTracesDirEnv] ?? ''),
       fs.realpathSync(path.join(tmp, folder)),
     );
-  });
-}
+  },
+);
 
 it("at the end, the reporter writes index.html with Stryker's report app and each survivor's traces", (t) => {
   isolateEnv(t);

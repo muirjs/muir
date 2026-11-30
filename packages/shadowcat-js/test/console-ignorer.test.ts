@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
 import {
   muirAssertEveryOutcome,
   muirValidateOptions,
@@ -48,67 +49,59 @@ const everyOutcome =
     );
 
 describe('muir-shadowcat-js-console', () => {
-  ['log', 'debug', 'info', 'trace'].forEach((method) => {
-    it(
-      `ignores every mutant of a console.${method} statement by default, with the console reason`,
+  muirTestEach(['log', 'debug', 'info', 'trace'])(
+    'ignores every mutant of a console.%s statement by default, with the console reason',
+    (method) =>
       everyOutcome(
         `console.${method}('saved', on ? 'a' : 'b');`,
         consoleReason,
-      ),
-    );
-  });
+      )(),
+  );
 
-  [
+  muirTestEach([
     "export const done = console.log('saved', on ? 'a' : 'b');",
     "export function f() { return console.log('saved', on ? 'a' : 'b'); }",
     "ok || console.log('saved', on ? 'a' : 'b');",
     "report(console.log('saved', on ? 'a' : 'b'));",
     "export const view = <p>{console.log('saved', on ? 'a' : 'b')}</p>;",
-  ].forEach((code) => {
-    it(
-      `keeps the mutants of a console call whose result is used: ${code}`,
-      everyOutcome(code, 'placed'),
-    );
-  });
+  ])('keeps the mutants of a console call whose result is used: %s', (code) =>
+    everyOutcome(code, 'placed')(),
+  );
 
-  [
+  muirTestEach([
     "new console.log('saved', on ? 'a' : 'b');",
     "console['log']('saved', on ? 'a' : 'b');",
     "console[log]('saved', on ? 'a' : 'b');",
-  ].forEach((code) => {
-    it(
-      `keeps the mutants of a console statement whose callee is constructed or computed: ${code}`,
-      everyOutcome(code, 'placed'),
-    );
-  });
+  ])(
+    'keeps the mutants of a console statement whose callee is constructed or computed: %s',
+    (code) => everyOutcome(code, 'placed')(),
+  );
 
   it(
     'ignores every mutant of an optional console?.log call statement',
     everyOutcome("console?.log('saved', on ? 'a' : 'b');", consoleReason),
   );
 
-  ['await', 'void'].forEach((operator) => {
-    it(
-      `ignores every mutant of a console.log statement under ${operator}`,
+  muirTestEach(['await', 'void'])(
+    'ignores every mutant of a console.log statement under %s',
+    (operator) =>
       everyOutcome(
         `${operator} console.log('saved', on ? 'a' : 'b');`,
         consoleReason,
-      ),
-    );
-  });
+      )(),
+  );
 
-  ['warn', 'error'].forEach((method) => {
-    it(
-      `ignores a console.${method} statement when muirShadowcatJsConsole.methods lists it`,
+  muirTestEach(['warn', 'error'])(
+    'ignores a console.%s statement when muirShadowcatJsConsole.methods lists it',
+    (method) =>
       everyOutcome(
         `console.${method}('saved', on ? 'a' : 'b');`,
         consoleReason,
         {
           muirShadowcatJsConsole: { methods: ['warn', 'error'] },
         },
-      ),
-    );
-  });
+      )(),
+  );
 
   it(
     'keeps a console.log statement when muirShadowcatJsConsole.methods replaces the default list without it',
@@ -141,86 +134,72 @@ describe('muir-shadowcat-js-console', () => {
     });
   });
 
-  [
+  muirTestEach([
     {},
     { muirShadowcatJsConsole: {} },
     { muirShadowcatJsConsole: { methods: [] } },
     { muirShadowcatJsConsole: { methods: consoleMethods } },
-  ].forEach((options) => {
-    it(`accepts the options ${JSON.stringify(options)}`, () => {
-      assert.equal(
-        typeof muirShadowcatJsConsoleIgnorer(options).shouldIgnore,
-        'function',
-      );
-    });
-  });
-
-  (
-    [
-      ['an update', 'console.log(count++);'],
-      ['a call', 'console.log(queue.shift());'],
-      ['an arrow function', "console.log(() => (on ? 'a' : 'b'));"],
-      [
-        'a function expression',
-        "console.log(function () { return on ? 'a' : 'b'; });",
-      ],
-      [
-        'an object method',
-        "console.log({ toString() { return on ? 'a' : 'b'; } });",
-      ],
-      [
-        'a class method',
-        "console.log(class { run() { return on ? 'a' : 'b'; } });",
-      ],
-      [
-        'a private class method',
-        "console.log(class { #run() { return on ? 'a' : 'b'; } });",
-      ],
-      ['a new expression', "console.log(new Session(on ? 'a' : 'b'));"],
-      ['a tagged template', "console.log(sql`select ${on ? 'a' : 'b'}`);"],
-      ['an assignment', "console.log((mode = on ? 'a' : 'b'));"],
-      ['an await', 'console.log(await (on ? a : b));'],
-      [
-        'a yield',
-        "export function* steps() { console.log(yield on ? 'a' : 'b'); }",
-      ],
-      ['a delete', "console.log(delete cache[on ? 'a' : 'b']);"],
-      ['a dynamic import', "console.log(import(on ? './a' : './b'));"],
-      [
-        'a decorated class',
-        "console.log(@track class { mode = on ? 'a' : 'b'; });",
-      ],
-      [
-        'a throw statement',
-        "console.log(class { static { throw on ? 'a' : 'b'; } });",
-      ],
-    ] satisfies readonly (readonly [string, string])[]
-  ).forEach(([effect, code]) => {
-    it(
-      `keeps the mutants of a console.log statement whose argument holds ${effect}, as removing the statement changes what the page does`,
-      everyOutcome(code, 'placed'),
+  ])('accepts the options %j', (options) => {
+    assert.equal(
+      typeof muirShadowcatJsConsoleIgnorer(options).shouldIgnore,
+      'function',
     );
   });
 
-  (
+  muirTestEach([
+    ['an update', 'console.log(count++);'],
+    ['a call', 'console.log(queue.shift());'],
+    ['an arrow function', "console.log(() => (on ? 'a' : 'b'));"],
     [
-      ['a pipeline', "console.log((on ? 'a' : 'b') |> format);"],
-      ['a throw expression', "console.log(throw (on ? 'a' : 'b'));"],
-    ] satisfies readonly (readonly [string, string])[]
-  ).forEach(([effect, code]) => {
-    it(
-      `keeps the mutants of a console.log statement in a .jsx file whose argument holds ${effect}`,
-      everyOutcome(code, 'placed', {}, 'a.jsx'),
-    );
-  });
+      'a function expression',
+      "console.log(function () { return on ? 'a' : 'b'; });",
+    ],
+    [
+      'an object method',
+      "console.log({ toString() { return on ? 'a' : 'b'; } });",
+    ],
+    [
+      'a class method',
+      "console.log(class { run() { return on ? 'a' : 'b'; } });",
+    ],
+    [
+      'a private class method',
+      "console.log(class { #run() { return on ? 'a' : 'b'; } });",
+    ],
+    ['a new expression', "console.log(new Session(on ? 'a' : 'b'));"],
+    ['a tagged template', "console.log(sql`select ${on ? 'a' : 'b'}`);"],
+    ['an assignment', "console.log((mode = on ? 'a' : 'b'));"],
+    ['an await', 'console.log(await (on ? a : b));'],
+    [
+      'a yield',
+      "export function* steps() { console.log(yield on ? 'a' : 'b'); }",
+    ],
+    ['a delete', "console.log(delete cache[on ? 'a' : 'b']);"],
+    ['a dynamic import', "console.log(import(on ? './a' : './b'));"],
+    [
+      'a decorated class',
+      "console.log(@track class { mode = on ? 'a' : 'b'; });",
+    ],
+    [
+      'a throw statement',
+      "console.log(class { static { throw on ? 'a' : 'b'; } });",
+    ],
+  ] satisfies readonly (readonly [string, string])[])(
+    'keeps the mutants of a console.log statement whose argument holds %s, as removing the statement changes what the page does',
+    (_effect, code) => everyOutcome(code, 'placed')(),
+  );
 
-  ['console.warn', 'console.error', 'format', 'logger.log'].forEach(
-    (callee) => {
-      it(
-        `keeps the mutants of a ${callee} statement by default`,
-        everyOutcome(`${callee}('saved', on ? 'a' : 'b');`, 'placed'),
-      );
-    },
+  muirTestEach([
+    ['a pipeline', "console.log((on ? 'a' : 'b') |> format);"],
+    ['a throw expression', "console.log(throw (on ? 'a' : 'b'));"],
+  ] satisfies readonly (readonly [string, string])[])(
+    'keeps the mutants of a console.log statement in a .jsx file whose argument holds %s',
+    (_effect, code) => everyOutcome(code, 'placed', {}, 'a.jsx')(),
+  );
+
+  muirTestEach(['console.warn', 'console.error', 'format', 'logger.log'])(
+    'keeps the mutants of a %s statement by default',
+    (callee) => everyOutcome(`${callee}('saved', on ? 'a' : 'b');`, 'placed')(),
   );
 });
 

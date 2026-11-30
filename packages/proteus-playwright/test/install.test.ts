@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { types } from '@babel/core';
+import { muirTestEach } from '@muirjs/madrox-node-test';
 import {
   muirMoiraMutatorsBuiltInNames,
   muirMoiraMutatorsMarkOf,
@@ -151,16 +152,14 @@ describe('the warning for a file that is not Playwright test code', () => {
     ['a file name that is no string', programPath(42)],
   ];
 
-  for (const [title, path] of silentPaths) {
-    it(`stays silent for ${title}`, async () => {
-      const warnings: string[] = [];
-      const mutate = await installedMutate((message) => warnings.push(message));
+  muirTestEach(silentPaths)('stays silent for %s', async (_title, path) => {
+    const warnings: string[] = [];
+    const mutate = await installedMutate((message) => warnings.push(message));
 
-      mutate('MuirProteusPlaywrightOne', path);
+    mutate('MuirProteusPlaywrightOne', path);
 
-      assert.deepEqual(warnings, []);
-    });
-  }
+    assert.deepEqual(warnings, []);
+  });
 
   it('returns what the mutator returns', async () => {
     const mutate = await installedMutate(() => undefined);
@@ -171,19 +170,17 @@ describe('the warning for a file that is not Playwright test code', () => {
     );
   });
 
-  for (const fileName of [
+  muirTestEach([
     'MuirProteusPlaywrightOne.self-check.tsx',
     'built-ins.self-check.tsx',
-  ]) {
-    it(`stays silent for the self-check sample ${fileName}`, async () => {
-      const warnings: string[] = [];
-      const mutate = await installedMutate((message) => warnings.push(message));
+  ])('stays silent for the self-check sample %s', async (fileName) => {
+    const warnings: string[] = [];
+    const mutate = await installedMutate((message) => warnings.push(message));
 
-      mutate('MuirProteusPlaywrightOne', programPath(fileName));
+    mutate('MuirProteusPlaywrightOne', programPath(fileName));
 
-      assert.deepEqual(warnings, []);
-    });
-  }
+    assert.deepEqual(warnings, []);
+  });
 
   for (const source of [
     "import { test } from '@playwright/test';\n",
@@ -360,8 +357,9 @@ describe('install', () => {
     ['the check that the built-ins are gone', { leaking: ['Regex'] }],
   ];
 
-  for (const [title, options] of failingChecks) {
-    it(`leaves the list as it was when ${title} throws`, async () => {
+  muirTestEach(failingChecks)(
+    'leaves the list as it was when %s throws',
+    async (_title, options) => {
       const { instrumenter, names } = fakeInstrumenter(options);
       const list = instrumenter.allMutators;
 
@@ -378,8 +376,8 @@ describe('install', () => {
 
       assert.deepEqual(names(), muirMoiraMutatorsBuiltInNames);
       assert.equal(instrumenter.allMutators, list);
-    });
-  }
+    },
+  );
 
   it('prints no start line when a check throws', async () => {
     const { instrumenter } = fakeInstrumenter({

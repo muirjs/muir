@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
 import {
   muirAssertEveryOutcome,
   muirIgnorerOutcomes,
@@ -31,7 +32,7 @@ const everyOutcome =
     );
 
 describe('muir-shadowcat-telemetry', () => {
-  [
+  muirTestEach([
     'gtag',
     'window.gtag',
     'fbq',
@@ -60,17 +61,16 @@ describe('muir-shadowcat-telemetry', () => {
     'amplitude.track',
     'amplitude.logEvent',
     'amplitude.identify',
-  ].forEach((callee) => {
-    it(
-      `ignores every mutant of a ${callee} call statement, with the analytics reason`,
+  ])(
+    'ignores every mutant of a %s call statement, with the analytics reason',
+    (callee) =>
       everyOutcome(
         `${callee}('event', { plan: on ? 'a' : 'b' });`,
         analyticsReason,
-      ),
-    );
-  });
+      )(),
+  );
 
-  [
+  muirTestEach([
     'Sentry.captureException',
     'Sentry.captureMessage',
     'Sentry.addBreadcrumb',
@@ -80,25 +80,23 @@ describe('muir-shadowcat-telemetry', () => {
     'Sentry.setContext',
     'Sentry.setExtra',
     'Sentry.flush',
-  ].forEach((callee) => {
-    it(
-      `ignores every mutant of a ${callee} call statement, with the error-monitoring reason`,
+  ])(
+    'ignores every mutant of a %s call statement, with the error-monitoring reason',
+    (callee) =>
       everyOutcome(
         `${callee}(on ? 'a' : 'b', { level: 'warning' });`,
         errorReason,
-      ),
-    );
-  });
+      )(),
+  );
 
-  ['captureException', 'captureMessage'].forEach((name) => {
-    it(
-      `ignores every mutant of a ${name} call statement when ${name} comes from a @sentry package`,
+  muirTestEach(['captureException', 'captureMessage'])(
+    'ignores every mutant of a $0 call statement when $0 comes from a @sentry package',
+    (name) =>
       everyOutcome(
         `import { ${name} } from '@sentry/react-router';\n${name}(on ? 'a' : 'b');`,
         errorReason,
-      ),
-    );
-  });
+      )(),
+  );
 
   it(
     'ignores every mutant of a captureException call statement when its @sentry import also names other functions',
@@ -108,19 +106,18 @@ describe('muir-shadowcat-telemetry', () => {
     ),
   );
 
-  [
+  muirTestEach([
     '',
     "import { captureException } from './errors';\n",
     "import { captureException } from 'sentry';\n",
     "import { captureMessage } from '@sentry/node';\n",
     "import { captureException as report } from '@sentry/node';\n",
     "export { captureException } from '@sentry/node';\n",
-  ].forEach((imports) => {
-    it(
-      `keeps the mutants of a bare captureException call statement after ${JSON.stringify(imports)}`,
-      everyOutcome(`${imports}captureException(on ? 'a' : 'b');`, 'placed'),
-    );
-  });
+  ])(
+    'keeps the mutants of a bare captureException call statement after %j',
+    (imports) =>
+      everyOutcome(`${imports}captureException(on ? 'a' : 'b');`, 'placed')(),
+  );
 
   it(
     'keeps the mutants of a call to a parameter that shadows a captureException imported from @sentry',
@@ -130,29 +127,25 @@ describe('muir-shadowcat-telemetry', () => {
     ),
   );
 
-  [
+  muirTestEach([
     'window.gtag?.',
     'window.dataLayer?.push',
     'window?.dataLayer?.push',
-  ].forEach((callee) => {
-    it(
-      `ignores every mutant of an optional call statement ${callee}()`,
-      everyOutcome(
-        `${callee}('event', { plan: on ? 'a' : 'b' });`,
-        analyticsReason,
-      ),
-    );
-  });
+  ])('ignores every mutant of an optional call statement %s()', (callee) =>
+    everyOutcome(
+      `${callee}('event', { plan: on ? 'a' : 'b' });`,
+      analyticsReason,
+    )(),
+  );
 
-  ['await', 'void'].forEach((operator) => {
-    it(
-      `ignores every mutant of a telemetry call statement under ${operator}`,
+  muirTestEach(['await', 'void'])(
+    'ignores every mutant of a telemetry call statement under %s',
+    (operator) =>
       everyOutcome(
         `${operator} Sentry.flush(on ? 2000 : 0, 'a');`,
         errorReason,
-      ),
-    );
-  });
+      )(),
+  );
 
   it(
     'keeps the mutants of Sentry.init, whose options unit tests can check',
@@ -162,53 +155,44 @@ describe('muir-shadowcat-telemetry', () => {
     ),
   );
 
-  [
+  muirTestEach([
     "export const id = analytics.track('event', on ? 'a' : 'b');",
     "export function f() { return gtag('event', on ? 'a' : 'b'); }",
     "sent = posthog.capture('event', on ? 'a' : 'b');",
     "track(analytics.track('event', on ? 'a' : 'b'));",
-  ].forEach((code) => {
-    it(
-      `keeps the mutants of a telemetry call whose result is used: ${code}`,
-      everyOutcome(code, 'placed'),
-    );
-  });
+  ])('keeps the mutants of a telemetry call whose result is used: %s', (code) =>
+    everyOutcome(code, 'placed')(),
+  );
 
-  [
+  muirTestEach([
     'new gtag',
     'new analytics.track',
     "analytics['track']",
     'lib.analytics.track',
     'analytics.track.call',
-  ].forEach((callee) => {
-    it(
-      `keeps the mutants of a ${callee} statement, whose callee is constructed, computed or not a listed name`,
-      everyOutcome(`${callee}('event', on ? 'a' : 'b');`, 'placed'),
-    );
-  });
+  ])(
+    'keeps the mutants of a %s statement, whose callee is constructed, computed or not a listed name',
+    (callee) => everyOutcome(`${callee}('event', on ? 'a' : 'b');`, 'placed')(),
+  );
 
-  ['track', 'telemetry.send'].forEach((callee) => {
-    it(
-      `ignores every mutant of a ${callee} call statement listed in muirShadowcatTelemetry.calls, with the calls reason`,
+  muirTestEach(['track', 'telemetry.send'])(
+    'ignores every mutant of a %s call statement listed in muirShadowcatTelemetry.calls, with the calls reason',
+    (callee) =>
       everyOutcome(`${callee}('event', on ? 'a' : 'b');`, callsReason, {
         muirShadowcatTelemetry: { calls: ['track', 'telemetry.send'] },
-      }),
-    );
-  });
+      })(),
+  );
 
-  (
-    [
-      ['gtag', analyticsReason],
-      ['Sentry.flush', errorReason],
-    ] satisfies readonly (readonly [string, string])[]
-  ).forEach(([callee, reason]) => {
-    it(
-      `gives a ${callee} call statement its built-in reason when muirShadowcatTelemetry.calls lists it too`,
+  muirTestEach([
+    ['gtag', analyticsReason],
+    ['Sentry.flush', errorReason],
+  ] satisfies readonly (readonly [string, string])[])(
+    'gives a %s call statement its built-in reason when muirShadowcatTelemetry.calls lists it too',
+    (callee, reason) =>
       everyOutcome(`${callee}('event', on ? 'a' : 'b');`, reason, {
         muirShadowcatTelemetry: { calls: [callee] },
-      }),
-    );
-  });
+      })(),
+  );
 
   [
     'track',
@@ -238,18 +222,16 @@ describe('muir-shadowcat-telemetry', () => {
     });
   });
 
-  [
+  muirTestEach([
     {},
     { muirShadowcatTelemetry: {} },
     { muirShadowcatTelemetry: { calls: [] } },
     { muirShadowcatTelemetry: { calls: ['$track', '_t.send', 'a1.b2.c3'] } },
-  ].forEach((options) => {
-    it(`accepts the options ${JSON.stringify(options)}`, () => {
-      assert.equal(
-        typeof muirShadowcatTelemetryIgnorer(options).shouldIgnore,
-        'function',
-      );
-    });
+  ])('accepts the options %j', (options) => {
+    assert.equal(
+      typeof muirShadowcatTelemetryIgnorer(options).shouldIgnore,
+      'function',
+    );
   });
 
   it(

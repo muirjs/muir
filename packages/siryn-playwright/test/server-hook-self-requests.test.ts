@@ -3,6 +3,8 @@ import { once } from 'node:events';
 import net from 'node:net';
 import { it } from 'node:test';
 
+import { muirTestFor } from '@muirjs/madrox-node-test';
+
 import { muirSirynPlaywrightUntaggedArrival } from '../src/server-protocol.ts';
 import {
   bigRequestIds,
@@ -35,7 +37,7 @@ const ipv6Loopback = await canListenOn('::1');
 
 await instrumentApp();
 
-[
+muirTestFor([
   { client: 'fetch-string', how: 'fetch and a string url' },
   { client: 'http-get-url', how: 'http.get and a URL' },
   { client: 'fetch-url', how: 'fetch and a URL' },
@@ -50,8 +52,9 @@ await instrumentApp();
     how: 'https.request and options',
     scheme: 'https',
   },
-].forEach(({ client, how, scheme = 'http' }) => {
-  it(`a request the server sends itself with ${how} counts under the test of the request that sent it`, async (t) => {
+])(
+  'a request the server sends itself with $how counts under the test of the request that sent it',
+  async ({ client, scheme = 'http' }, t) => {
     const selfRequesting = await startServer(t, { server });
     const securePort = await selfRequesting.ask({ n: 0, via: 'secure-port' });
     const outDir = selfRequesting.run({
@@ -75,18 +78,19 @@ await instrumentApp();
       mutantIdsOf(coverageOf(outDir).perTest['big']),
       bigRequestIds,
     );
-  });
-});
+  },
+);
 
-[
+muirTestFor([
   { client: 'fetch-own-header', how: 'fetch' },
   {
     client: 'fetch-own-header-after-another',
     how: 'fetch after another header',
   },
   { client: 'http-get-own-header', how: 'http.get' },
-].forEach(({ client, how }) => {
-  it(`a test id header the server sets on a request to itself with ${how} is kept`, async (t) => {
+])(
+  'a test id header the server sets on a request to itself with $how is kept',
+  async ({ client }, t) => {
     const selfRequesting = await startServer(t, { server });
     const outDir = selfRequesting.run({ perTest: true });
 
@@ -99,14 +103,15 @@ await instrumentApp();
 
     assert.deepEqual(mutantIdsOf(coverage.perTest['small']), bigRequestIds);
     assert.deepEqual(mutantIdsOf(coverage.perTest['big']), []);
-  });
-});
+  },
+);
 
-[
+muirTestFor([
   { why: 'without a test id header', testId: undefined },
   { why: 'with a test id the runner did not issue', testId: '__proto__' },
-].forEach(({ why, testId }) => {
-  it(`a request the server sends itself for a request ${why} names no test`, async (t) => {
+])(
+  'a request the server sends itself for a request $why names no test',
+  async ({ testId }, t) => {
     const selfRequesting = await startServer(t, { server });
     const outDir = selfRequesting.run({ perTest: true });
 
@@ -124,8 +129,8 @@ await instrumentApp();
       ),
       keys.join(),
     );
-  });
-});
+  },
+);
 
 it('requests two tests make at once each send their own test id to the server itself', async (t) => {
   const selfRequesting = await startServer(t, { server });

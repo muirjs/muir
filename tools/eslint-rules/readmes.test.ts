@@ -3,6 +3,7 @@ import { existsSync, globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
 import ts from 'typescript';
 
 import { documentedExports, prefixOf } from './readmes.ts';
@@ -62,16 +63,17 @@ describe('package READMEs', () => {
     assert.ok(packages.includes('moira-storybook'));
   });
 
-  for (const name of packages) {
-    it(`${name} shows the Muir badge`, () => {
-      assert.ok(readme(name).includes(badge));
-    });
-  }
+  muirTestEach(packages)('%s shows the Muir badge', (name) => {
+    assert.ok(readme(name).includes(badge));
+  });
 
-  for (const name of packages.filter(
-    (withExports) => documentedExports(readme(withExports)).length > 0,
-  )) {
-    it(`${name} lists only names its entry exports, its prefix or its option keys`, async () => {
+  muirTestEach(
+    packages.filter(
+      (withExports) => documentedExports(readme(withExports)).length > 0,
+    ),
+  )(
+    '%s lists only names its entry exports, its prefix or its option keys',
+    async (name) => {
       const entry = join(workspaceRoot, 'packages', name, 'src', 'index.ts');
       assert.ok(existsSync(entry));
       const known = new Set([
@@ -86,8 +88,8 @@ describe('package READMEs', () => {
         ),
         [],
       );
-    });
-  }
+    },
+  );
 });
 
 describe('prefixOf', () => {

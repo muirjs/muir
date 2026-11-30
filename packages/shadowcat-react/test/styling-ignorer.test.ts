@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
 import {
   muirAssertEveryOutcome,
   muirIgnorerOutcomes,
@@ -42,15 +43,14 @@ describe('muir-shadowcat-react-styling', () => {
     ),
   );
 
-  ['class', 'containerClassName'].forEach((name) => {
-    it(
-      `ignores every mutant in a ${name} expression`,
+  muirTestEach(['class', 'containerClassName'])(
+    'ignores every mutant in a %s expression',
+    (name) =>
       everyOutcome(
         `export const a = <a ${name}={on ? 'a' : 'b'} />;`,
         classReason,
-      ),
-    );
-  });
+      )(),
+  );
 
   it(
     'ignores a NavLink className callback, the arrow and the classes it picks',
@@ -69,7 +69,7 @@ describe('muir-shadowcat-react-styling', () => {
     );
   });
 
-  [
+  muirTestEach([
     'hidden',
     'invisible',
     'collapse',
@@ -83,15 +83,14 @@ describe('muir-shadowcat-react-styling', () => {
     '!hidden',
     'md:!hidden',
     'hidden!',
-  ].forEach((token) => {
-    it(
-      `keeps the mutants of a className that can add the visibility class ${token}`,
+  ])(
+    'keeps the mutants of a className that can add the visibility class %s',
+    (token) =>
       everyOutcome(
         `export const a = <a className={on ? 'p-2 block' : 'p-2 ${token}'} />;`,
         'placed',
-      ),
-    );
-  });
+      )(),
+  );
 
   it(
     'finds a visibility class in a template literal',
@@ -109,15 +108,14 @@ describe('muir-shadowcat-react-styling', () => {
     ),
   );
 
-  ['{ hidden: !open }', '{ hidden() { return open; } }'].forEach((value) => {
-    it(
-      `finds a visibility class in the identifier key of ${value} when no string holds it`,
+  muirTestEach(['{ hidden: !open }', '{ hidden() { return open; } }'])(
+    'finds a visibility class in the identifier key of %s when no string holds it',
+    (value) =>
       everyOutcome(
         `export const a = <a className={cn('p-2', ${value})} />;`,
         'placed',
-      ),
-    );
-  });
+      )(),
+  );
 
   it(
     'ignores a class builder whose only visibility word is a computed key',
@@ -135,21 +133,18 @@ describe('muir-shadowcat-react-styling', () => {
     ),
   );
 
-  [
+  muirTestEach([
     'overflow-hidden',
     'hiddenish',
     'hidden-x',
     'md:overflow-hidden',
     'hid!den',
-  ].forEach((token) => {
-    it(
-      `ignores a className whose only near match is ${token}`,
-      everyOutcome(
-        `export const a = <a className={on ? 'p-2' : '${token}'} />;`,
-        classReason,
-      ),
-    );
-  });
+  ])('ignores a className whose only near match is %s', (token) =>
+    everyOutcome(
+      `export const a = <a className={on ? 'p-2' : '${token}'} />;`,
+      classReason,
+    )(),
+  );
 
   it('keeps the mutants of a className with a visibility class from visibilityClasses, also as a variant', async () => {
     const options = {
@@ -191,7 +186,7 @@ describe('muir-shadowcat-react-styling', () => {
     ),
   );
 
-  [
+  muirTestEach([
     'cn',
     'clsx',
     'classnames',
@@ -200,15 +195,14 @@ describe('muir-shadowcat-react-styling', () => {
     'twMerge',
     'cva',
     'tv',
-  ].forEach((callee) => {
-    it(
-      `ignores every mutant in a ${callee} call outside an attribute, with the builder reason`,
+  ])(
+    'ignores every mutant in a %s call outside an attribute, with the builder reason',
+    (callee) =>
       everyOutcome(
         `export const c = ${callee}('p-2', on && 'bg-accent');`,
         builderReason,
-      ),
-    );
-  });
+      )(),
+  );
 
   it(
     'keeps the mutants of a class builder call that can add a visibility class',
@@ -218,15 +212,14 @@ describe('muir-shadowcat-react-styling', () => {
     ),
   );
 
-  ['format', 'lib.cn', 'cn.call', 'new cn'].forEach((callee) => {
-    it(
-      `keeps the mutants of a ${callee} call`,
+  muirTestEach(['format', 'lib.cn', 'cn.call', 'new cn'])(
+    'keeps the mutants of a %s call',
+    (callee) =>
       everyOutcome(
         `export const c = ${callee}('p-2', on && 'bg-accent');`,
         'placed',
-      ),
-    );
-  });
+      )(),
+  );
 
   it(
     'keeps the mutants of a class builder call inside a className that can add a visibility class',
@@ -236,24 +229,19 @@ describe('muir-shadowcat-react-styling', () => {
     ),
   );
 
-  [
+  muirTestEach([
     "export const buttonClassName = 'p-2 m-2';",
     'export const sizeClasses = `p-${size} m-2`;',
     "export const variantClasses = { primary: 'bg-blue', ghost: 'bg-none' };",
-  ].forEach((code) => {
-    it(
-      `ignores every mutant of a class variable: ${code}`,
-      everyOutcome(code, classReason),
-    );
-  });
+  ])('ignores every mutant of a class variable: %s', (code) =>
+    everyOutcome(code, classReason)(),
+  );
 
-  [
+  muirTestEach([
     "export const label = 'p-2 m-2';",
     "export const buttonClassName = pick('p-2', 'm-2');",
     "export const toggleClasses = { open: 'block', closed: 'hidden' };",
-  ].forEach((code) => {
-    it(`keeps the mutants of ${code}`, everyOutcome(code, 'placed'));
-  });
+  ])('keeps the mutants of %s', (code) => everyOutcome(code, 'placed')());
 
   it(
     'ignores every mutant in a style object of paint-only keys',
@@ -263,7 +251,7 @@ describe('muir-shadowcat-react-styling', () => {
     ),
   );
 
-  [
+  muirTestEach([
     'color',
     'background',
     'backgroundColor',
@@ -284,15 +272,14 @@ describe('muir-shadowcat-react-styling', () => {
     'fill',
     'stroke',
     "'border-radius'",
-  ].forEach((key) => {
-    it(
-      `ignores the mutants of a style object with only the paint key ${key}`,
+  ])(
+    'ignores the mutants of a style object with only the paint key %s',
+    (key) =>
       everyOutcome(
         `export const a = <a style={{ ${key}: on ? 'a' : 'b' }} />;`,
         styleReason,
-      ),
-    );
-  });
+      )(),
+  );
 
   it(
     'ignores a style object whose only hidden word is in a value',
@@ -302,7 +289,7 @@ describe('muir-shadowcat-react-styling', () => {
     ),
   );
 
-  [
+  muirTestEach([
     'display',
     'visibility',
     'width',
@@ -320,36 +307,27 @@ describe('muir-shadowcat-react-styling', () => {
     "'pointer-events'",
     "'animation-delay'",
     "'maxHeight'",
-  ].forEach((key) => {
-    it(
-      `keeps the mutants of a style object with the key ${key}`,
-      everyOutcome(
-        `export const a = <a style={{ color: on ? 'red' : 'blue', ${key}: on ? 'a' : 'b' }} />;`,
-        'placed',
-      ),
-    );
-  });
+  ])('keeps the mutants of a style object with the key %s', (key) =>
+    everyOutcome(
+      `export const a = <a style={{ color: on ? 'red' : 'blue', ${key}: on ? 'a' : 'b' }} />;`,
+      'placed',
+    )(),
+  );
 
-  (
+  muirTestEach([
+    ['a spread', "{{ ...base, color: on ? 'red' : 'blue' }}"],
+    ['a computed key', "{{ [prop]: on ? 'red' : 'blue' }}"],
     [
-      ['a spread', "{{ ...base, color: on ? 'red' : 'blue' }}"],
-      ['a computed key', "{{ [prop]: on ? 'red' : 'blue' }}"],
-      [
-        'a computed key named like a paint key',
-        "{{ [color]: on ? 'red' : 'blue' }}",
-      ],
-      [
-        'a value that is not an object literal',
-        "{styleOf(on ? 'red' : 'blue')}",
-      ],
-      ['a numeric key', "{{ color: on ? 'red' : 'blue', 0: on ? 'a' : 'b' }}"],
-    ] satisfies readonly (readonly [string, string])[]
-  ).forEach(([title, value]) => {
-    it(
-      `keeps the mutants of a style with ${title}`,
-      everyOutcome(`export const a = <a style=${value} />;`, 'placed'),
-    );
-  });
+      'a computed key named like a paint key',
+      "{{ [color]: on ? 'red' : 'blue' }}",
+    ],
+    ['a value that is not an object literal', "{styleOf(on ? 'red' : 'blue')}"],
+    ['a numeric key', "{{ color: on ? 'red' : 'blue', 0: on ? 'a' : 'b' }}"],
+  ] satisfies readonly (readonly [string, string])[])(
+    'keeps the mutants of a style with %s',
+    (_title, value) =>
+      everyOutcome(`export const a = <a style=${value} />;`, 'placed')(),
+  );
 
   [
     'closed',
@@ -375,17 +353,15 @@ describe('muir-shadowcat-react-styling', () => {
     });
   });
 
-  [
+  muirTestEach([
     {},
     { muirShadowcatReactStyling: {} },
     { muirShadowcatReactStyling: { visibilityClasses: [] } },
-  ].forEach((options) => {
-    it(`accepts the options ${JSON.stringify(options)}`, () => {
-      assert.equal(
-        typeof muirShadowcatReactStylingIgnorer(options).shouldIgnore,
-        'function',
-      );
-    });
+  ])('accepts the options %j', (options) => {
+    assert.equal(
+      typeof muirShadowcatReactStylingIgnorer(options).shouldIgnore,
+      'function',
+    );
   });
 
   it(
@@ -396,15 +372,14 @@ describe('muir-shadowcat-react-styling', () => {
     ),
   );
 
-  ['data-state', 'classNames', 'classNameFor'].forEach((name) => {
-    it(
-      `keeps the mutants of a ${name} attribute`,
+  muirTestEach(['data-state', 'classNames', 'classNameFor'])(
+    'keeps the mutants of a %s attribute',
+    (name) =>
       everyOutcome(
         `export const a = <a ${name}={on ? 'a' : 'b'} />;`,
         'placed',
-      ),
-    );
-  });
+      )(),
+  );
 
   it(
     'keeps the mutants of an object literal in an attribute other than style',

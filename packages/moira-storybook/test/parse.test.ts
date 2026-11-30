@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
+
 import { muirMoiraStorybookParseProgram } from '../src/parse.ts';
 
 describe('parseProgram', () => {
@@ -13,16 +15,15 @@ describe('parseProgram', () => {
     assert.equal(program.body[0]?.type, 'ClassDeclaration');
   });
 
-  ['Label.stories.ts', 'Label.stories.mts', 'Label.stories.cts'].forEach(
+  muirTestEach(['Label.stories.ts', 'Label.stories.mts', 'Label.stories.cts'])(
+    'parses an angle-bracket type assertion in %s',
     (fileName) => {
-      it(`parses an angle-bracket type assertion in ${fileName}`, () => {
-        const program = muirMoiraStorybookParseProgram(
-          'declare const value: unknown;\nexport const label = <string>value;\n',
-          fileName,
-        );
+      const program = muirMoiraStorybookParseProgram(
+        'declare const value: unknown;\nexport const label = <string>value;\n',
+        fileName,
+      );
 
-        assert.equal(program.body[1]?.type, 'ExportNamedDeclaration');
-      });
+      assert.equal(program.body[1]?.type, 'ExportNamedDeclaration');
     },
   );
 });

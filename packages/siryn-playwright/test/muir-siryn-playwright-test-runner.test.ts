@@ -8,6 +8,7 @@ import path from 'node:path';
 import { it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { muirTestEach, muirTestFor } from '@muirjs/madrox-node-test';
 import { PluginKind } from '@stryker-mutator/api/plugin';
 import {
   DryRunStatus,
@@ -149,8 +150,9 @@ it('without a config file, Playwright is found from the working directory', asyn
   assert.deepEqual(first[1], { resolved: undefined });
 });
 
-['1.62.9', '2.0.0'].forEach((version) => {
-  it(`init refuses Playwright ${version}`, async (t) => {
+muirTestFor(['1.62.9', '2.0.0'])(
+  'init refuses Playwright %s',
+  async (version, t) => {
     const fake = fakePlaywright(t, {}, version);
     const { shell } = fake.runner();
 
@@ -158,8 +160,8 @@ it('without a config file, Playwright is found from the working directory', asyn
       message: `The Playwright test runner needs Playwright 1.63 or a later 1.x release, found ${version}.`,
     });
     assert.deepEqual(fake.calls, []);
-  });
-});
+  },
+);
 
 it('init refuses a Playwright whose package.json names no version', async (t) => {
   const fake = fakePlaywright(t);
@@ -928,8 +930,9 @@ it('a port check that neither connects nor fails gives up at its timeout, and cl
   assert.equal(socket.destroyed, true);
 });
 
-['::1', '127.0.0.1'].forEach((loopback) => {
-  it(`a port answers when only ${loopback} accepts connections on it`, async () => {
+muirTestEach(['::1', '127.0.0.1'])(
+  'a port answers when only %s accepts connections on it',
+  async (loopback) => {
     const answer = muirSirynPlaywrightAcceptsConnections(4321, (options) => {
       const socket = new net.Socket();
       setImmediate(() => {
@@ -944,8 +947,8 @@ it('a port check that neither connects nor fails gives up at its timeout, and cl
     });
 
     assert.equal(await answer, true);
-  });
-});
+  },
+);
 
 it('a port accepts connections while a server listens on it, and not after', async (t) => {
   const { server, port } = await listening();

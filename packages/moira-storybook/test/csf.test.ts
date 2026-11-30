@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { parse } from '@babel/parser';
+import { muirTestEach } from '@muirjs/madrox-node-test';
 
 import {
   muirMoiraStorybookCsfFile,
@@ -128,8 +129,9 @@ describe('csfFile written', () => {
     );
   });
 
-  ["'/a'", '1', 'true', 'null', '1n', '`/a`'].forEach((literal) => {
-    it(`leaves out a story that shares only the constant ${literal} with a name the file hands on`, () => {
+  muirTestEach(["'/a'", '1', 'true', 'null', '1n', '`/a`'])(
+    'leaves out a story that shares only the constant %s with a name the file hands on',
+    (literal) => {
       assert.equal(
         writtenNames(
           "import { mutate } from './mutate';",
@@ -141,8 +143,8 @@ describe('csfFile written', () => {
         ).includes('A'),
         false,
       );
-    });
-  });
+    },
+  );
 
   it('holds a story that the body of an object method hands on', () => {
     assert.equal(

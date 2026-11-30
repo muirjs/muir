@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { parse } from '@babel/parser';
+import { muirTestEach } from '@muirjs/madrox-node-test';
 
 import {
   muirMoiraStorybookChainUpTo,
@@ -126,10 +127,8 @@ describe('definitionTimeStubs', () => {
     ],
   ];
 
-  rows.forEach(([name, source, expected]) => {
-    it(name, () => {
-      assert.deepEqual(stubsOf(source), expected);
-    });
+  muirTestEach(rows)('%s', (_name, source, expected) => {
+    assert.deepEqual(stubsOf(source), expected);
   });
 
   it('gives the positions of the stub call, its spy call, its method and the end of its callee', () => {

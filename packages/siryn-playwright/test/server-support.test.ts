@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { it } from 'node:test';
 
+import { muirTestFor } from '@muirjs/madrox-node-test';
 import {
   DryRunStatus,
   MutantRunStatus,
@@ -154,8 +155,9 @@ const setupNodeOptions: readonly (readonly [string, () => void, string])[] = [
   ],
 ];
 
-setupNodeOptions.forEach(([change, setup, after]) => {
-  it(`the workers get the NODE_OPTIONS global setup leaves when it ${change}, without the server hook`, async (t) => {
+muirTestFor(setupNodeOptions)(
+  'the workers get the NODE_OPTIONS global setup leaves when it %s, without the server hook',
+  async ([, setup, after], t) => {
     const fake = serverFake(t, {
       globalSetup: () => {
         setup();
@@ -172,8 +174,8 @@ setupNodeOptions.forEach(([change, setup, after]) => {
       fake.runs.map((run) => run.env['NODE_OPTIONS']),
       [`--import "${workerHookUrl}"${after}`],
     );
-  });
-});
+  },
+);
 
 it('without base NODE_OPTIONS, global setup starts the webServer with only the server hook', async (t) => {
   const fake = serverFake(t);
@@ -257,8 +259,9 @@ it('a static mutant run restarts the webServer with that mutant, and the next ru
   );
 });
 
-for (const isolate of [false, true]) {
-  it(`a static mutant that the webServer did not reach in the dry run keeps the webServer (isolate ${String(isolate)})`, async (t) => {
+muirTestFor([false, true])(
+  'a static mutant that the webServer did not reach in the dry run keeps the webServer (isolate %s)',
+  async (isolate, t) => {
     const fake = serverFake(t, {
       runTests: passAllWithDryRunServerMutants('2'),
     });
@@ -275,8 +278,8 @@ for (const isolate of [false, true]) {
     );
 
     assert.equal(fake.setups.length, setupsBefore);
-  });
-}
+  },
+);
 
 it('a static mutant the webServer did not reach restarts it without the static mutant it ran before', async (t) => {
   const fake = serverFake(t, { runTests: passAllWithDryRunServerMutants('2') });

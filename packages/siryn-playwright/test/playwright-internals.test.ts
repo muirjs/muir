@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { it } from 'node:test';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
+
 import {
   muirSirynPlaywrightInstrumentationOf,
   muirSirynPlaywrightIsSerialSuite,
@@ -641,18 +643,20 @@ const misconfiguredServers: readonly (readonly [string, unknown, string])[] = [
   ],
 ];
 
-misconfiguredServers.forEach(([title, server, message]) => {
-  it(`the test runner names the config's mistake for a web server ${title}`, async () => {
+muirTestEach(misconfiguredServers)(
+  "the test runner names the config's mistake for a web server %s",
+  async (_title, server, message) => {
     const runner = await testRunnerAnswering({
       loadConfig: { projects: [], webServers: [server] },
     });
 
     await assert.rejects(runner.loadConfig(), { message });
-  });
-});
+  },
+);
 
-refusedConfigs.forEach(([title, config]) => {
-  it(`the test runner refuses a loaded config that ${title}`, async () => {
+muirTestEach(refusedConfigs)(
+  'the test runner refuses a loaded config that %s',
+  async (_title, config) => {
     const runner = await testRunnerAnswering({ loadConfig: config });
 
     await assert.rejects(runner.loadConfig(), {
@@ -660,8 +664,8 @@ refusedConfigs.forEach(([title, config]) => {
         'Playwright 1.99.0 changed the internals this runner calls (TestRunner.loadConfig() resolving to projects[].default, ' +
         'project.name, project.timeout, project.retries and expect.timeout, and webServers[].url, port and ignoreHTTPSErrors).',
     });
-  });
-});
+  },
+);
 
 it('the test runner resolves listTests, runGlobalSetup and runTests to their status alone, and listTests also to undefined', async () => {
   const runner = await testRunnerAnswering({

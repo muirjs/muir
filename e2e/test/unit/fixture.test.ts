@@ -14,6 +14,8 @@ import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
+
 import {
   muirConcurrency,
   muirConsumerEnv,
@@ -180,11 +182,9 @@ describe('muirConcurrency', () => {
     });
   });
 
-  ['0', '01', '2x'].forEach((value) => {
-    it(`refuses "${value}"`, () => {
-      assert.throws(() => muirConcurrency({ MUIR_E2E_CONCURRENCY: value }), {
-        message: new RegExp(`It is "${value}"\\.$`),
-      });
+  muirTestEach(['0', '01', '2x'])('refuses "%s"', (value) => {
+    assert.throws(() => muirConcurrency({ MUIR_E2E_CONCURRENCY: value }), {
+      message: new RegExp(`It is "${value}"\\.$`),
     });
   });
 });

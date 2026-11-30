@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { describe, it } from 'node:test';
+import { describe } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
 import { muirMoiraStorybookIsRecord } from '@muirjs/moira-storybook';
 import { muirInstrument } from '@muirjs/test-util-ignorer-packages';
 import { loadCsf, vitestTransform } from 'storybook/internal/csf-tools';
@@ -95,18 +96,18 @@ describe('muir-shadowcat-storybook-csf oracle: Storybook reads an instrumented s
     { info: () => undefined, warn: () => undefined },
   );
 
-  fixtures.forEach(({ name, code }) => {
-    it(name, async () => {
-      const instrumented = (await muirInstrument(fileName, code, [ignorer]))
-        .code;
+  // A row leads with the name, as `%s` prints it whole where `$name` would cut it short.
+  muirTestEach(
+    fixtures.map(({ name, code }): readonly [string, string] => [name, code]),
+  )('%s', async (_name, code) => {
+    const instrumented = (await muirInstrument(fileName, code, [ignorer])).code;
 
-      assert.deepEqual(
-        {
-          index: indexInputs(instrumented),
-          tests: await storyTests(instrumented),
-        },
-        { index: indexInputs(code), tests: await storyTests(code) },
-      );
-    });
+    assert.deepEqual(
+      {
+        index: indexInputs(instrumented),
+        tests: await storyTests(instrumented),
+      },
+      { index: indexInputs(code), tests: await storyTests(code) },
+    );
   });
 });

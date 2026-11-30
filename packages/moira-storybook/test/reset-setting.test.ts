@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
+
 import { muirMoiraStorybookIsRecord } from '../src/is-record.ts';
 import { muirMoiraStorybookField } from '../src/node-field.ts';
 import { muirMoiraStorybookParseProgram } from '../src/parse.ts';
@@ -406,14 +408,12 @@ export const B = { args: { g: fn().mockReturnValue(1) } };`,
     ],
   ];
 
-  previewRows.forEach(([title, source, expected]) => {
-    it(title, () => {
-      const settings = muirMoiraStorybookReadPreviewTest(
-        muirMoiraStorybookParseProgram(source, 'preview.ts'),
-      );
+  muirTestEach(previewRows)('%s', (_title, source, expected) => {
+    const settings = muirMoiraStorybookReadPreviewTest(
+      muirMoiraStorybookParseProgram(source, 'preview.ts'),
+    );
 
-      assert.deepEqual(settings, expected);
-    });
+    assert.deepEqual(settings, expected);
   });
 });
 
@@ -451,8 +451,9 @@ describe('classifyStubs', () => {
     assert.equal(checked.length, 348);
   });
 
-  rows.forEach(([file, preview]) => {
-    it(`predicts the recorded story outcomes of ${file} under the ${preview} preview`, () => {
+  muirTestEach(rows)(
+    'predicts the recorded story outcomes of %s under the %s preview',
+    (file, preview) => {
       const [recordedFile = file] = file.split('.');
       const stories = storiesOf(file, preview);
       const predicted = predictions(stories);
@@ -479,6 +480,6 @@ describe('classifyStubs', () => {
           : [],
       );
       assert.deepEqual(predicted, expected);
-    });
-  });
+    },
+  );
 });

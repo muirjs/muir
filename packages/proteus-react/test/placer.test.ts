@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { types as t } from '@babel/core';
+import { muirTestEach } from '@muirjs/madrox-node-test';
 
 import {
   muirProteusReactWithJsxPlacement,
@@ -57,64 +58,60 @@ describe('withJsxPlacement', () => {
     );
   });
 
-  (
+  muirTestEach([
     [
-      [
-        'an attribute whose value is a JSX element',
-        '<a href=<b /> />;',
-        'JSXAttribute',
-        t.jsxAttribute(t.jsxIdentifier('href'), t.stringLiteral('')),
-      ],
-      [
-        'an attribute mutant whose value is an empty container',
-        '<a href="/x" />;',
-        'JSXAttribute',
-        t.jsxAttribute(
-          t.jsxIdentifier('href'),
-          t.jsxExpressionContainer(t.jsxEmptyExpression()),
+      'an attribute whose value is a JSX element',
+      '<a href=<b /> />;',
+      'JSXAttribute',
+      t.jsxAttribute(t.jsxIdentifier('href'), t.stringLiteral('')),
+    ],
+    [
+      'an attribute mutant whose value is an empty container',
+      '<a href="/x" />;',
+      'JSXAttribute',
+      t.jsxAttribute(
+        t.jsxIdentifier('href'),
+        t.jsxExpressionContainer(t.jsxEmptyExpression()),
+      ),
+    ],
+    [
+      'an attribute mutant that is not an attribute',
+      '<a href="/x" />;',
+      'JSXAttribute',
+      t.jsxText(''),
+    ],
+    [
+      'an attribute mutant whose value is a JSX element',
+      '<a href="/x" />;',
+      'JSXAttribute',
+      t.jsxAttribute(
+        t.jsxIdentifier('href'),
+        t.jsxElement(
+          t.jsxOpeningElement(t.jsxIdentifier('b'), [], true),
+          null,
+          [],
         ),
-      ],
-      [
-        'an attribute mutant that is not an attribute',
-        '<a href="/x" />;',
-        'JSXAttribute',
-        t.jsxText(''),
-      ],
-      [
-        'an attribute mutant whose value is a JSX element',
-        '<a href="/x" />;',
-        'JSXAttribute',
-        t.jsxAttribute(
-          t.jsxIdentifier('href'),
-          t.jsxElement(
-            t.jsxOpeningElement(t.jsxIdentifier('b'), [], true),
-            null,
-            [],
-          ),
-        ),
-      ],
-      [
-        'a text mutant that is not text',
-        '<p>Hi</p>;',
-        'JSXText',
-        t.stringLiteral(''),
-      ],
-    ] satisfies readonly (readonly [
-      string,
-      string,
-      'JSXAttribute' | 'JSXText',
-      t.Node,
-    ])[]
-  ).forEach(([title, code, type, mutant]) => {
-    it(`throws on ${title}`, () => {
-      assert.throws(
-        () => {
-          placeOn(code, type).place(mutant);
-        },
-        {
-          message: `@muirjs/proteus-react: cannot place a JSX mutant at a ${type}.`,
-        },
-      );
-    });
+      ),
+    ],
+    [
+      'a text mutant that is not text',
+      '<p>Hi</p>;',
+      'JSXText',
+      t.stringLiteral(''),
+    ],
+  ] satisfies readonly (readonly [
+    string,
+    string,
+    'JSXAttribute' | 'JSXText',
+    t.Node,
+  ])[])('throws on %s', (_title, code, type, mutant) => {
+    assert.throws(
+      () => {
+        placeOn(code, type).place(mutant);
+      },
+      {
+        message: `@muirjs/proteus-react: cannot place a JSX mutant at a ${type}.`,
+      },
+    );
   });
 });

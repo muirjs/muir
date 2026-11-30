@@ -5,6 +5,8 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { type TestContext, it } from 'node:test';
 
+import { muirTestFor } from '@muirjs/madrox-node-test';
+
 import type {
   MuirSirynPlaywrightHookedContext,
   MuirSirynPlaywrightHookedRequestContext,
@@ -141,14 +143,15 @@ function playwrightWith(t: TestContext, playwrightTest: string) {
   return createRequire(path.join(dir, 'entry.js'));
 }
 
-[
+muirTestFor([
   'module.exports = null;',
   'exports.other = {};',
   'exports.test = {};',
   'exports.test = () => {};',
   'exports.test = { info: 1 };',
-].forEach((playwrightTest) => {
-  it(`the hook refuses a playwright/test without test.info() (${playwrightTest})`, (t) => {
+])(
+  'the hook refuses a playwright/test without test.info() (%s)',
+  (playwrightTest, t) => {
     assert.throws(
       () => {
         hook.muirSirynPlaywrightInstall(
@@ -162,8 +165,8 @@ function playwrightWith(t: TestContext, playwrightTest: string) {
           'Playwright 1.64.1 changed the internals this runner calls (playwright/test test.info(), which tells the worker hook the test that runs).',
       },
     );
-  });
-});
+  },
+);
 
 it('during a run the hook installs in the main thread of a Playwright worker, not in its threads', (t) => {
   const { child, outDir } = runWorker(t, [workerHookUrl]);
@@ -511,16 +514,17 @@ const refusedInfos: readonly (readonly [string, unknown])[] = [
   ['has no string testId', { ...running, testId: 1 }],
 ];
 
-refusedInfos.forEach(([title, info]) => {
-  it(`the worker hook refuses a test.info() that ${title}`, (t) => {
+muirTestFor(refusedInfos)(
+  'the worker hook refuses a test.info() that %s',
+  ([, info], t) => {
     const hooked = installed(t, { perTest: true }, { info: () => info });
 
     assert.throws(() => hooked.namespace().currentTestId, {
       message:
         "Playwright 1.64.1 changed the internals this runner calls (playwright/test test.info() returning the running test's testId).",
     });
-  });
-});
+  },
+);
 
 it('at exit the worker writes its Node coverage to its snapshot file', (t) => {
   const hooked = installed(t, { perTest: false });

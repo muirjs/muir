@@ -49,6 +49,7 @@
     "@stryker-mutator/api": "10.1.1"
   },
   "devDependencies": {
+    "@muirjs/madrox-node-test": "0.0.0",
     "@muirjs/test-util-ignorer-packages": "0.0.0"
   },
   "nx": {

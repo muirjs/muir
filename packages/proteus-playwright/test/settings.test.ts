@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { muirTestEach } from '@muirjs/madrox-node-test';
+
 import { muirProteusPlaywrightPackageName } from '../src/package-name.ts';
 import { muirProteusPlaywrightParseSettings } from '../src/settings.ts';
 
@@ -60,22 +62,24 @@ describe('parseSettings', () => {
     );
   });
 
-  badLists.forEach(([title, value, shown]) => {
-    it(`refuses ${title} as navigationFixtures`, () => {
+  muirTestEach(badLists)(
+    'refuses %s as navigationFixtures',
+    (_title, value, shown) => {
       assert.throws(
         () => muirProteusPlaywrightParseSettings({ navigationFixtures: value }),
         {
           message: `${muirProteusPlaywrightPackageName}: navigationFixtures takes an array of identifier names, not ${shown}.`,
         },
       );
-    });
-  });
+    },
+  );
 
-  notObjects.forEach(([title, value, shown]) => {
-    it(`refuses ${title} as the settings`, () => {
+  muirTestEach(notObjects)(
+    'refuses %s as the settings',
+    (_title, value, shown) => {
       assert.throws(() => muirProteusPlaywrightParseSettings(value), {
         message: `${muirProteusPlaywrightPackageName}: the settings must be an object, not ${shown}.`,
       });
-    });
-  });
+    },
+  );
 });

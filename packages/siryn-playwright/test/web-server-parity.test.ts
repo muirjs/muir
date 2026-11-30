@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { it, type TestContext } from 'node:test';
+import type { TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
+
+import { muirTestFor } from '@muirjs/madrox-node-test';
 
 import { muirSirynPlaywrightFieldOf } from '../src/is-record.ts';
 import { muirSirynPlaywrightLoadPlaywright } from '../src/playwright-internals.ts';
@@ -186,8 +188,9 @@ const cases: readonly (readonly [string, string, string])[] = [
   ],
 ];
 
-cases.forEach(([name, webServer, kind]) => {
-  it(`checks the server Playwright checks for ${name}`, async (t) => {
+muirTestFor(cases)(
+  'checks the server Playwright checks for %s',
+  async ([, webServer, kind], t) => {
     const baseUrl = process.env['PLAYWRIGHT_TEST_BASE_URL'];
     t.after(() => {
       if (baseUrl === undefined) {
@@ -202,5 +205,5 @@ cases.forEach(([name, webServer, kind]) => {
 
     assert.equal(kindOf(expected), kind);
     assert.deepEqual(await runnerDecision(configFile), expected);
-  });
-});
+  },
+);

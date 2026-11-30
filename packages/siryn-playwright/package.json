@@ -48,8 +48,9 @@
     "@stryker-mutator/api": "10.1.1"
   },
   "devDependencies": {
-    "@muirjs/proteus-react": "*",
+    "@muirjs/madrox-node-test": "0.0.0",
     "@muirjs/proteus-playwright": "*",
+    "@muirjs/proteus-react": "*",
     "ajv": "8.20.0"
   },
   "initStrykerConfig": {
