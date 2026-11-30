@@ -322,25 +322,29 @@ describe('muirStrykerConfigFiles', () => {
 
 // The run of mutation-matrix.cli.ts for this workspace. A failed run leaves the matrix empty, and the first test of
 // the workspace's matrix fails.
-const cliRun = spawnSync(
-  process.execPath,
-  [
-    '--conditions=@muirjs/source',
-    join(import.meta.dirname, 'mutation-matrix.cli.ts'),
-  ],
-  {
-    encoding: 'utf8',
-    windowsHide: true,
-    // Nx sets FORCE_COLOR, and Node warns on stderr when NO_COLOR is set beside it.
-    env: { ...process.env, NO_COLOR: undefined },
-  },
-);
-const cliOutput: unknown =
-  cliRun.status === 0 ? JSON.parse(cliRun.stdout) : undefined;
-const cliInclude = muirIsRecord(cliOutput) ? cliOutput['include'] : undefined;
-const matrix = (Array.isArray(cliInclude) ? cliInclude : []).filter(
-  isMatrixRow,
-);
+function workspaceMatrix() {
+  const cliRun = spawnSync(
+    process.execPath,
+    [
+      '--conditions=@muirjs/source',
+      join(import.meta.dirname, 'mutation-matrix.cli.ts'),
+    ],
+    {
+      encoding: 'utf8',
+      windowsHide: true,
+      // Nx sets FORCE_COLOR, and Node warns on stderr when NO_COLOR is set beside it.
+      env: { ...process.env, NO_COLOR: undefined },
+    },
+  );
+  const cliOutput: unknown =
+    cliRun.status === 0 ? JSON.parse(cliRun.stdout) : undefined;
+  const cliInclude = muirIsRecord(cliOutput) ? cliOutput['include'] : undefined;
+  const matrix = (Array.isArray(cliInclude) ? cliInclude : []).filter(
+    isMatrixRow,
+  );
+
+  return { cliRun, cliInclude, matrix };
+}
 
 function isMatrixRow(row: unknown): row is MuirMutationMatrixRow {
   return (
@@ -353,10 +357,6 @@ function isMatrixRow(row: unknown): row is MuirMutationMatrixRow {
     )
   );
 }
-
-const shardedRuns = [...Map.groupBy(matrix, muirRunKey)].filter(([, rows]) =>
-  rows.some(({ shard }) => shard !== undefined),
-);
 
 interface LineRange {
   readonly file: string;
@@ -376,19 +376,24 @@ function lineRangeOf(pattern: string): LineRange | undefined {
   return { file, start: Number(start), end: Number(end) };
 }
 
-const splitFileCases = [
-  ...Map.groupBy(
-    matrix.flatMap(({ mutate }) =>
-      (mutate?.split(',') ?? []).flatMap(
-        (pattern) => lineRangeOf(pattern) ?? [],
+// Each file a shard takes part of, with its line ranges in order.
+function splitFiles(
+  matrix: readonly MuirMutationMatrixRow[],
+): [string, LineRange[]][] {
+  return [
+    ...Map.groupBy(
+      matrix.flatMap(({ mutate }) =>
+        (mutate?.split(',') ?? []).flatMap(
+          (pattern) => lineRangeOf(pattern) ?? [],
+        ),
       ),
+      ({ file }) => file,
     ),
-    ({ file }) => file,
-  ),
-].map(([file, ranges]): [string, LineRange[]] => [
-  file,
-  ranges.toSorted((a, b) => a.start - b.start),
-]);
+  ].map(([file, ranges]) => [
+    file,
+    ranges.toSorted((a, b) => a.start - b.start),
+  ]);
+}
 
 // A file's text as committed. In a Stryker sandbox, StrykerJS 10.1.1's disableTypeChecks (`disable-type-checks.ts`,
 // `prefixWithNoCheck`) shifts every line: it starts a TypeScript file with a `// @ts-nocheck` line, or puts that line
@@ -417,89 +422,111 @@ function statementSpans(file: string): { start: number; end: number }[] {
     .map((node) => ({ start: lineOf(node.getStart()), end: lineOf(node.end) }));
 }
 
-describe("the workspace's mutation matrix", () => {
-  it('is printed by mutation-matrix.cli.ts with every field of every row', () => {
-    assert.deepEqual(
-      {
-        status: cliRun.status,
-        stderr: cliRun.stderr,
-        rows: Array.isArray(cliInclude) ? cliInclude.length : undefined,
-      },
-      { status: 0, stderr: '', rows: matrix.length },
-    );
-  });
+// The CLI runs inside this test, not as the file loads, and its cases are subtests rather than muirTestEach tables,
+// which need their rows when the file loads. The siryn-node-test runner counts what a file reaches as it loads as
+// reached outside tests, so a CLI run at load made 163 of mutation-matrix.ts's 171 mutants static, each one rerunning
+// this whole file with the CLI (1075-1510 s of the eslint-rules mutation run in CI). Inside a test, the CLI's reach is
+// credited to this test, and a mutant that a unit test above kills ends before the CLI runs (144-161 s).
+it("the workspace's mutation matrix", async (t) => {
+  const { cliRun, cliInclude, matrix } = workspaceMatrix();
 
-  it('runs each Stryker config, counting the shards of a config as one', () => {
-    assert.deepEqual(
-      [...new Set(matrix.map(muirRunKey))].toSorted(),
-      configs.map(muirRunKey).toSorted(),
-    );
-  });
-
-  muirTestEach(
-    shardedRuns.map(
-      ([key, rows]): [string, readonly MuirMutationMatrixRow[]] => [key, rows],
-    ),
-  )('the shards of %s mutate each file of its config once', (key, rows) => {
-    const config = configs.find((candidate) => muirRunKey(candidate) === key);
-    assert.ok(config, `${key} has no Stryker config`);
-    const shardMutates = rows.map(({ mutate }) => mutate?.split(',') ?? []);
-    const sharded = shardMutates.flatMap((patterns) =>
-      expandGlobs(
-        patterns.filter((pattern) => lineRangeOf(pattern) === undefined),
-      ),
-    );
-    const split = new Set(
-      shardMutates
-        .flat()
-        .flatMap((pattern) => lineRangeOf(pattern)?.file ?? []),
-    );
-
-    assert.deepEqual(
-      [...sharded, ...split].toSorted(),
-      expandGlobs(config.mutate).toSorted(),
-    );
-  });
-
-  muirTestEach(splitFileCases)(
-    '%s is split into line ranges from line 1 to past its end, without a gap or an overlap',
-    (file, ranges) => {
-      const lines = committedText(file).split('\n').length;
-
+  await t.test(
+    'is printed by mutation-matrix.cli.ts with every field of every row',
+    () => {
       assert.deepEqual(
-        ranges.map(({ start }) => start),
-        [1, ...ranges.slice(0, -1).map(({ end }) => end + 1)],
-        `the line ranges of ${file} leave a gap or overlap`,
-      );
-      assert.ok(
-        (ranges.at(-1)?.end ?? 0) > lines,
-        `the last line range of ${file} ends before the file does`,
+        {
+          status: cliRun.status,
+          stderr: cliRun.stderr,
+          rows: Array.isArray(cliInclude) ? cliInclude.length : undefined,
+        },
+        { status: 0, stderr: '', rows: matrix.length },
       );
     },
   );
 
-  // Stryker places a mutant only when its whole node lies in one range, so a node across a cut is mutated nowhere.
-  muirTestEach(splitFileCases)(
-    '%s is cut only between two top-level statements or two members of a top-level class',
-    (file, ranges) => {
-      const spans = statementSpans(file);
-
+  await t.test(
+    'runs each Stryker config, counting the shards of a config as one',
+    () => {
       assert.deepEqual(
-        ranges
-          .slice(0, -1)
-          .flatMap(({ end: cut }) =>
-            spans
-              .filter(({ start, end }) => start <= cut && end > cut)
-              .map(
-                ({ start, end }) =>
-                  `line ${cut} is inside lines ${start}-${end}`,
-              ),
+        [...new Set(matrix.map(muirRunKey))].toSorted(),
+        configs.map(muirRunKey).toSorted(),
+      );
+    },
+  );
+
+  const shardedRuns = [...Map.groupBy(matrix, muirRunKey)].filter(([, rows]) =>
+    rows.some(({ shard }) => shard !== undefined),
+  );
+
+  for (const [key, rows] of shardedRuns) {
+    await t.test(
+      `the shards of ${key} mutate each file of its config once`,
+      () => {
+        const config = configs.find(
+          (candidate) => muirRunKey(candidate) === key,
+        );
+        assert.ok(config, `${key} has no Stryker config`);
+        const shardMutates = rows.map(({ mutate }) => mutate?.split(',') ?? []);
+        const sharded = shardMutates.flatMap((patterns) =>
+          expandGlobs(
+            patterns.filter((pattern) => lineRangeOf(pattern) === undefined),
           ),
-        [],
-        `move each cut of ${file} to the last line of a statement`,
-      );
-    },
-  );
+        );
+        const split = new Set(
+          shardMutates
+            .flat()
+            .flatMap((pattern) => lineRangeOf(pattern)?.file ?? []),
+        );
+
+        assert.deepEqual(
+          [...sharded, ...split].toSorted(),
+          expandGlobs(config.mutate).toSorted(),
+        );
+      },
+    );
+  }
+
+  for (const [file, ranges] of splitFiles(matrix)) {
+    await t.test(
+      `${file} is split into line ranges from line 1 to past its end, without a gap or an overlap`,
+      () => {
+        const lines = committedText(file).split('\n').length;
+
+        assert.deepEqual(
+          ranges.map(({ start }) => start),
+          [1, ...ranges.slice(0, -1).map(({ end }) => end + 1)],
+          `the line ranges of ${file} leave a gap or overlap`,
+        );
+        assert.ok(
+          (ranges.at(-1)?.end ?? 0) > lines,
+          `the last line range of ${file} ends before the file does`,
+        );
+      },
+    );
+
+    // Stryker places a mutant only when its whole node lies in one range, so a node across a cut is mutated nowhere.
+    await t.test(
+      `${file} is cut only between two top-level statements or two members of a top-level class`,
+      () => {
+        const spans = statementSpans(file);
+
+        assert.deepEqual(
+          ranges
+            .slice(0, -1)
+            .flatMap(({ end: cut }) =>
+              spans
+                .filter(({ start, end }) => start <= cut && end > cut)
+                .map(
+                  ({ start, end }) =>
+                    `line ${cut} is inside lines ${start}-${end}`,
+                ),
+            ),
+          [],
+          `move each cut of ${file} to the last line of a statement`,
+        );
+      },
+    );
+  }
 });
 
 function fieldOf(value: unknown, ...keys: readonly string[]): unknown {
