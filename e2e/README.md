@@ -9,7 +9,7 @@ a private Nx project.
   handles held open, `node:test` features, and the runner's own behaviour, such as how it ends a mutant run that
   does not finish. Others run the mutators of `@muirjs/proteus-node` with each of the options its README shows, and
   its disable comments, and those of `@muirjs/proteus-js` beside them, where the README says which mutator takes a
-  site.
+  site. `@muirjs/proteus-node-test` mutates a test file with the configuration its README shows.
   `test/pack.e2e.ts` checks what `npm pack` puts in the tarball of every published package: the built files, the
   manifest, the README and the license, with every file the manifest points an import at.
   Run them with `npx nx run e2e:e2e`.
