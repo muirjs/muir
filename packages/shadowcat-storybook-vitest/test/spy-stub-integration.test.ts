@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { before, describe, it } from 'node:test';
+import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -68,16 +68,14 @@ async function namedStubMutants(stub: string) {
     .map(({ mutatorName, replacement }) => [mutatorName, replacement]);
 }
 
-describe('MuirProteusStorybookTestSpyStub with the muir-shadowcat-storybook-vitest ignorer', () => {
-  before(async () => {
-    await muirProteusStorybookTestMutators({
-      experimental: {
-        MuirProteusStorybookTestSpyStub: true,
-        MuirProteusStorybookTestSpyStubOutcome: true,
-      },
-    });
-  });
+await muirProteusStorybookTestMutators({
+  experimental: {
+    MuirProteusStorybookTestSpyStub: true,
+    MuirProteusStorybookTestSpyStubOutcome: true,
+  },
+});
 
+describe('MuirProteusStorybookTestSpyStub with the muir-shadowcat-storybook-vitest ignorer', () => {
   it('reports each SpyStub mutant at a stub the reset erases as Ignored with the erased reason', async () => {
     assert.deepEqual(await spyStubMutants('F01AllDefault'), [
       {

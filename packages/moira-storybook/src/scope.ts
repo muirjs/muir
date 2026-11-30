@@ -265,7 +265,9 @@ export function muirMoiraStorybookFileScope(
         }
       });
     } else if (muirMoiraStorybookIsArrayPattern(node)) {
-      node.elements.forEach((element) => eachName(element, scope, onName));
+      node.elements.forEach((element) => {
+        eachName(element, scope, onName);
+      });
     } else if (muirMoiraStorybookIsAssignmentPattern(node)) {
       eachName(node.left, scope, onName);
       visit(node.right, scope);
@@ -282,16 +284,18 @@ export function muirMoiraStorybookFileScope(
   const declarePattern = (
     pattern: Node | null | undefined,
     declaration: Declaration,
-  ): void =>
-    eachName(pattern, declaration.readScope, (identifier) =>
-      declare(identifier, declaration),
-    );
+  ): void => {
+    eachName(pattern, declaration.readScope, (identifier) => {
+      declare(identifier, declaration);
+    });
+  };
   /** Reads the names `target` writes by `writer`, such as the left side of an assignment. */
-  const write = (target: Node, writer: Node, scope: Scope): void =>
+  const write = (target: Node, writer: Node, scope: Scope): void => {
     eachName(target, scope, (identifier) => {
       writes.push([identifier, writer]);
       references.push([identifier, scope]);
     });
+  };
   const visit = (node: Node | null | undefined, scope: Scope): void => {
     if (!muirMoiraStorybookIsNode(node)) {
       return;
@@ -330,7 +334,7 @@ export function muirMoiraStorybookFileScope(
         node,
       });
 
-      node.params.forEach((param) =>
+      node.params.forEach((param) => {
         declarePattern(
           muirMoiraStorybookIsParameterProperty(param)
             ? param.parameter
@@ -341,8 +345,8 @@ export function muirMoiraStorybookFileScope(
             readScope: params,
             node: param,
           },
-        ),
-      );
+        );
+      });
 
       visit(node.body, params);
 
@@ -367,20 +371,22 @@ export function muirMoiraStorybookFileScope(
         readScope: inner,
         node,
       });
-      readChildren(node).forEach((child) => visit(child, inner));
+      readChildren(node).forEach((child) => {
+        visit(child, inner);
+      });
 
       return;
     }
 
     if (muirMoiraStorybookIsImportDeclaration(node)) {
-      (node.specifiers ?? []).forEach((specifier) =>
+      (node.specifiers ?? []).forEach((specifier) => {
         declare(specifier.local, {
           kind: 'import',
           scope,
           readScope: scope,
           node: specifier,
-        }),
-      );
+        });
+      });
 
       return;
     }
@@ -388,7 +394,9 @@ export function muirMoiraStorybookFileScope(
     if (blockScopes.includes(node.type)) {
       const inner = scopeIn(scope, node.type === 'StaticBlock');
 
-      readChildren(node).forEach((child) => visit(child, inner));
+      readChildren(node).forEach((child) => {
+        visit(child, inner);
+      });
 
       return;
     }
@@ -402,7 +410,9 @@ export function muirMoiraStorybookFileScope(
         readScope: inner,
         node,
       });
-      node.body.body.forEach((child) => visit(child, inner));
+      node.body.body.forEach((child) => {
+        visit(child, inner);
+      });
 
       return;
     }
@@ -411,7 +421,9 @@ export function muirMoiraStorybookFileScope(
       const cases = scopeIn(scope);
 
       visit(node.discriminant, scope);
-      node.cases.forEach((child) => visit(child, cases));
+      node.cases.forEach((child) => {
+        visit(child, cases);
+      });
 
       return;
     }
@@ -458,7 +470,9 @@ export function muirMoiraStorybookFileScope(
       return;
     }
 
-    readChildren(node).forEach((child) => visit(child, scope));
+    readChildren(node).forEach((child) => {
+      visit(child, scope);
+    });
   };
 
   visit(

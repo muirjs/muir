@@ -33,23 +33,30 @@ describe('markOf', () => {
 
 describe('checkNames', () => {
   it('accepts names of letters that no other mutator has', () => {
-    assert.doesNotThrow(() =>
+    let refusal: unknown = 'none';
+
+    try {
       muirMoiraMutatorsCheckNames(
         packageName,
         named('MuirMoiraMutatorsOne', 'MuirMoiraMutatorsTwo'),
         [listed('Regex')],
-      ),
-    );
+      );
+    } catch (error) {
+      refusal = error;
+    }
+
+    assert.equal(refusal, 'none');
   });
 
   it('lists each name with another character than a letter, in order', () => {
     assert.throws(
-      () =>
+      () => {
         muirMoiraMutatorsCheckNames(
           packageName,
           named('Text1', 'Good', 'Text-Literal', ''),
           [],
-        ),
+        );
+      },
       {
         message:
           "@muirjs/test-mutators: a mutator name has letters only, as Stryker's directives match no other " +
@@ -60,12 +67,13 @@ describe('checkNames', () => {
 
   it('rejects a name that another mutator has, ignoring case', () => {
     assert.throws(
-      () =>
+      () => {
         muirMoiraMutatorsCheckNames(
           packageName,
           named('MuirMoiraMutatorsOne', 'regex'),
           [listed('Regex')],
-        ),
+        );
+      },
       {
         message:
           '@muirjs/test-mutators: another mutator already has the name regex.',
@@ -75,12 +83,13 @@ describe('checkNames', () => {
 
   it('lists every taken name, in order', () => {
     assert.throws(
-      () =>
+      () => {
         muirMoiraMutatorsCheckNames(
           packageName,
           named('Regex', 'Free', 'ObjectLiteral'),
           [listed('ObjectLiteral'), listed('Regex')],
-        ),
+        );
+      },
       {
         message:
           '@muirjs/test-mutators: another mutator already has the name Regex, ObjectLiteral.',
@@ -90,12 +99,13 @@ describe('checkNames', () => {
 
   it('rejects the second of two names that differ only in case', () => {
     assert.throws(
-      () =>
+      () => {
         muirMoiraMutatorsCheckNames(
           packageName,
           named('MuirMoiraMutatorsOne', 'muirmoiramutatorsone'),
           [],
-        ),
+        );
+      },
       {
         message:
           '@muirjs/test-mutators: another mutator already has the name muirmoiramutatorsone.',
@@ -113,17 +123,22 @@ describe('checkNames', () => {
       [muirMoiraMutatorsMarkOf('@muirjs/other-mutators')]: 1,
     };
 
-    assert.doesNotThrow(() =>
-      muirMoiraMutatorsCheckNames(packageName, named('MuirMoiraMutatorsOne'), [
-        own,
-        foreign,
-      ]),
-    );
-    assert.throws(() =>
-      muirMoiraMutatorsCheckNames(packageName, named('MuirMoiraMutatorsTwo'), [
-        own,
-        foreign,
-      ]),
+    muirMoiraMutatorsCheckNames(packageName, named('MuirMoiraMutatorsOne'), [
+      own,
+      foreign,
+    ]);
+    assert.throws(
+      () => {
+        muirMoiraMutatorsCheckNames(
+          packageName,
+          named('MuirMoiraMutatorsTwo'),
+          [own, foreign],
+        );
+      },
+      {
+        message:
+          '@muirjs/test-mutators: another mutator already has the name MuirMoiraMutatorsTwo.',
+      },
     );
   });
 });
@@ -146,7 +161,7 @@ describe('register', () => {
       ['MuirMoiraMutatorsOne', 'MuirMoiraMutatorsTwo'],
     );
     assert.equal(allMutators[1]?.mutate, first.mutate);
-    assert.equal(Reflect.get(allMutators[1] ?? {}, mark), mark);
+    assert.equal(Reflect.get(allMutators[1], mark), mark);
     assert.equal(Reflect.get(allMutators[2] ?? {}, mark), mark);
     assert.equal(mark in existing, false);
   });
@@ -212,10 +227,10 @@ describe('selfCheck', () => {
   ): MuirMoiraMutatorsCheckedInstrumenter => ({
     dir: '/fake/instrumenter',
     version: '1.2.3',
-    instrument: async (files) => {
+    instrument: (files) => {
       seen.push(...files);
 
-      return mutantsOf(files);
+      return Promise.resolve(mutantsOf(files));
     },
   });
   const samples = [
@@ -305,9 +320,11 @@ describe('undoOnThrow', () => {
     const list = [listed('Regex')];
     const placer: { [key: symbol]: unknown } = {};
 
-    await muirMoiraMutatorsUndoOnThrow([list, placer], async () => {
+    await muirMoiraMutatorsUndoOnThrow([list, placer], () => {
       list.push(listed('MuirMoiraMutatorsOne'));
       placer[mark] = mark;
+
+      return Promise.resolve();
     });
 
     assert.deepEqual(
@@ -330,12 +347,13 @@ describe('undoOnThrow', () => {
     } = { name: 'placer', canPlace };
 
     await assert.rejects(
-      muirMoiraMutatorsUndoOnThrow([list, longer, placer], async () => {
+      muirMoiraMutatorsUndoOnThrow([list, longer, placer], () => {
         list.splice(0, list.length, listed('MuirMoiraMutatorsOne'));
         longer.push(literal, listed('MuirMoiraMutatorsTwo'));
         placer.canPlace = () => true;
         placer[mark] = mark;
-        throw failure;
+
+        return Promise.reject(failure);
       }),
       (error) => error === failure,
     );

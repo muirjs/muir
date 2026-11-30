@@ -4,6 +4,7 @@ import { SourceMap } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { compileFunction } from 'node:vm';
 
 import { fn as storybookFn } from 'storybook/test';
 
@@ -943,7 +944,7 @@ function rewrittenSpies(
     return chain;
   };
 
-  Reflect.apply(new Function('fn', body), undefined, [fn]);
+  Reflect.apply(compileFunction(body, ['fn']), undefined, [fn]);
 
   return spies;
 }
@@ -984,7 +985,7 @@ describe('the rewritten module', () => {
     ].join('\n');
 
     assert.deepEqual(
-      Reflect.apply(new Function('fn', body), undefined, [storybookFn]),
+      Reflect.apply(compileFunction(body, ['fn']), undefined, [storybookFn]),
       [42, 'load'],
     );
   });

@@ -17,7 +17,7 @@ function setup(t: TestContext) {
   process.env[muirMoiraStorybookRecordVariable] = recordFile;
   t.after(() => {
     if (previousRecord === undefined) {
-      delete process.env[muirMoiraStorybookRecordVariable];
+      Reflect.deleteProperty(process.env, muirMoiraStorybookRecordVariable);
     } else {
       process.env[muirMoiraStorybookRecordVariable] = previousRecord;
     }

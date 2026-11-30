@@ -30,8 +30,8 @@ function parsed(source: string): types.File {
 /** The expression of the statement `source`, assigned so that a string literal is no directive. */
 function expressionOf(source: string): types.Expression {
   const [statement] = parsed(`value = ${source}`).program.body;
-  assert.ok(statement?.type === 'ExpressionStatement');
-  assert.ok(statement.expression.type === 'AssignmentExpression');
+  types.assertExpressionStatement(statement);
+  types.assertAssignmentExpression(statement.expression);
 
   return statement.expression.right;
 }
@@ -71,7 +71,7 @@ describe('literalText', () => {
 
   it('reads no text of a tagged template whose escape has no cooked value', () => {
     const tagged = expressionOf('String.raw`\\u`;');
-    assert.ok(tagged.type === 'TaggedTemplateExpression');
+    types.assertTaggedTemplateExpression(tagged);
 
     assert.equal(muirMoiraMutatorsLiteralText(tagged.quasi), undefined);
   });

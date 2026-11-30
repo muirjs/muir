@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import { muirMoiraStorybookReadNamingStoryFile } from '../src/story-file-read.ts';
 
@@ -7,7 +7,7 @@ const pathIn = (filename: string) => ({
   hub: { file: { opts: { filename } } },
 });
 
-test('a read gives its value', () => {
+it('a read gives its value', () => {
   assert.equal(
     muirMoiraStorybookReadNamingStoryFile(
       '@muirjs/example',
@@ -18,7 +18,7 @@ test('a read gives its value', () => {
   );
 });
 
-test('a read that throws names the story file and keeps the error as its cause', () => {
+it('a read that throws names the story file and keeps the error as its cause', () => {
   const deep = new RangeError('Maximum call stack size exceeded');
 
   assert.throws(
@@ -38,7 +38,7 @@ test('a read that throws names the story file and keeps the error as its cause',
   );
 });
 
-test('a read that throws in a file with no name says so without a path', () => {
+it('a read that throws in a file with no name says so without a path', () => {
   assert.throws(
     () =>
       muirMoiraStorybookReadNamingStoryFile('@muirjs/example', {}, () => {
@@ -48,14 +48,16 @@ test('a read that throws in a file with no name says so without a path', () => {
   );
 });
 
-test('a read that throws a value other than an error names it as text', () => {
+it('a read that throws a value other than an error names it as text', () => {
   assert.throws(
     () =>
       muirMoiraStorybookReadNamingStoryFile(
         '@muirjs/example',
         pathIn('a.stories.ts'),
         () => {
-          throw 'odd';
+          const odd: unknown = 'odd';
+
+          throw odd;
         },
       ),
     {

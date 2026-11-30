@@ -353,21 +353,19 @@ export function muirMoiraStorybookFollowingChecksReader(
 }
 
 /** `read`, which gives the same value for a node each time, kept for each node it is given. */
-function readOnce<TNode, T extends NonNullable<unknown>>(
-  read: (node: TNode) => T,
-): (node: TNode) => T {
-  const known = new Map<TNode, T>();
+function readOnce<TNode, T>(read: (node: TNode) => T): (node: TNode) => T {
+  const known = new Map<TNode, { readonly value: T }>();
 
   return (node) => {
     const found = known.get(node);
 
     if (found !== undefined) {
-      return found;
+      return found.value;
     }
 
     const value = read(node);
 
-    known.set(node, value);
+    known.set(node, { value });
 
     return value;
   };

@@ -17,16 +17,20 @@ import {
   muirBansheeStorybookVitestPluginName,
 } from './package-name.ts';
 
-export const muirBansheeStorybookVitestInteractionMutatorNames = [
+type InteractionMutatorName =
+  | 'MuirProteusStorybookTestInteraction'
+  | 'MuirProteusStorybookTestClickFocus'
+  | 'MuirProteusStorybookTestInteractionRepeat'
+  | 'MuirProteusStorybookTestInteractionTarget'
+  | 'MuirProteusStorybookTestAssertionBefore';
+
+export const muirBansheeStorybookVitestInteractionMutatorNames = Object.freeze([
   'MuirProteusStorybookTestInteraction',
   'MuirProteusStorybookTestClickFocus',
   'MuirProteusStorybookTestInteractionRepeat',
   'MuirProteusStorybookTestInteractionTarget',
   'MuirProteusStorybookTestAssertionBefore',
-] as const;
-
-type InteractionMutatorName =
-  (typeof muirBansheeStorybookVitestInteractionMutatorNames)[number];
+] satisfies readonly InteractionMutatorName[]);
 
 export interface MuirBansheeStorybookVitestInteractionHint {
   readonly file: string;
@@ -149,10 +153,11 @@ function interactionsOfSource(
         program,
         muirMoiraStorybookCsfShapes(program),
       ),
-    (message) =>
+    (message) => {
       warn(
         `${muirBansheeStorybookVitestPackageName}: muir-banshee-storybook-vitest could not read the interactions of ${file}, so it gave no interaction hints for it: ${message}`,
-      ),
+      );
+    },
   );
 }
 

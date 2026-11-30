@@ -1,3 +1,5 @@
+import { inspect } from 'node:util';
+
 import {
   muirMoiraStorybookField,
   muirMoiraStorybookIsRecord,
@@ -10,11 +12,16 @@ export interface MuirShadowcatStorybookOptions {
   readonly configDir: string;
 }
 
-export const muirShadowcatStorybookPlayModes = ['ignore', 'mutate'] as const;
+type PlayMode = 'ignore' | 'mutate';
+
+export const muirShadowcatStorybookPlayModes = Object.freeze([
+  'ignore',
+  'mutate',
+] satisfies readonly PlayMode[]);
 
 /** The `muirShadowcatStorybookCsf` options of a Stryker config. */
 export interface MuirShadowcatStorybookCsfOptions {
-  readonly play?: (typeof muirShadowcatStorybookPlayModes)[number];
+  readonly play?: PlayMode;
 }
 
 /** Stryker's Vitest runner passes `vitest.configFile` to `createVitest` as `config` (vitest-test-runner.ts 207-208 at v10.1.1). */
@@ -45,7 +52,7 @@ export function muirShadowcatStorybookOptions(
 
   if (typeof configDir !== 'string') {
     throw new Error(
-      `${packageName}: muirShadowcatStorybook.configDir must be a string, not ${String(configDir)}`,
+      `${packageName}: muirShadowcatStorybook.configDir must be a string, not ${inspect(configDir)}`,
     );
   }
 

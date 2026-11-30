@@ -69,10 +69,14 @@ export type MuirMoiraStorybookResetSettings = Readonly<
   Partial<Record<ResetKey, MuirMoiraStorybookResetSetting>>
 >;
 
-/** In the order Storybook 10.6.5's mock-reset loader checks them. */
-const resetKeys = ['mockReset', 'clearMocks', 'restoreMocks'] as const;
+type ResetKey = 'mockReset' | 'clearMocks' | 'restoreMocks';
 
-type ResetKey = (typeof resetKeys)[number];
+/** In the order Storybook 10.6.5's mock-reset loader checks them. */
+const resetKeys = Object.freeze([
+  'mockReset',
+  'clearMocks',
+  'restoreMocks',
+] satisfies readonly ResetKey[]);
 
 export const muirMoiraStorybookUnreadableSettings: Readonly<
   Record<ResetKey, MuirMoiraStorybookResetSetting>

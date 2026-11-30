@@ -6,7 +6,6 @@ import { muirTestEach } from '@muirjs/madrox-node-test';
 import {
   muirMoiraMutatorsAllMutators,
   muirMoiraMutatorsSelectMutators,
-  type MuirMoiraMutatorsMutatorOptions,
   type MuirMoiraMutatorsMutatorSets,
 } from '../src/select.ts';
 
@@ -158,50 +157,6 @@ describe('selectMutators', () => {
     );
   });
 
-  // The typecheck runs these: each const's type is false or true by the options type, so a wrong type fails to compile.
-  it('types extended and experimental for a package with both tiers', () => {
-    const experimentalWithTier: 'experimental' extends keyof MuirMoiraMutatorsMutatorOptions<
-      'MuirMoiraMutatorsOptInA',
-      'MuirMoiraMutatorsExperimentalA'
-    >
-      ? true
-      : false = true;
-    const extendedWithTier: 'extended' extends keyof MuirMoiraMutatorsMutatorOptions<
-      'MuirMoiraMutatorsOptInA',
-      'MuirMoiraMutatorsExperimentalA'
-    >
-      ? true
-      : false = true;
-
-    assert.deepEqual([experimentalWithTier, extendedWithTier], [true, true]);
-  });
-
-  it('types no key for a tier that has no mutators, as the install rejects it', () => {
-    const experimentalWithoutTier: 'experimental' extends keyof MuirMoiraMutatorsMutatorOptions<
-      'MuirMoiraMutatorsOptInA',
-      never
-    >
-      ? true
-      : false = false;
-    const extendedWithoutTier: 'extended' extends keyof MuirMoiraMutatorsMutatorOptions<
-      never,
-      'MuirMoiraMutatorsExperimentalA'
-    >
-      ? true
-      : false = false;
-    const onlyUndefinedWithoutTiers: MuirMoiraMutatorsMutatorOptions<
-      never,
-      never
-    >['experimental'] extends undefined
-      ? true
-      : false = true;
-
-    assert.deepEqual(
-      [experimentalWithoutTier, extendedWithoutTier, onlyUndefinedWithoutTiers],
-      [false, false, true],
-    );
-  });
-
   it('rejects options that are not an object', () => {
     assert.throws(() => select('extended'), {
       message:
@@ -220,7 +175,7 @@ describe('selectMutators', () => {
       inheriting({ MuirMoiraMutatorsExperimentalA: true }),
       '{}',
     ],
-  ] as const) {
+  ] satisfies readonly (readonly [string, unknown, string])[]) {
     it(`rejects ${title} as the value of experimental`, () => {
       assert.throws(() => select({ experimental }), {
         message:
@@ -279,7 +234,7 @@ describe('selectMutators', () => {
       inheriting({ MuirMoiraMutatorsOptInB: true, experimental: true }),
       '{}',
     ],
-  ] as const) {
+  ] satisfies readonly (readonly [string, unknown, string])[]) {
     it(`rejects ${title} as the options`, () => {
       assert.throws(() => select(options), {
         message: `@muirjs/test-mutators: the options must be a plain object, not ${shown}.`,

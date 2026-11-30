@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import {
   cpSync,
   mkdirSync,
@@ -79,7 +80,9 @@ function setup(fixture: string, root = fixtures) {
 
 function freshSetup(t: TestContext, fixture: string) {
   const root = mkdtempSync(join(tmpdir(), 'muir-storybook-project-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   cpSync(join(fixtures, fixture), join(root, fixture), { recursive: true });
   cpSync(join(fixtures, 'framework'), join(root, 'framework'), {
     recursive: true,
@@ -152,9 +155,7 @@ describe('storybookProject', () => {
     it('lists the story files under the working directory, outside node_modules, as absolute paths', (t) => {
       const { project } = setup('no-main');
       const root = mkdtempSync(join(tmpdir(), 'muir-story-file-paths-'));
-      const cwd = process.cwd();
       t.after(() => {
-        process.chdir(cwd);
         rmSync(root, { recursive: true, force: true });
       });
       for (const file of [
@@ -165,12 +166,24 @@ describe('storybookProject', () => {
         mkdirSync(join(root, ...file.slice(0, -1)), { recursive: true });
         writeFileSync(join(root, ...file), '');
       }
-      process.chdir(root);
+      const stdout = execFileSync(
+        process.execPath,
+        [
+          ...process.execArgv,
+          join(import.meta.dirname, 'support', 'story-file-paths.child.ts'),
+          project.configDir,
+        ],
+        { cwd: root, encoding: 'utf8', windowsHide: true },
+      );
+      const paths: unknown = JSON.parse(
+        stdout.trimEnd().split('\n').at(-1) ?? '',
+      );
+      assert.ok(Array.isArray(paths));
 
       assert.deepEqual(
-        muirMoiraStorybookStoryFilePaths(project).map((path) => [
-          isAbsolute(path),
-          relative(root, path),
+        paths.map((path: unknown) => [
+          typeof path === 'string' && isAbsolute(path),
+          typeof path === 'string' ? relative(root, path) : path,
         ]),
         [[true, join('src', 'A.stories.tsx')]],
       );
@@ -243,7 +256,9 @@ describe('storybookProject', () => {
 
   it('reads a preview it cannot parse as unreadable, with no tags', (t) => {
     const root = mkdtempSync(join(tmpdir(), 'muir-storybook-project-'));
-    t.after(() => rmSync(root, { recursive: true, force: true }));
+    t.after(() => {
+      rmSync(root, { recursive: true, force: true });
+    });
     mkdirSync(join(root, '.storybook'));
     writeFileSync(join(root, '.storybook', 'preview.ts'), 'export const = ;\n');
 
@@ -271,7 +286,9 @@ describe('storybookProject', () => {
 
   it('reads a preview it cannot read as unreadable, with no tags', (t) => {
     const root = mkdtempSync(join(tmpdir(), 'muir-storybook-project-'));
-    t.after(() => rmSync(root, { recursive: true, force: true }));
+    t.after(() => {
+      rmSync(root, { recursive: true, force: true });
+    });
     mkdirSync(join(root, '.storybook', 'preview.ts'), { recursive: true });
 
     const project = muirMoiraStorybookProject(
@@ -298,7 +315,9 @@ describe('storybookProject', () => {
 
   it('warns once, naming a preview it cannot parse and the error', (t) => {
     const root = mkdtempSync(join(tmpdir(), 'muir-storybook-project-'));
-    t.after(() => rmSync(root, { recursive: true, force: true }));
+    t.after(() => {
+      rmSync(root, { recursive: true, force: true });
+    });
     mkdirSync(join(root, '.storybook'));
     const preview = join(root, '.storybook', 'preview.ts');
     writeFileSync(preview, 'export const = ;\n');

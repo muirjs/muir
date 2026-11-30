@@ -132,12 +132,13 @@ describe('removeBuiltIns', () => {
     const before = [...allMutators];
 
     assert.throws(
-      () =>
+      () => {
         muirMoiraMutatorsRemoveBuiltIns(
           packageName,
           fakeInstrumenter(allMutators),
           ignoreWarning,
-        ),
+        );
+      },
       {
         message:
           '@muirjs/test-mutators: @stryker-mutator/instrumenter 1.2.3 in /fake/instrumenter has no built-in mutators named ' +
@@ -152,11 +153,13 @@ describe('checkBuiltInsRemoved', () => {
   const instrumenterMaking = (mutatorNames: readonly string[]) => ({
     dir: '/fake/instrumenter',
     version: '1.2.3',
-    instrument: async (files: readonly { name: string }[]) =>
-      mutatorNames.map((mutatorName) => ({
-        fileName: files[0]?.name ?? '',
-        mutatorName,
-      })),
+    instrument: (files: readonly { name: string }[]) =>
+      Promise.resolve(
+        mutatorNames.map((mutatorName) => ({
+          fileName: files[0]?.name ?? '',
+          mutatorName,
+        })),
+      ),
   });
 
   it('throws, naming the built-ins that still made a mutant of the sample, in the order of the 17', async () => {
@@ -183,17 +186,15 @@ describe('checkBuiltInsRemoved', () => {
     const seen: { name: string; content: string }[][] = [];
     const instrumenter = {
       ...instrumenterMaking([]),
-      instrument: async (
-        files: readonly { name: string; content: string }[],
-      ) => {
+      instrument: (files: readonly { name: string; content: string }[]) => {
         seen.push([...files]);
 
-        return [
+        return Promise.resolve([
           {
             fileName: 'built-ins.self-check.tsx',
             mutatorName: 'MuirMoiraMutatorsOwn',
           },
-        ];
+        ]);
       },
     };
 

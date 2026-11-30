@@ -9,8 +9,8 @@ describe('tempRoot', () => {
   it('removes the root and the tree written under it when the test that made it ends', async (t) => {
     let root = '';
 
-    await t.test('writes a tree', (inner) => {
-      root = muirTempRoot(inner, 'muir-temp-tree-');
+    await t.test('writes a tree', (t) => {
+      root = muirTempRoot(t, 'muir-temp-tree-');
       muirWriteTree(root, { 'a/b/c.txt': 'c' });
 
       assert.equal(readFileSync(join(root, 'a', 'b', 'c.txt'), 'utf8'), 'c');

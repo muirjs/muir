@@ -2,7 +2,7 @@
 // instrumenter with the real test mutators.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { before, describe, it } from 'node:test';
+import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -91,17 +91,15 @@ function failOnWarning(message: string): never {
   throw new Error(`unexpected warning: ${message}`);
 }
 
-describe('interactionHints', () => {
-  before(async () => {
-    await muirProteusStorybookTestMutators({
-      experimental: {
-        MuirProteusStorybookTestInteractionRepeat: true,
-        MuirProteusStorybookTestAssertionBefore: true,
-        MuirProteusStorybookTestInteractionTarget: true,
-      },
-    });
-  });
+await muirProteusStorybookTestMutators({
+  experimental: {
+    MuirProteusStorybookTestInteractionRepeat: true,
+    MuirProteusStorybookTestAssertionBefore: true,
+    MuirProteusStorybookTestInteractionTarget: true,
+  },
+});
 
+describe('interactionHints', () => {
   interactionHintCases.forEach(({ id, title, source, survived, expect }) => {
     it(`${id}: ${title}`, async () => {
       const report = await reportOf(source, survived);
@@ -126,7 +124,7 @@ describe('interactionHints', () => {
             (candidate) => candidate.line === line && candidate.shape === shape,
           );
 
-          assert.ok(hint !== undefined);
+          assert.ok(hint);
 
           const lines = source.split('\n');
           const indent = /^\s*/.exec(lines[line - 1] ?? '')?.[0] ?? '';
@@ -215,7 +213,7 @@ describe('interactionHints', () => {
   });
 
   it('gives no hint for a NoCoverage mutant, which no test runs', async () => {
-    assert.ok(negativeOnly !== undefined);
+    assert.ok(negativeOnly);
 
     const report = await reportOf(
       negativeOnly.source,
@@ -230,7 +228,7 @@ describe('interactionHints', () => {
   });
 
   it('warns once and gives no hint for a file that Babel cannot parse', async () => {
-    assert.ok(negativeOnly !== undefined);
+    assert.ok(negativeOnly);
 
     const { [file]: parsed } = await reportOf(
       negativeOnly.source,
@@ -238,7 +236,7 @@ describe('interactionHints', () => {
     );
     const warnings: string[] = [];
 
-    assert.ok(parsed !== undefined);
+    assert.ok(parsed);
     assert.deepEqual(
       muirBansheeStorybookVitestInteractionHints(
         { [file]: { ...parsed, source: 'export const = ;' } },
@@ -254,7 +252,7 @@ describe('interactionHints', () => {
   });
 
   it("warns once for a file whose interactions overflow the stack, gives it no hint, and still gives the other files' hints", async () => {
-    assert.ok(negativeOnly !== undefined);
+    assert.ok(negativeOnly);
 
     const { [file]: placed } = await reportOf(
       negativeOnly.source,
@@ -262,7 +260,7 @@ describe('interactionHints', () => {
     );
     const warnings: string[] = [];
 
-    assert.ok(placed !== undefined);
+    assert.ok(placed);
     assert.deepEqual(
       muirBansheeStorybookVitestInteractionHints(
         {
@@ -292,23 +290,24 @@ describe('interactionHints', () => {
     );
 
     assert.throws(
-      () =>
+      () => {
         muirBansheeStorybookVitestSkippedOnRangeError(() => {
           throw bug;
-        }, failOnWarning),
+        }, failOnWarning);
+      },
       (error) => error === bug,
     );
   });
 
   it('warns with its file and position about a survivor that lies in no interaction, and gives it no hint', async () => {
-    assert.ok(negativeOnly !== undefined);
+    assert.ok(negativeOnly);
 
     const { [file]: placed } = await reportOf(negativeOnly.source, [
       ['MuirProteusStorybookTestInteraction', 5],
     ]);
     const warnings: string[] = [];
 
-    assert.ok(placed !== undefined);
+    assert.ok(placed);
     assert.deepEqual(
       muirBansheeStorybookVitestInteractionHints(
         {
@@ -337,14 +336,14 @@ describe('interactionHints', () => {
   });
 
   it('gives a hint for a survivor whose interaction has no MuirProteusStorybookTestInteraction mutant, as a column range that cuts the interaction leaves out', async () => {
-    assert.ok(negativeOnly !== undefined);
+    assert.ok(negativeOnly);
 
     const { [file]: placed } = await reportOf(negativeOnly.source, [
       ['MuirProteusStorybookTestClickFocus', 5],
       ['MuirProteusStorybookTestInteractionRepeat', 5],
     ]);
 
-    assert.ok(placed !== undefined);
+    assert.ok(placed);
     assert.deepEqual(
       muirBansheeStorybookVitestInteractionHints(
         {
@@ -372,14 +371,14 @@ describe('interactionHints', () => {
   });
 
   it('gives hints in a file that a line-range mutate pattern names, read up to an interaction outside the range', async () => {
-    assert.ok(endsAtNextInteraction !== undefined);
+    assert.ok(endsAtNextInteraction);
 
     const { [file]: placed } = await reportOf(
       endsAtNextInteraction.source,
       endsAtNextInteraction.survived,
     );
 
-    assert.ok(placed !== undefined);
+    assert.ok(placed);
     assert.deepEqual(
       muirBansheeStorybookVitestInteractionHints(
         {
@@ -397,11 +396,11 @@ describe('interactionHints', () => {
   });
 
   it('reads no file without a surviving interaction mutant', async () => {
-    assert.ok(negativeOnly !== undefined);
+    assert.ok(negativeOnly);
 
     const { [file]: killed } = await reportOf(negativeOnly.source, []);
 
-    assert.ok(killed !== undefined);
+    assert.ok(killed);
     assert.deepEqual(
       muirBansheeStorybookVitestInteractionHints(
         { [file]: { ...killed, source: 'export const = ;' } },

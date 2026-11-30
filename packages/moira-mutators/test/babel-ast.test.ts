@@ -134,7 +134,7 @@ describe('muirMoiraMutatorsAwaited', () => {
 /** The object literal that the first call in `source` takes as its first argument. */
 function firstObject(source: string): types.ObjectExpression {
   const [object] = firstCall(source).node.arguments;
-  assert.ok(object?.type === 'ObjectExpression');
+  types.assertObjectExpression(object);
 
   return object;
 }

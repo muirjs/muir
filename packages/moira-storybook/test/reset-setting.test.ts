@@ -118,10 +118,11 @@ function predictions(
   stories: readonly MuirMoiraStorybookStoryReset[],
 ): readonly (readonly [string, string, Prediction])[] {
   return seeds.flatMap((seed) =>
-    stories.map(
-      (story, index) =>
-        [seed, story.name, predict(stories, index, seed)] as const,
-    ),
+    stories.map((story, index): readonly [string, string, Prediction] => [
+      seed,
+      story.name,
+      predict(stories, index, seed),
+    ]),
   );
 }
 
@@ -417,11 +418,18 @@ export const B = { args: { g: fn().mockReturnValue(1) } };`,
 });
 
 describe('classifyStubs', () => {
-  const recordedPreviews = ['default', 'clear', 'off', 'reset'] as const;
+  const recordedPreviews: readonly (keyof typeof previews)[] = [
+    'default',
+    'clear',
+    'off',
+    'reset',
+  ];
   const recordedRows = Object.keys(
     muirMoiraStorybookIsRecord(outcomes) ? outcomes : {},
   ).flatMap((file) =>
-    recordedPreviews.map((preview) => [file, preview] as const),
+    recordedPreviews.map(
+      (preview): readonly [string, keyof typeof previews] => [file, preview],
+    ),
   );
   const rows: readonly (readonly [string, keyof typeof previews])[] = [
     ...recordedRows,
@@ -448,7 +456,7 @@ describe('classifyStubs', () => {
       const [recordedFile = file] = file.split('.');
       const stories = storiesOf(file, preview);
       const predicted = predictions(stories);
-      const expected = predicted.map(([seed = '', name = '', prediction]) => [
+      const expected = predicted.map(([seed, name, prediction]) => [
         seed,
         name,
         prediction === 'either'

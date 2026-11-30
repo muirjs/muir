@@ -171,7 +171,7 @@ export function muirMoiraMutatorsRoleSite(
       muirMoiraMutatorsFieldOf(role, 'type') === 'StringLiteral' &&
       value !== undefined
       ? {
-          key: `role:${muirMoiraMutatorsLiteralValue(role)}`,
+          key: `role:${String(muirMoiraMutatorsLiteralValue(role))}`,
           value,
           node: name,
         }

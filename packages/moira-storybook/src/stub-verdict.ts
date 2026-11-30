@@ -56,18 +56,18 @@ export function muirMoiraStorybookUnrewrittenChainReason(
   );
 }
 
-export const muirMoiraStorybookUncheckedFinding = {
+export const muirMoiraStorybookUncheckedFinding = Object.freeze({
   verdict: 'unchecked',
   reason: 'no test fails without this stub, so no play checks what it changes',
   fix: 'assert in the play what the stubbed value changes',
-} as const;
+});
 
-export const muirMoiraStorybookOutcomeUncheckedFinding = {
+export const muirMoiraStorybookOutcomeUncheckedFinding = Object.freeze({
   verdict: 'outcome-unchecked',
   reason:
     'a test fails or hangs without this stub, but none fails when it settles the other way, so no play checks what its outcome changes',
   fix: 'assert in the play what the story shows for this outcome, such as its success or error message',
-} as const;
+});
 
 export interface MuirMoiraStorybookSpyStubReason {
   readonly verdict: MuirMoiraStorybookReasonVerdict;

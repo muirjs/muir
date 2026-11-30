@@ -14,7 +14,9 @@ export function renameKey(program: object, from: string, to: string): void {
     });
 }
 
-export function programOf(...lines: readonly string[]) {
+type Program = ReturnType<typeof parse>['program'];
+
+export function programOf(...lines: readonly string[]): Program {
   return parse(lines.join('\n'), {
     sourceType: 'module',
     plugins: ['typescript'],
@@ -22,7 +24,7 @@ export function programOf(...lines: readonly string[]) {
 }
 
 /** The program of `lines` as Babel 7 parses it by default, then with `import()` as an `ImportExpression`, as Babel 8 parses it by default. */
-export function programsOf(...lines: readonly string[]) {
+export function programsOf(...lines: readonly string[]): readonly Program[] {
   return [false, true].map(
     (createImportExpressions) =>
       parse(lines.join('\n'), {
@@ -33,6 +35,6 @@ export function programsOf(...lines: readonly string[]) {
   );
 }
 
-export function bodyOf(...lines: readonly string[]) {
+export function bodyOf(...lines: readonly string[]): Program['body'] {
   return programOf(...lines).body;
 }

@@ -106,9 +106,12 @@ describe('assertBabelTypes', () => {
       'has no Babel types with cloneNode, unaryExpression',
     ],
   ])('refuses %s', (_title, value, message) => {
-    assert.throws(() => muirMoiraMutatorsAssertBabelTypes(value, missing), {
-      message,
-    });
+    assert.throws(
+      () => {
+        muirMoiraMutatorsAssertBabelTypes(value, missing);
+      },
+      { message },
+    );
   });
 
   it('takes types that lack a member the Babel mutators do not call', () => {
@@ -116,9 +119,8 @@ describe('assertBabelTypes', () => {
       Object.entries(types).filter(([key]) => key !== 'tsTypeAnnotation'),
     );
 
-    assert.doesNotThrow(() =>
-      muirMoiraMutatorsAssertBabelTypes(older, missing),
-    );
+    assert.equal(Object.hasOwn(older, 'tsTypeAnnotation'), false);
+    muirMoiraMutatorsAssertBabelTypes(older, missing);
   });
 
   it('lists the builders a Babel mutator may call, frozen', () => {
@@ -152,16 +154,22 @@ describe('babelModel', () => {
       Pick<typeof types, 'objectExpression' | 'cloneNode'>
     > = muirMoiraMutatorsBabelModel(['objectExpression', 'cloneNode']);
 
+    const named: string[] = [];
+
     assert.throws(
-      () =>
-        model.assertTypes({ ...types, objectExpression: undefined }, missing),
+      () => {
+        model.assertTypes({ ...types, objectExpression: undefined }, missing);
+      },
       { message: 'has no Babel types with objectExpression' },
     );
-    assert.doesNotThrow(() =>
-      model.assertTypes(
-        { objectExpression: () => 1, cloneNode: () => 1 },
-        missing,
-      ),
+    model.assertTypes(
+      { objectExpression: () => 1, cloneNode: () => 1 },
+      (name) => {
+        named.push(name);
+
+        return missing(name);
+      },
     );
+    assert.deepEqual(named, []);
   });
 });

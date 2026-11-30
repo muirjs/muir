@@ -13,7 +13,9 @@ export function muirTempRoot(
   prefix: string,
 ): string {
   const root = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
-  t.after(() => rmSync(root, { recursive: true }));
+  t.after(() => {
+    rmSync(root, { recursive: true });
+  });
 
   return root;
 }

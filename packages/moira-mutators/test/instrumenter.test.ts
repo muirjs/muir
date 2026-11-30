@@ -12,6 +12,7 @@ import {
 } from '@muirjs/test-util-mutator-packages';
 
 import { muirMoiraMutatorsAssertBabelTypes } from '../src/babel-mutator.ts';
+import { muirMoiraMutatorsIsRecord } from '../src/is-record.ts';
 import {
   muirMoiraMutatorsCoreInstrument,
   muirMoiraMutatorsCorePackageJsons,
@@ -187,7 +188,7 @@ describe('corePackageJsons', () => {
 describe('resolveEachCore', () => {
   it('resolves the instrumenter of each core, in order', async () => {
     const resolved = await muirMoiraMutatorsResolveEachCore(
-      async (corePackage) => `instrumenter of ${corePackage}`,
+      (corePackage) => Promise.resolve(`instrumenter of ${corePackage}`),
       ['a', 'b'],
     );
 
@@ -581,7 +582,7 @@ describe('resolveInstrumenter against a fake instrumenter', () => {
         placersFile(["{ name: 'expressionMutantPlacer', canPlace() {} }"]),
       ],
       ['fake types', babelPath, 'export const types = {};'],
-    ] as const
+    ] satisfies readonly (readonly [string, string, string])[]
   ).forEach(([missing, file, content]) => {
     it(`throws, naming the version and dir, when the instrumenter has no ${missing} (${content})`, async (t) => {
       const { corePackage, dir } = fakeCore(t, ['expressionMutantPlacer'], {
@@ -755,9 +756,10 @@ describe('resolveInstrumenter against a fake instrumenter', () => {
     await instrument([{ name: 'a.tsx', content: 'x' }], [], []);
 
     const calls = await callsOf(modules, indexPath);
-    assert.ok(Array.isArray(calls) && calls.length === 1);
+    assert.ok(Array.isArray(calls));
+    assert.equal(calls.length, 1);
     const call: unknown = calls[0];
-    assert.ok(typeof call === 'object' && call !== null);
+    assert.ok(muirMoiraMutatorsIsRecord(call));
     const { args }: { args?: unknown } = call;
     assert.ok(Array.isArray(args));
     assert.equal(args[0], logger);
@@ -770,9 +772,10 @@ describe('resolveInstrumenter against a fake instrumenter', () => {
     await instrumenter.instrument([{ name: 'a.tsx', content: 'x' }]);
 
     const calls = await callsOf(modules, indexPath);
-    assert.ok(Array.isArray(calls) && calls.length === 1);
+    assert.ok(Array.isArray(calls));
+    assert.equal(calls.length, 1);
     const call: unknown = calls[0];
-    assert.ok(typeof call === 'object' && call !== null);
+    assert.ok(muirMoiraMutatorsIsRecord(call));
     const {
       files,
       options,
@@ -781,7 +784,7 @@ describe('resolveInstrumenter against a fake instrumenter', () => {
     assert.ok(Array.isArray(args));
     const argList: readonly unknown[] = args;
     const [logger, ...rest] = argList;
-    assert.ok(typeof logger === 'object' && logger !== null);
+    assert.ok(muirMoiraMutatorsIsRecord(logger));
 
     assert.deepEqual(files, [{ name: 'a.tsx', content: 'x', mutate: true }]);
     assert.deepEqual(options, {

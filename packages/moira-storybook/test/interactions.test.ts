@@ -517,19 +517,19 @@ function firstInteractions(
 
 describe('interactionsOf targetValue', () => {
   it('is the init of a const the first argument names, without await', () => {
-    firstInteractions(
-      inPlay(
-        "const input = await canvas.findByRole('textbox');",
-        'await userEvent.click(input);',
-      ),
-    ).forEach((interaction) => {
-      assert.equal(
+    assert.deepEqual(
+      firstInteractions(
+        inPlay(
+          "const input = await canvas.findByRole('textbox');",
+          'await userEvent.click(input);',
+        ),
+      ).map((interaction) =>
         muirMoiraStorybookMemberName(
           muirMoiraStorybookField(interaction?.targetValue, 'callee'),
         ),
-        'findByRole',
-      );
-    });
+      ),
+      ['findByRole', 'findByRole'],
+    );
   });
 });
 
@@ -672,14 +672,18 @@ function readsOf(
   ReturnType<typeof muirMoiraStorybookInteractionsOf>,
 ])[] {
   return programsOf(source).map(
-    (program) =>
-      [
+    (
+      program,
+    ): readonly [
+      unknown,
+      ReturnType<typeof muirMoiraStorybookInteractionsOf>,
+    ] => [
+      program,
+      muirMoiraStorybookInteractionsOf(
         program,
-        muirMoiraStorybookInteractionsOf(
-          program,
-          muirMoiraStorybookCsfShapes(program),
-        ),
-      ] as const,
+        muirMoiraStorybookCsfShapes(program),
+      ),
+    ],
   );
 }
 
@@ -694,57 +698,59 @@ function literalIn(program: unknown, value: string): unknown {
 
 describe('interactionsOf aimedAt', () => {
   it('gives the interaction whose target query is the call nearest around a node', () => {
-    readsOf(
-      inPlay(
-        "await userEvent.click(canvas.getByRole('button', { name: 'Save' }));",
+    assert.deepEqual(
+      readsOf(
+        inPlay(
+          "await userEvent.click(canvas.getByRole('button', { name: 'Save' }));",
+        ),
+      ).map(
+        ([program, interactions]) =>
+          interactions.aimedAt(literalIn(program, 'Save')) ===
+          interactions.all[0],
       ),
-    ).forEach(([program, interactions]) => {
-      assert.equal(
-        interactions.aimedAt(literalIn(program, 'Save')),
-        interactions.all[0],
-      );
-    });
+      [true, true],
+    );
   });
 
   it('gives none for a node whose nearest call is no interaction target', () => {
-    readsOf(inPlay("await userEvent.type(input, 'Ada');")).forEach(
-      ([program, interactions]) => {
-        assert.equal(
+    assert.deepEqual(
+      readsOf(inPlay("await userEvent.type(input, 'Ada');")).map(
+        ([program, interactions]) =>
           interactions.aimedAt(literalIn(program, 'Ada')) === undefined,
-          true,
-        );
-      },
+      ),
+      [true, true],
     );
   });
 
   it('gives none for a node with no call around it, though an interaction has no target', () => {
-    readsOf(inPlay("const label = 'Save';", 'button.blur();')).forEach(
-      ([program, interactions]) => {
-        assert.equal(
+    assert.deepEqual(
+      readsOf(inPlay("const label = 'Save';", 'button.blur();')).map(
+        ([program, interactions]) =>
           interactions.aimedAt(literalIn(program, 'Save')) === undefined &&
-            interactions.all.length === 1,
-          true,
-        );
-      },
+          interactions.all.length === 1,
+      ),
+      [true, true],
     );
   });
 });
 
 describe('interactionsOf at', () => {
   it('gives the interaction whose statement is a node, by identity', () => {
-    readsOf(inPlay('await userEvent.click(button);')).forEach(
-      ([program, interactions]) => {
-        const statement = muirMoiraStorybookDescendants(program).find(
-          (node) =>
-            muirMoiraStorybookField(node, 'type') === 'ExpressionStatement',
-        );
+    assert.deepEqual(
+      readsOf(inPlay('await userEvent.click(button);')).map(
+        ([program, interactions]) => {
+          const statement = muirMoiraStorybookDescendants(program).find(
+            (node) =>
+              muirMoiraStorybookField(node, 'type') === 'ExpressionStatement',
+          );
 
-        assert.equal(
-          interactions.at(statement) === interactions.all[0] &&
-            interactions.all[0] !== undefined,
-          true,
-        );
-      },
+          return (
+            interactions.at(statement) === interactions.all[0] &&
+            interactions.all[0] !== undefined
+          );
+        },
+      ),
+      [true, true],
     );
   });
 });

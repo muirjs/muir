@@ -206,7 +206,7 @@ export function muirMoiraStorybookStoryFilePaths(
 function normalizePath(path: string): string {
   const slashed = path.replaceAll('\\', '/');
 
-  // Stryker disable next-line all: only a Windows path starts with a drive letter and holds no other colon, and CI mutates on Linux
+  // Stryker disable next-line Regex,MethodExpression,ArrowFunction: only a Windows path starts with a drive letter and holds no other colon, and CI mutates on Linux
   return slashed.replace(/^[a-z]:/, (drive) => drive.toUpperCase());
 }
 

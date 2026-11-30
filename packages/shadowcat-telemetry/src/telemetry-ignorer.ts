@@ -81,6 +81,9 @@ const sentryImportedFunctions: readonly unknown[] = [
 
 const callsReason = `${muirShadowcatTelemetryIgnorerName}: telemetry call from muirShadowcatTelemetry.calls; DOM tests do not observe what it sends`;
 
+/** A callee and the reason its call statement's mutants are ignored. */
+type Reason = readonly [unknown, string];
+
 export function muirShadowcatTelemetryIgnorer(options: object): Ignorer {
   const calls = muirShadowcatJsListOption(
     muirShadowcatTelemetryPackageName,
@@ -92,9 +95,9 @@ export function muirShadowcatTelemetryIgnorer(options: object): Ignorer {
     'an array of callee names such as track or analytics.track',
   );
   const reasons = new Map<unknown, string>([
-    ...calls.map((callee) => [callee, callsReason] as const),
-    ...analyticsCalls.map((callee) => [callee, analyticsReason] as const),
-    ...errorCalls.map((callee) => [callee, errorReason] as const),
+    ...calls.map((callee): Reason => [callee, callsReason]),
+    ...analyticsCalls.map((callee): Reason => [callee, analyticsReason]),
+    ...errorCalls.map((callee): Reason => [callee, errorReason]),
   ]);
 
   return {

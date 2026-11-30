@@ -19,14 +19,18 @@ import {
 
 type Node = MuirMoiraStorybookNode;
 
-const stubMethods = [
+export type MuirMoiraStorybookStubMethod =
+  | 'mockReturnValue'
+  | 'mockResolvedValue'
+  | 'mockRejectedValue'
+  | 'mockImplementation';
+
+const stubMethods = Object.freeze([
   'mockReturnValue',
   'mockResolvedValue',
   'mockRejectedValue',
   'mockImplementation',
-] as const;
-
-export type MuirMoiraStorybookStubMethod = (typeof stubMethods)[number];
+] satisfies readonly MuirMoiraStorybookStubMethod[]);
 
 /** The stub method a spy call names, and whether it is the `Once` form. */
 export interface MuirMoiraStorybookStubMethodCall {

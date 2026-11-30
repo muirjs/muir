@@ -76,7 +76,7 @@ async function testTags(
       return { kind: 'no-vitest' };
     }
 
-    const vitest = await vitestNode.createVitest('test', {
+    const vitest = await vitestNode.createVitest({
       config: configFile,
       watch: false,
     });

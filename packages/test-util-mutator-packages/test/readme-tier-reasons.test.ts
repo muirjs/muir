@@ -56,6 +56,21 @@ function check(
   checks.get(reasonsCheck)?.();
 }
 
+/** `passed`, or the message of the error `check` throws for `text`. */
+function outcome(
+  t: TestContext,
+  text: string,
+  readmeTiers: MuirMutatorTiers = tiers,
+): string {
+  try {
+    check(t, text, readmeTiers);
+
+    return 'passed';
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
 function edited(text: string, from: string, to: string): string {
   assert.ok(text.includes(from), `the README has ${from}`);
 
@@ -64,7 +79,7 @@ function edited(text: string, from: string, to: string): string {
 
 describe('muirTestReadmeTierReasons', () => {
   it('passes a reasons table that lists the opt-in, then the experimental mutators, in roster order', (t) => {
-    check(t, readme);
+    assert.equal(outcome(t, readme), 'passed');
   });
 
   it('fails a table that leaves out a mutator', (t) => {
@@ -117,13 +132,16 @@ describe('muirTestReadmeTierReasons', () => {
   });
 
   it('reads as rows only the lines that start with a mutator cell', (t) => {
-    check(
-      t,
-      edited(
-        readme,
-        'A paragraph.',
-        'A paragraph that quotes a row: | `MuirE` | Why. | What. |',
+    assert.equal(
+      outcome(
+        t,
+        edited(
+          readme,
+          'A paragraph.',
+          'A paragraph that quotes a row: | `MuirE` | Why. | What. |',
+        ),
       ),
+      'passed',
     );
   });
 
@@ -141,7 +159,10 @@ describe('muirTestReadmeTierReasons', () => {
   });
 
   it('passes a README without a reasons table when the package has no opt-in or experimental mutators', (t) => {
-    check(t, '### Default mutators\n\n| `MuirA` | a |\n', noTiers);
+    assert.equal(
+      outcome(t, '### Default mutators\n\n| `MuirA` | a |\n', noTiers),
+      'passed',
+    );
   });
 
   it('fails a reasons table when the package has no opt-in or experimental mutators', (t) => {

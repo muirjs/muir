@@ -265,7 +265,10 @@ export function muirMoiraStorybookCsfFile(
   const isFactoryFile = factories.length > 0;
   const metaBindings: readonly (readonly [unknown, Node | undefined])[] = [
     [defaultExportName, muirMoiraStorybookDefaultExport(body)],
-    ...factories.map(([name, call]) => [name, call.arguments[0]] as const),
+    ...factories.map(([name, call]): readonly [unknown, Node | undefined] => [
+      name,
+      call.arguments[0],
+    ]),
   ];
   const metas = metaBindings.flatMap(([owner, meta]) =>
     objectOf(meta, bindings).map((object) => ({ object, owner })),
@@ -453,28 +456,29 @@ function factoryMetas(
       .filter(muirMoiraStorybookIsImportDeclaration)
       .flatMap((statement) =>
         muirMoiraStorybookSpecifiersOf(statement).map(
-          (specifier) =>
-            [
-              muirMoiraStorybookNameOf(specifier.local),
-              muirMoiraStorybookStringOf(statement.source),
-            ] as const,
+          (specifier): readonly [string | undefined, string | undefined] => [
+            muirMoiraStorybookNameOf(specifier.local),
+            muirMoiraStorybookStringOf(statement.source),
+          ],
         ),
       ),
   );
 
-  return [...bindings].flatMap(([name, init]) => {
-    const object = muirMoiraStorybookCalleeMember(init)?.object;
-    const root = muirMoiraStorybookIsPlainCall(object)
-      ? muirMoiraStorybookCalleeMember(object)?.object
-      : object;
-    const source = importSources.get(muirMoiraStorybookNameOf(root));
+  return [...bindings].flatMap(
+    ([name, init]): readonly (readonly [string, MuirMoiraStorybookCall])[] => {
+      const object = muirMoiraStorybookCalleeMember(init)?.object;
+      const root = muirMoiraStorybookIsPlainCall(object)
+        ? muirMoiraStorybookCalleeMember(object)?.object
+        : object;
+      const source = importSources.get(muirMoiraStorybookNameOf(root));
 
-    return muirMoiraStorybookIsMethodCall(init, 'meta') &&
-      source !== undefined &&
-      previewPath.test(source)
-      ? [[name, init] as const]
-      : [];
-  });
+      return muirMoiraStorybookIsMethodCall(init, 'meta') &&
+        source !== undefined &&
+        previewPath.test(source)
+        ? [[name, init]]
+        : [];
+    },
+  );
 }
 
 export interface MuirMoiraStorybookNamedExport {
@@ -485,6 +489,10 @@ export interface MuirMoiraStorybookNamedExport {
   /** `export type`, `export { type A }` or `export declare`, which TypeScript erases. */
   readonly typeOnly: boolean;
 }
+
+type MaybeNamedExport = Omit<MuirMoiraStorybookNamedExport, 'name'> & {
+  readonly name: string | undefined;
+};
 
 /** The declaration an `export` or `export default` statement holds. */
 function exportedDeclarationOf(statement: Node): Node | undefined {
@@ -502,7 +510,7 @@ export function muirMoiraStorybookNamedExports(
   bindings: MuirMoiraStorybookBindings,
 ): readonly MuirMoiraStorybookNamedExport[] {
   return body
-    .flatMap((statement) => {
+    .flatMap((statement): readonly MaybeNamedExport[] => {
       const typeOnly =
         muirMoiraStorybookIsModuleDeclaration(statement) &&
         statement.exportKind === 'type';
@@ -512,33 +520,37 @@ export function muirMoiraStorybookNamedExports(
         ...(muirMoiraStorybookIsVariableDeclaration(declaration)
           ? declaration.declarations
           : []
-        ).map((declarator) => ({
-          name: muirMoiraStorybookNameOf(declarator.id),
-          local: muirMoiraStorybookNameOf(declarator.id),
-          init: declarator.init ?? undefined,
-          form: 'declaration' as const,
-          typeOnly,
-        })),
+        ).map(
+          (declarator): MaybeNamedExport => ({
+            name: muirMoiraStorybookNameOf(declarator.id),
+            local: muirMoiraStorybookNameOf(declarator.id),
+            init: declarator.init ?? undefined,
+            form: 'declaration',
+            typeOnly,
+          }),
+        ),
         ...(muirMoiraStorybookIsFunctionDeclaration(declaration)
           ? [
               {
                 name: muirMoiraStorybookNameOf(declaration.id),
                 local: muirMoiraStorybookNameOf(declaration.id),
                 init: declaration,
-                form: 'declaration' as const,
+                form: 'declaration',
                 typeOnly,
-              },
+              } satisfies MaybeNamedExport,
             ]
           : []),
-        ...muirMoiraStorybookSpecifiersOf(statement).map((specifier) => ({
-          name: muirMoiraStorybookModuleNameOf(specifier.exported),
-          local: muirMoiraStorybookNameOf(specifier.local),
-          init: muirMoiraStorybookIsIdentifier(specifier.local)
-            ? followed(specifier.local, bindings)
-            : undefined,
-          form: 'specifier' as const,
-          typeOnly: typeOnly || specifier.exportKind === 'type',
-        })),
+        ...muirMoiraStorybookSpecifiersOf(statement).map(
+          (specifier): MaybeNamedExport => ({
+            name: muirMoiraStorybookModuleNameOf(specifier.exported),
+            local: muirMoiraStorybookNameOf(specifier.local),
+            init: muirMoiraStorybookIsIdentifier(specifier.local)
+              ? followed(specifier.local, bindings)
+              : undefined,
+            form: 'specifier',
+            typeOnly: typeOnly || specifier.exportKind === 'type',
+          }),
+        ),
       ];
     })
     .flatMap(({ name, ...named }) =>
@@ -550,14 +562,14 @@ export function muirMoiraStorybookTopLevelBindings(
   body: readonly Node[],
 ): MuirMoiraStorybookBindings {
   return new Map(
-    body.flatMap((statement) => {
+    body.flatMap((statement): readonly (readonly [string, Node])[] => {
       const declaration = muirMoiraStorybookDeclarationOf(statement);
       const functionName = muirMoiraStorybookIsFunctionDeclaration(declaration)
         ? muirMoiraStorybookNameOf(declaration.id)
         : undefined;
 
       if (declaration !== undefined && functionName !== undefined) {
-        return [[functionName, declaration] as const];
+        return [[functionName, declaration]];
       }
 
       return (
@@ -568,9 +580,7 @@ export function muirMoiraStorybookTopLevelBindings(
         const name = muirMoiraStorybookNameOf(declarator.id);
         const init = declarator.init ?? undefined;
 
-        return name !== undefined && init !== undefined
-          ? [[name, init] as const]
-          : [];
+        return name !== undefined && init !== undefined ? [[name, init]] : [];
       });
     }),
   );

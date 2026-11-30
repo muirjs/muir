@@ -6,14 +6,16 @@ import {
   type MuirMoiraStorybookStoryInteractions,
 } from '@muirjs/moira-storybook';
 
-export const muirBansheeStorybookVitestInteractionShapes = [
+export type MuirBansheeStorybookVitestInteractionShape =
+  | 'negative-only'
+  | 'click-before-type'
+  | 'cleared-later';
+
+export const muirBansheeStorybookVitestInteractionShapes = Object.freeze([
   'negative-only',
   'click-before-type',
   'cleared-later',
-] as const;
-
-export type MuirBansheeStorybookVitestInteractionShape =
-  (typeof muirBansheeStorybookVitestInteractionShapes)[number];
+] satisfies readonly MuirBansheeStorybookVitestInteractionShape[]);
 
 /** Every shape that holds for `interaction`, one of `interactions`. */
 export function muirBansheeStorybookVitestShapesOf(

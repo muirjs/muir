@@ -20,8 +20,15 @@ const callsReason =
 const errorReason =
   'muir-shadowcat-telemetry: error-monitoring call; DOM tests do not observe what it reports';
 
-const assertEvery = (code: string, outcome: string, options: object = {}) =>
-  muirAssertEveryOutcome(muirShadowcatTelemetryIgnorer(options), code, outcome);
+/** A test that asserts every mutant of `code` has `outcome`. */
+const everyOutcome =
+  (code: string, outcome: string, options: object = {}) =>
+  () =>
+    muirAssertEveryOutcome(
+      muirShadowcatTelemetryIgnorer(options),
+      code,
+      outcome,
+    );
 
 describe('muir-shadowcat-telemetry', () => {
   [
@@ -54,12 +61,13 @@ describe('muir-shadowcat-telemetry', () => {
     'amplitude.logEvent',
     'amplitude.identify',
   ].forEach((callee) => {
-    it(`ignores every mutant of a ${callee} call statement, with the analytics reason`, async () => {
-      await assertEvery(
+    it(
+      `ignores every mutant of a ${callee} call statement, with the analytics reason`,
+      everyOutcome(
         `${callee}('event', { plan: on ? 'a' : 'b' });`,
         analyticsReason,
-      );
-    });
+      ),
+    );
   });
 
   [
@@ -73,29 +81,32 @@ describe('muir-shadowcat-telemetry', () => {
     'Sentry.setExtra',
     'Sentry.flush',
   ].forEach((callee) => {
-    it(`ignores every mutant of a ${callee} call statement, with the error-monitoring reason`, async () => {
-      await assertEvery(
+    it(
+      `ignores every mutant of a ${callee} call statement, with the error-monitoring reason`,
+      everyOutcome(
         `${callee}(on ? 'a' : 'b', { level: 'warning' });`,
         errorReason,
-      );
-    });
+      ),
+    );
   });
 
   ['captureException', 'captureMessage'].forEach((name) => {
-    it(`ignores every mutant of a ${name} call statement when ${name} comes from a @sentry package`, async () => {
-      await assertEvery(
+    it(
+      `ignores every mutant of a ${name} call statement when ${name} comes from a @sentry package`,
+      everyOutcome(
         `import { ${name} } from '@sentry/react-router';\n${name}(on ? 'a' : 'b');`,
         errorReason,
-      );
-    });
-  });
-
-  it('ignores every mutant of a captureException call statement when its @sentry import also names other functions', async () => {
-    await assertEvery(
-      "import { captureException, captureMessage } from '@sentry/node';\ncaptureException(on ? 'a' : 'b');",
-      errorReason,
+      ),
     );
   });
+
+  it(
+    'ignores every mutant of a captureException call statement when its @sentry import also names other functions',
+    everyOutcome(
+      "import { captureException, captureMessage } from '@sentry/node';\ncaptureException(on ? 'a' : 'b');",
+      errorReason,
+    ),
+  );
 
   [
     '',
@@ -105,49 +116,51 @@ describe('muir-shadowcat-telemetry', () => {
     "import { captureException as report } from '@sentry/node';\n",
     "export { captureException } from '@sentry/node';\n",
   ].forEach((imports) => {
-    it(`keeps the mutants of a bare captureException call statement after ${JSON.stringify(imports)}`, async () => {
-      await assertEvery(
-        `${imports}captureException(on ? 'a' : 'b');`,
-        'placed',
-      );
-    });
-  });
-
-  it('keeps the mutants of a call to a parameter that shadows a captureException imported from @sentry', async () => {
-    await assertEvery(
-      "import { captureException } from '@sentry/node';\nexport function f(captureException) { captureException(on ? 'a' : 'b'); }",
-      'placed',
+    it(
+      `keeps the mutants of a bare captureException call statement after ${JSON.stringify(imports)}`,
+      everyOutcome(`${imports}captureException(on ? 'a' : 'b');`, 'placed'),
     );
   });
+
+  it(
+    'keeps the mutants of a call to a parameter that shadows a captureException imported from @sentry',
+    everyOutcome(
+      "import { captureException } from '@sentry/node';\nexport function f(captureException) { captureException(on ? 'a' : 'b'); }",
+      'placed',
+    ),
+  );
 
   [
     'window.gtag?.',
     'window.dataLayer?.push',
     'window?.dataLayer?.push',
   ].forEach((callee) => {
-    it(`ignores every mutant of an optional call statement ${callee}()`, async () => {
-      await assertEvery(
+    it(
+      `ignores every mutant of an optional call statement ${callee}()`,
+      everyOutcome(
         `${callee}('event', { plan: on ? 'a' : 'b' });`,
         analyticsReason,
-      );
-    });
+      ),
+    );
   });
 
   ['await', 'void'].forEach((operator) => {
-    it(`ignores every mutant of a telemetry call statement under ${operator}`, async () => {
-      await assertEvery(
+    it(
+      `ignores every mutant of a telemetry call statement under ${operator}`,
+      everyOutcome(
         `${operator} Sentry.flush(on ? 2000 : 0, 'a');`,
         errorReason,
-      );
-    });
-  });
-
-  it('keeps the mutants of Sentry.init, whose options unit tests can check', async () => {
-    await assertEvery(
-      "Sentry.init({ dsn: on ? 'a' : 'b', beforeSend: (event) => (on ? null : event) });",
-      'placed',
+      ),
     );
   });
+
+  it(
+    'keeps the mutants of Sentry.init, whose options unit tests can check',
+    everyOutcome(
+      "Sentry.init({ dsn: on ? 'a' : 'b', beforeSend: (event) => (on ? null : event) });",
+      'placed',
+    ),
+  );
 
   [
     "export const id = analytics.track('event', on ? 'a' : 'b');",
@@ -155,9 +168,10 @@ describe('muir-shadowcat-telemetry', () => {
     "sent = posthog.capture('event', on ? 'a' : 'b');",
     "track(analytics.track('event', on ? 'a' : 'b'));",
   ].forEach((code) => {
-    it(`keeps the mutants of a telemetry call whose result is used: ${code}`, async () => {
-      await assertEvery(code, 'placed');
-    });
+    it(
+      `keeps the mutants of a telemetry call whose result is used: ${code}`,
+      everyOutcome(code, 'placed'),
+    );
   });
 
   [
@@ -167,30 +181,33 @@ describe('muir-shadowcat-telemetry', () => {
     'lib.analytics.track',
     'analytics.track.call',
   ].forEach((callee) => {
-    it(`keeps the mutants of a ${callee} statement, whose callee is constructed, computed or not a listed name`, async () => {
-      await assertEvery(`${callee}('event', on ? 'a' : 'b');`, 'placed');
-    });
+    it(
+      `keeps the mutants of a ${callee} statement, whose callee is constructed, computed or not a listed name`,
+      everyOutcome(`${callee}('event', on ? 'a' : 'b');`, 'placed'),
+    );
   });
 
   ['track', 'telemetry.send'].forEach((callee) => {
-    it(`ignores every mutant of a ${callee} call statement listed in muirShadowcatTelemetry.calls, with the calls reason`, async () => {
-      await assertEvery(`${callee}('event', on ? 'a' : 'b');`, callsReason, {
+    it(
+      `ignores every mutant of a ${callee} call statement listed in muirShadowcatTelemetry.calls, with the calls reason`,
+      everyOutcome(`${callee}('event', on ? 'a' : 'b');`, callsReason, {
         muirShadowcatTelemetry: { calls: ['track', 'telemetry.send'] },
-      });
-    });
+      }),
+    );
   });
 
   (
     [
       ['gtag', analyticsReason],
       ['Sentry.flush', errorReason],
-    ] as const
+    ] satisfies readonly (readonly [string, string])[]
   ).forEach(([callee, reason]) => {
-    it(`gives a ${callee} call statement its built-in reason when muirShadowcatTelemetry.calls lists it too`, async () => {
-      await assertEvery(`${callee}('event', on ? 'a' : 'b');`, reason, {
+    it(
+      `gives a ${callee} call statement its built-in reason when muirShadowcatTelemetry.calls lists it too`,
+      everyOutcome(`${callee}('event', on ? 'a' : 'b');`, reason, {
         muirShadowcatTelemetry: { calls: [callee] },
-      });
-    });
+      }),
+    );
   });
 
   [
@@ -228,23 +245,28 @@ describe('muir-shadowcat-telemetry', () => {
     { muirShadowcatTelemetry: { calls: ['$track', '_t.send', 'a1.b2.c3'] } },
   ].forEach((options) => {
     it(`accepts the options ${JSON.stringify(options)}`, () => {
-      assert.doesNotThrow(() => muirShadowcatTelemetryIgnorer(options));
+      assert.equal(
+        typeof muirShadowcatTelemetryIgnorer(options).shouldIgnore,
+        'function',
+      );
     });
   });
 
-  it('keeps the mutants of a telemetry call statement whose arguments hold an arrow function, as the function can act on the page', async () => {
-    await assertEvery(
+  it(
+    'keeps the mutants of a telemetry call statement whose arguments hold an arrow function, as the function can act on the page',
+    everyOutcome(
       "analytics.track('Clicked', {}, {}, () => { navigate(on ? '/a' : '/b'); });",
       'placed',
-    );
-  });
+    ),
+  );
 
-  it('keeps the mutants of a telemetry call statement whose object argument holds a callback property', async () => {
-    await assertEvery(
+  it(
+    'keeps the mutants of a telemetry call statement whose object argument holds a callback property',
+    everyOutcome(
       "window.dataLayer.push({ event: 'x', eventCallback: () => { setDone(on && ok); } });",
       'placed',
-    );
-  });
+    ),
+  );
 
   it('keeps the mutants of the statement beside an ignored telemetry call statement', async () => {
     assert.deepEqual(
@@ -258,16 +280,18 @@ describe('muir-shadowcat-telemetry', () => {
     );
   });
 
-  it('keeps the mutants of a telemetry call that is the body of an arrow function, as it is no statement', async () => {
-    await assertEvery(
+  it(
+    'keeps the mutants of a telemetry call that is the body of an arrow function, as it is no statement',
+    everyOutcome(
       "export const view = <button onClick={() => gtag('event', on ? 'a' : 'b')}>Buy</button>;",
       'placed',
-    );
-  });
+    ),
+  );
 
-  it('keeps the mutants of a call statement to an unknown callee', async () => {
-    await assertEvery("format('a', on ? 'b' : 'c');", 'placed');
-  });
+  it(
+    'keeps the mutants of a call statement to an unknown callee',
+    everyOutcome("format('a', on ? 'b' : 'c');", 'placed'),
+  );
 });
 
 describe('the muir-shadowcat-telemetry options schema', () => {

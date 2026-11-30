@@ -66,23 +66,25 @@ function fakeInstrumenter({
     version,
     types: { fake: true },
     allMutators,
-    async instrument(files) {
+    instrument(files) {
       instrumented.push([...files]);
 
-      return files.flatMap(({ name: fileName }) =>
-        (stale ? [...listed, ...allMutators] : allMutators)
-          .filter(
-            ({ name }) =>
-              !silent.includes(name) &&
-              (muirMoiraMutatorsBuiltInNames.includes(name) ||
-                fileName === muirMoiraMutatorsSelfCheckFile(name)),
-          )
-          .map(({ name }) => ({
-            fileName,
-            mutatorName: name,
-            replacement: '',
-            location: sampleLocation,
-          })),
+      return Promise.resolve(
+        files.flatMap(({ name: fileName }) =>
+          (stale ? [...listed, ...allMutators] : allMutators)
+            .filter(
+              ({ name }) =>
+                !silent.includes(name) &&
+                (muirMoiraMutatorsBuiltInNames.includes(name) ||
+                  fileName === muirMoiraMutatorsSelfCheckFile(name)),
+            )
+            .map(({ name }) => ({
+              fileName,
+              mutatorName: name,
+              replacement: '',
+              location: sampleLocation,
+            })),
+        ),
       );
     },
   };
@@ -117,7 +119,7 @@ function install(
     ...(removeBuiltIns === undefined ? {} : { removeBuiltIns }),
     sets: { defaults: mutators, optIn: [], experimental: [] },
     options,
-    resolve: async () => instrumenters,
+    resolve: () => Promise.resolve(instrumenters),
     toListed: ({ name, mutate }) => ({ name, mutate }),
     ...(patch === undefined ? {} : { patch }),
     warn: (message) => warnings.push(message),
@@ -162,7 +164,7 @@ describe('install', () => {
       installName: 'muirSampleMutators',
       sets: { defaults: [mutator('Alpha')], optIn: [], experimental: [] },
       options: undefined,
-      resolve: async () => [first.instrumenter, second.instrumenter],
+      resolve: () => Promise.resolve([first.instrumenter, second.instrumenter]),
       toListed: ({ name, mutate }, { dir }) => {
         calls.push([name, dir]);
 
@@ -189,10 +191,10 @@ describe('install', () => {
           experimental: [],
         },
         options,
-        resolve: async () => {
+        resolve: () => {
           resolved = true;
 
-          return [fakeInstrumenter().instrumenter];
+          return Promise.resolve([fakeInstrumenter().instrumenter]);
         },
         toListed: ({ name, mutate }) => ({ name, mutate }),
         warn: () => undefined,
@@ -426,6 +428,7 @@ describe('install', () => {
           },
         },
       }),
+      /made no mutants of Alpha from their samples/,
     );
     assert.deepEqual(
       [patched, targets],
@@ -483,6 +486,7 @@ describe('install', () => {
         [mutator('Alpha')],
         { warnings },
       ),
+      /made no mutants of Alpha from their samples/,
     );
 
     assert.deepEqual(warnings, []);

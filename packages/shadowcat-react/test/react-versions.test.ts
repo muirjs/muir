@@ -16,10 +16,14 @@ const reactDirs = [
   join(import.meta.dirname, '..'),
 ];
 
+function isObject(value: unknown): value is object {
+  return typeof value === 'object' && value !== null;
+}
+
 function exportedFunction(namespace: unknown, name: string) {
-  assert.ok(typeof namespace === 'object' && namespace !== null);
+  assert.ok(isObject(namespace));
   const value: unknown = Reflect.get(namespace, name);
-  assert.ok(typeof value === 'function');
+  assert.ok(value instanceof Function);
 
   return value;
 }

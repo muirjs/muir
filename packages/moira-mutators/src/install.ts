@@ -106,7 +106,10 @@ export async function muirMoiraMutatorsUndoOnThrow(
   change: () => Promise<void>,
 ): Promise<void> {
   const snapshots = targets.map(
-    (target) => [target, Object.getOwnPropertyDescriptors(target)] as const,
+    (target): readonly [object, PropertyDescriptorMap] => [
+      target,
+      Object.getOwnPropertyDescriptors(target),
+    ],
   );
 
   try {

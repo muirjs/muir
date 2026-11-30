@@ -107,8 +107,27 @@ function edited(text: string, from: string, to: string): string {
 function run(checks: ReadonlyMap<string, () => void>, name: string): void {
   const check = checks.get(name);
 
-  assert.ok(check !== undefined, `a check named ${name}`);
+  if (check === undefined) {
+    assert.fail(`a check named ${name}`);
+  }
+
   check();
+}
+
+/** For each of `names`, `passed` or the message of the error its check throws. */
+function outcomes(
+  checks: ReadonlyMap<string, () => void>,
+  names: readonly string[],
+): readonly string[] {
+  return names.map((name) => {
+    try {
+      run(checks, name);
+
+      return 'passed';
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  });
 }
 
 describe('testReadmeTiers', () => {
@@ -122,17 +141,21 @@ describe('testReadmeTiers', () => {
   it('passes a README that matches its tiers, with the built-ins on', (t) => {
     const checks = checksOf(t, readme);
 
-    [countsCheck, tablesCheck, noneCheck].forEach((name) => {
-      run(checks, name);
-    });
+    assert.deepEqual(outcomes(checks, [countsCheck, tablesCheck, noneCheck]), [
+      'passed',
+      'passed',
+      'passed',
+    ]);
   });
 
   it('passes a README that matches its tiers, with the built-ins off and the other form of each count', (t) => {
     const checks = checksOf(t, offReadme, offTiers, offFacts);
 
-    [countsCheck, tablesCheck, noneCheck].forEach((name) => {
-      run(checks, name);
-    });
+    assert.deepEqual(outcomes(checks, [countsCheck, tablesCheck, noneCheck]), [
+      'passed',
+      'passed',
+      'passed',
+    ]);
   });
 
   it('fails the counts when the opening says the built-ins are off while they are on', (t) => {
@@ -145,9 +168,14 @@ describe('testReadmeTiers', () => {
       ),
     );
 
-    assert.throws(() => run(checks, countsCheck), {
-      message: 'the opening counts',
-    });
+    assert.throws(
+      () => {
+        run(checks, countsCheck);
+      },
+      {
+        message: 'the opening counts',
+      },
+    );
   });
 
   it('fails the counts when the opening says the built-ins are on while they are off', (t) => {
@@ -162,9 +190,14 @@ describe('testReadmeTiers', () => {
       offFacts,
     );
 
-    assert.throws(() => run(checks, countsCheck), {
-      message: 'the opening counts',
-    });
+    assert.throws(
+      () => {
+        run(checks, countsCheck);
+      },
+      {
+        message: 'the opening counts',
+      },
+    );
   });
 
   it('fails the counts when the opening gives a wrong total', (t) => {
@@ -173,9 +206,14 @@ describe('testReadmeTiers', () => {
       edited(readme, 'adds 3 of its own', 'adds 4 of its own'),
     );
 
-    assert.throws(() => run(checks, countsCheck), {
-      message: 'the opening counts',
-    });
+    assert.throws(
+      () => {
+        run(checks, countsCheck);
+      },
+      {
+        message: 'the opening counts',
+      },
+    );
   });
 
   it('fails the counts when one tier has a wrong count and the total is right', (t) => {
@@ -184,17 +222,24 @@ describe('testReadmeTiers', () => {
       edited(readme, '1 is opt-in and 0 are', '0 are opt-in and 1 is'),
     );
 
-    assert.throws(() => run(checks, countsCheck), {
-      message: 'the opening counts',
-    });
+    assert.throws(
+      () => {
+        run(checks, countsCheck);
+      },
+      {
+        message: 'the opening counts',
+      },
+    );
   });
 
   it('passes a README with Windows line endings', (t) => {
     const checks = checksOf(t, readme.replaceAll('\n', '\r\n'));
 
-    [countsCheck, tablesCheck, noneCheck].forEach((name) => {
-      run(checks, name);
-    });
+    assert.deepEqual(outcomes(checks, [countsCheck, tablesCheck, noneCheck]), [
+      'passed',
+      'passed',
+      'passed',
+    ]);
   });
 
   it('fails the counts when the default install line gives a wrong count, with the built-ins on', (t) => {
@@ -207,9 +252,14 @@ describe('testReadmeTiers', () => {
       ),
     );
 
-    assert.throws(() => run(checks, countsCheck), {
-      message: 'the default install line',
-    });
+    assert.throws(
+      () => {
+        run(checks, countsCheck);
+      },
+      {
+        message: 'the default install line',
+      },
+    );
   });
 
   it('fails the counts when the default install line gives a wrong count, with the built-ins off', (t) => {
@@ -220,9 +270,14 @@ describe('testReadmeTiers', () => {
       offFacts,
     );
 
-    assert.throws(() => run(checks, countsCheck), {
-      message: 'the default install line',
-    });
+    assert.throws(
+      () => {
+        run(checks, countsCheck);
+      },
+      {
+        message: 'the default install line',
+      },
+    );
   });
 
   it('fails the tables when a table lists its mutators out of roster order', (t) => {
@@ -235,7 +290,12 @@ describe('testReadmeTiers', () => {
       ),
     );
 
-    assert.throws(() => run(checks, tablesCheck), { generatedMessage: true });
+    assert.throws(
+      () => {
+        run(checks, tablesCheck);
+      },
+      { generatedMessage: true },
+    );
   });
 
   it('fails the tables, naming the heading, when the README has no heading for a tier', (t) => {
@@ -244,9 +304,14 @@ describe('testReadmeTiers', () => {
       edited(readme, '### Opt-in mutators', '### Opt-in'),
     );
 
-    assert.throws(() => run(checks, tablesCheck), {
-      message: 'the README has the heading ### Opt-in mutators',
-    });
+    assert.throws(
+      () => {
+        run(checks, tablesCheck);
+      },
+      {
+        message: 'the README has the heading ### Opt-in mutators',
+      },
+    );
   });
 
   it('passes the tables when a quoted row stands under a tier heading, as it is no row of that table', (t) => {
@@ -259,19 +324,29 @@ describe('testReadmeTiers', () => {
       ),
     );
 
-    run(checks, tablesCheck);
+    assert.deepEqual(outcomes(checks, [tablesCheck]), ['passed']);
   });
 
   it('fails None when an empty tier has no None under its heading', (t) => {
     const checks = checksOf(t, edited(readme, 'None.', 'Nothing yet.'));
 
-    assert.throws(() => run(checks, noneCheck), { generatedMessage: true });
+    assert.throws(
+      () => {
+        run(checks, noneCheck);
+      },
+      { generatedMessage: true },
+    );
   });
 
   it('fails None when nothing stands under the heading of an empty tier', (t) => {
     const checks = checksOf(t, edited(readme, 'None.', ''));
 
-    assert.throws(() => run(checks, noneCheck), { generatedMessage: true });
+    assert.throws(
+      () => {
+        run(checks, noneCheck);
+      },
+      { generatedMessage: true },
+    );
   });
 
   it('fails None when a tier with a mutator has None under its heading', (t) => {
@@ -280,7 +355,12 @@ describe('testReadmeTiers', () => {
       edited(readme, '| `MuirC` | c |', 'None.\n\n| `MuirC` | c |'),
     );
 
-    assert.throws(() => run(checks, noneCheck), { generatedMessage: true });
+    assert.throws(
+      () => {
+        run(checks, noneCheck);
+      },
+      { generatedMessage: true },
+    );
   });
 
   it('passes None when the None line goes on after None.', (t) => {
@@ -293,12 +373,12 @@ describe('testReadmeTiers', () => {
       ),
     );
 
-    run(checks, noneCheck);
+    assert.deepEqual(outcomes(checks, [noneCheck]), ['passed']);
   });
 
   it('passes None when the README ends in the None line with no newline after it', (t) => {
     const checks = checksOf(t, readme.trimEnd());
 
-    run(checks, noneCheck);
+    assert.deepEqual(outcomes(checks, [noneCheck]), ['passed']);
   });
 });

@@ -339,7 +339,10 @@ function packageChildren(code: string): readonly (readonly [string, number])[] {
     body,
     muirMoiraStorybookTopLevelBindings(body),
     muirMoiraStorybookStoryIndex(code, fileName),
-  ).stories.map(({ name, children }) => [name, children.length] as const);
+  ).stories.map(({ name, children }): readonly [string, number] => [
+    name,
+    children.length,
+  ]);
 }
 
 async function storybookChildren(
@@ -351,8 +354,10 @@ async function storybookChildren(
   ].flatMap(([, name]) => (name === undefined ? [] : [name]));
 
   return (await storybookStories(code, untaggedPreviewTestTags)).map(
-    (name) =>
-      [name, children.filter((child) => child === name).length] as const,
+    (name): readonly [string, number] => [
+      name,
+      children.filter((child) => child === name).length,
+    ],
   );
 }
 

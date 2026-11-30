@@ -40,13 +40,19 @@ describe('muirIgnorerOutcomes', () => {
   it('parses the code by the file name it is given', async () => {
     await assert.rejects(
       muirIgnorerOutcomes(ignoreNone, 'const n: number = on ? 1 : 2;', 'a.js'),
+      /Missing initializer in const declaration/,
     );
   });
 });
 
 describe('muirAssertEveryOutcome', () => {
   it('passes when every mutant has the outcome', async () => {
-    await muirAssertEveryOutcome(ignoreAll, conditional, 'every mutant');
+    assert.equal(
+      await muirAssertEveryOutcome(ignoreAll, conditional, 'every mutant').then(
+        () => 'resolved',
+      ),
+      'resolved',
+    );
   });
 
   it('fails when a mutant has another outcome', async () => {
@@ -71,6 +77,7 @@ describe('muirAssertEveryOutcome', () => {
         'placed',
         'a.js',
       ),
+      /Missing initializer in const declaration/,
     );
   });
 });

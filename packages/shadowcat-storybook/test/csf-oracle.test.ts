@@ -59,7 +59,7 @@ function indexInputs(code: string): unknown {
   try {
     return loadCsf(code, {
       fileName,
-      makeTitle: (title) => title ?? 'Default Title',
+      makeTitle: (title: string | undefined) => title ?? 'Default Title',
     }).parse().indexInputs;
   } catch (error) {
     return withoutPosition(error);

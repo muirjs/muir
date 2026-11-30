@@ -8,9 +8,8 @@ import {
   muirMoiraMutatorsResolveInstrumenter,
 } from '../src/instrumenter.ts';
 
-function acceptTypes(value: unknown): asserts value is unknown {
-  void value;
-}
+const acceptTypes: (value: unknown) => asserts value is unknown = () =>
+  undefined;
 
 describe('builtInNames', () => {
   it('equals the built-in mutator names of the installed Stryker, so a Stryker upgrade that adds, renames or drops one fails here', async () => {

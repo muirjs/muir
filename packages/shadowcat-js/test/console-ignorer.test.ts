@@ -36,17 +36,26 @@ const consoleMethods = [
   'warn',
 ];
 
-const assertEvery = (code: string, outcome: string, options: object = {}) =>
-  muirAssertEveryOutcome(muirShadowcatJsConsoleIgnorer(options), code, outcome);
+/** A test that asserts every mutant of `code` has `outcome`. */
+const everyOutcome =
+  (code: string, outcome: string, options: object = {}, name?: string) =>
+  () =>
+    muirAssertEveryOutcome(
+      muirShadowcatJsConsoleIgnorer(options),
+      code,
+      outcome,
+      name,
+    );
 
 describe('muir-shadowcat-js-console', () => {
   ['log', 'debug', 'info', 'trace'].forEach((method) => {
-    it(`ignores every mutant of a console.${method} statement by default, with the console reason`, async () => {
-      await assertEvery(
+    it(
+      `ignores every mutant of a console.${method} statement by default, with the console reason`,
+      everyOutcome(
         `console.${method}('saved', on ? 'a' : 'b');`,
         consoleReason,
-      );
-    });
+      ),
+    );
   });
 
   [
@@ -56,9 +65,10 @@ describe('muir-shadowcat-js-console', () => {
     "report(console.log('saved', on ? 'a' : 'b'));",
     "export const view = <p>{console.log('saved', on ? 'a' : 'b')}</p>;",
   ].forEach((code) => {
-    it(`keeps the mutants of a console call whose result is used: ${code}`, async () => {
-      await assertEvery(code, 'placed');
-    });
+    it(
+      `keeps the mutants of a console call whose result is used: ${code}`,
+      everyOutcome(code, 'placed'),
+    );
   });
 
   [
@@ -66,39 +76,46 @@ describe('muir-shadowcat-js-console', () => {
     "console['log']('saved', on ? 'a' : 'b');",
     "console[log]('saved', on ? 'a' : 'b');",
   ].forEach((code) => {
-    it(`keeps the mutants of a console statement whose callee is constructed or computed: ${code}`, async () => {
-      await assertEvery(code, 'placed');
-    });
+    it(
+      `keeps the mutants of a console statement whose callee is constructed or computed: ${code}`,
+      everyOutcome(code, 'placed'),
+    );
   });
 
-  it('ignores every mutant of an optional console?.log call statement', async () => {
-    await assertEvery("console?.log('saved', on ? 'a' : 'b');", consoleReason);
-  });
+  it(
+    'ignores every mutant of an optional console?.log call statement',
+    everyOutcome("console?.log('saved', on ? 'a' : 'b');", consoleReason),
+  );
 
   ['await', 'void'].forEach((operator) => {
-    it(`ignores every mutant of a console.log statement under ${operator}`, async () => {
-      await assertEvery(
+    it(
+      `ignores every mutant of a console.log statement under ${operator}`,
+      everyOutcome(
         `${operator} console.log('saved', on ? 'a' : 'b');`,
         consoleReason,
-      );
-    });
+      ),
+    );
   });
 
   ['warn', 'error'].forEach((method) => {
-    it(`ignores a console.${method} statement when muirShadowcatJsConsole.methods lists it`, async () => {
-      await assertEvery(
+    it(
+      `ignores a console.${method} statement when muirShadowcatJsConsole.methods lists it`,
+      everyOutcome(
         `console.${method}('saved', on ? 'a' : 'b');`,
         consoleReason,
-        { muirShadowcatJsConsole: { methods: ['warn', 'error'] } },
-      );
-    });
+        {
+          muirShadowcatJsConsole: { methods: ['warn', 'error'] },
+        },
+      ),
+    );
   });
 
-  it('keeps a console.log statement when muirShadowcatJsConsole.methods replaces the default list without it', async () => {
-    await assertEvery("console.log('saved', on ? 'a' : 'b');", 'placed', {
+  it(
+    'keeps a console.log statement when muirShadowcatJsConsole.methods replaces the default list without it',
+    everyOutcome("console.log('saved', on ? 'a' : 'b');", 'placed', {
       muirShadowcatJsConsole: { methods: ['warn'] },
-    });
-  });
+    }),
+  );
 
   [
     'warn',
@@ -131,7 +148,10 @@ describe('muir-shadowcat-js-console', () => {
     { muirShadowcatJsConsole: { methods: consoleMethods } },
   ].forEach((options) => {
     it(`accepts the options ${JSON.stringify(options)}`, () => {
-      assert.doesNotThrow(() => muirShadowcatJsConsoleIgnorer(options));
+      assert.equal(
+        typeof muirShadowcatJsConsoleIgnorer(options).shouldIgnore,
+        'function',
+      );
     });
   });
 
@@ -174,34 +194,32 @@ describe('muir-shadowcat-js-console', () => {
         'a throw statement',
         "console.log(class { static { throw on ? 'a' : 'b'; } });",
       ],
-    ] as const
+    ] satisfies readonly (readonly [string, string])[]
   ).forEach(([effect, code]) => {
-    it(`keeps the mutants of a console.log statement whose argument holds ${effect}, as removing the statement changes what the page does`, async () => {
-      await assertEvery(code, 'placed');
-    });
+    it(
+      `keeps the mutants of a console.log statement whose argument holds ${effect}, as removing the statement changes what the page does`,
+      everyOutcome(code, 'placed'),
+    );
   });
 
   (
     [
       ['a pipeline', "console.log((on ? 'a' : 'b') |> format);"],
       ['a throw expression', "console.log(throw (on ? 'a' : 'b'));"],
-    ] as const
+    ] satisfies readonly (readonly [string, string])[]
   ).forEach(([effect, code]) => {
-    it(`keeps the mutants of a console.log statement in a .jsx file whose argument holds ${effect}`, async () => {
-      await muirAssertEveryOutcome(
-        muirShadowcatJsConsoleIgnorer({}),
-        code,
-        'placed',
-        'a.jsx',
-      );
-    });
+    it(
+      `keeps the mutants of a console.log statement in a .jsx file whose argument holds ${effect}`,
+      everyOutcome(code, 'placed', {}, 'a.jsx'),
+    );
   });
 
   ['console.warn', 'console.error', 'format', 'logger.log'].forEach(
     (callee) => {
-      it(`keeps the mutants of a ${callee} statement by default`, async () => {
-        await assertEvery(`${callee}('saved', on ? 'a' : 'b');`, 'placed');
-      });
+      it(
+        `keeps the mutants of a ${callee} statement by default`,
+        everyOutcome(`${callee}('saved', on ? 'a' : 'b');`, 'placed'),
+      );
     },
   );
 });

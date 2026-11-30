@@ -136,10 +136,14 @@ export function muirBansheeStorybookVitestReporter(
     onMutationTestReportReady({ files }: ReportInput): void {
       const findings = excludesSpyStub(options)
         ? []
-        : stubFindings(files, storybook(), (message) => log.warn(message));
+        : stubFindings(files, storybook(), (message) => {
+            log.warn(message);
+          });
       const hints = muirBansheeStorybookVitestInteractionHints(
         files,
-        (message) => log.warn(message),
+        (message) => {
+          log.warn(message);
+        },
       );
       const report: MuirBansheeStorybookVitestReport = {
         findings,
@@ -324,10 +328,11 @@ export function muirBansheeStorybookVitestStoryFileFindings(
   project: MuirMoiraStorybookProject,
   warn: (message: string) => void,
 ): readonly StubFinding[] {
-  const onUnparsable = (fileName: string, error: unknown): void =>
+  const onUnparsable = (fileName: string, error: unknown): void => {
     warn(
       `${muirBansheeStorybookVitestPackageName}: Babel could not parse ${projectPath(fileName)}, so muir-banshee-storybook-vitest skipped its spy stubs: ${error instanceof Error ? error.message : String(error)}`,
     );
+  };
   const source = sourceOf();
   const findings = muirBansheeStorybookVitestSkippedOnRangeError(
     () =>
@@ -337,10 +342,11 @@ export function muirBansheeStorybookVitestStoryFileFindings(
         project,
         onUnparsable,
       ),
-    (message) =>
+    (message) => {
       warn(
         `${muirBansheeStorybookVitestPackageName}: muir-banshee-storybook-vitest could not read the spy stubs of ${projectPath(file)}, so it skipped them: ${message}`,
-      ),
+      );
+    },
   );
 
   return (findings ?? []).map((finding) => ({ file, ...finding }));

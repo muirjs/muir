@@ -20,7 +20,12 @@ import {
   muirMoiraStorybookRecordVariable,
   muirMoiraStorybookSpyStubReason,
 } from '@muirjs/moira-storybook';
-import { PlanKind, type schema } from '@stryker-mutator/api/core';
+import {
+  PlanKind,
+  type MutantRunPlan,
+  type MutantTestCoverage,
+  type schema,
+} from '@stryker-mutator/api/core';
 
 import {
   muirBansheeStorybookVitestReporter,
@@ -34,7 +39,7 @@ const fixtures = fileURLToPath(
   new URL('../../moira-storybook/test/fixtures/', import.meta.url),
 );
 
-const mutantStatuses = [
+const mutantStatuses: readonly schema.MutantStatus[] = [
   'Killed',
   'Survived',
   'NoCoverage',
@@ -43,7 +48,7 @@ const mutantStatuses = [
   'Timeout',
   'Ignored',
   'Pending',
-] as const satisfies readonly schema.MutantStatus[];
+];
 
 function mutantStatus(value: string): schema.MutantStatus {
   const status = mutantStatuses.find((candidate) => candidate === value);
@@ -122,7 +127,7 @@ const resolvedStub = [
 type StubMutantStatus = 'Survived' | 'Killed' | 'Timeout';
 
 /** The columns on line 3 of `resolvedStub` where its stub call starts and ends. */
-const stubColumns = [34, 66] as const;
+const stubColumns: readonly [number, number] = [34, 66];
 
 function stubMutant(
   mutatorName: string,
@@ -170,7 +175,14 @@ function linesWith(findings: readonly unknown[], verdict: string) {
     .map((finding) => [finding['file'], finding['line']]);
 }
 
-function ignoredAt(source: string, text: string, mutatorName: string) {
+function ignoredAt(
+  source: string,
+  text: string,
+  mutatorName: string,
+): Pick<
+  schema.MutantResult,
+  'mutatorName' | 'status' | 'statusReason' | 'location'
+> {
   const lines = source.split('\n');
   const line = lines.findIndex((candidate) => candidate.includes(text)) + 1;
   const column = (lines[line - 1] ?? '').indexOf(text) + 1;
@@ -186,7 +198,7 @@ function ignoredAt(source: string, text: string, mutatorName: string) {
       start: { line, column },
       end: { line, column: column + text.length },
     },
-  } as const;
+  };
 }
 
 const shapedPlay = [
@@ -239,7 +251,16 @@ function writeStory(projectDir: string, name: string, content: string): void {
   writeFileSync(join(projectDir, 'src', name), content);
 }
 
-function runPlan(fileName: string, line: number, isStatic = true) {
+function runPlan(
+  fileName: string,
+  line: number,
+  isStatic = true,
+): Pick<MutantRunPlan, 'plan' | 'netTime'> & {
+  readonly mutant: Pick<
+    MutantTestCoverage,
+    'fileName' | 'mutatorName' | 'static' | 'location'
+  >;
+} {
   return {
     plan: PlanKind.Run,
     netTime: 362,
@@ -249,7 +270,7 @@ function runPlan(fileName: string, line: number, isStatic = true) {
       static: isStatic,
       location: { start: { line, column: 1 }, end: { line, column: 2 } },
     },
-  } as const;
+  };
 }
 
 function setup(
@@ -266,7 +287,7 @@ function setup(
     process.chdir(previousDir);
 
     if (previousRecord === undefined) {
-      delete process.env[muirMoiraStorybookRecordVariable];
+      Reflect.deleteProperty(process.env, muirMoiraStorybookRecordVariable);
     } else {
       process.env[muirMoiraStorybookRecordVariable] = previousRecord;
     }
@@ -317,7 +338,9 @@ function setup(
 /** Storybook finds no story file from a working directory on another drive than the main file's globs, so the main file's fixture goes beside the temporary working directory. */
 function copiedFixture(t: TestContext): string {
   const root = mkdtempSync(join(tmpdir(), 'muir-storybook-reporter-fixture-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   cpSync(join(fixtures, 'main-cts'), join(root, 'main-cts'), {
     recursive: true,
   });
@@ -588,7 +611,7 @@ describe('storybookReporter', () => {
 
   it('pairs an outcome mutant with the removal of the same stub when two stubs share a line', (t) => {
     const { reporter, findings } = setup(t);
-    const otherStub = [10, 30] as const;
+    const otherStub: readonly [number, number] = [10, 30];
 
     reporter.onMutationTestReportReady({
       files: {
@@ -618,7 +641,7 @@ describe('storybookReporter', () => {
 
   it('reports no outcome-unchecked stub when only the other stub on its line had its removal killed', (t) => {
     const { reporter, findings } = setup(t);
-    const otherStub = [10, 30] as const;
+    const otherStub: readonly [number, number] = [10, 30];
 
     reporter.onMutationTestReportReady({
       files: {
@@ -638,7 +661,7 @@ describe('storybookReporter', () => {
 
   it('reports no outcome-unchecked stub when only a later stub of its chain, which starts where it starts, had its removal killed', (t) => {
     const { reporter, findings } = setup(t);
-    const firstOfChain = [stubColumns[0], 50] as const;
+    const firstOfChain: readonly [number, number] = [stubColumns[0], 50];
 
     reporter.onMutationTestReportReady({
       files: {
@@ -1255,7 +1278,12 @@ describe('storybookReporter', () => {
   it('ends the run without error when the transformer wrote no record file', (t) => {
     const { reporter } = setup(t);
 
-    assert.doesNotThrow(() => reporter.wrapUp());
+    reporter.wrapUp();
+
+    assert.equal(
+      existsSync(process.env[muirMoiraStorybookRecordVariable] ?? ''),
+      false,
+    );
   });
 
   it('stays quiet when neither Storybook nor the records show the transformer', (t) => {
@@ -1306,7 +1334,7 @@ describe('storybookReporter', () => {
       lines.filter((line) => line.startsWith('warn: ')),
       [],
     );
-    assert.deepEqual(
+    assert.equal(
       consoleBlock()[1],
       '@muirjs/banshee-storybook-vitest: 3 interaction hints (1 negative-only, 1 click-before-type, 1 cleared-later)',
     );

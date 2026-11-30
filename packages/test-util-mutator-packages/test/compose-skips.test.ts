@@ -134,7 +134,9 @@ async function run(
   } catch (thrown) {
     error = messageOf(thrown);
   } finally {
-    afters.reverse().forEach((fn) => fn());
+    afters.reverse().forEach((fn) => {
+      fn();
+    });
   }
 
   return { name: test.name, rows, notes, diagnostics, error, composed };

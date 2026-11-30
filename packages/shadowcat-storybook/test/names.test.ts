@@ -13,7 +13,12 @@ type ExperimentalName = keyof Exclude<
   true | undefined
 >;
 
-it('names experimental mutators of the test mutators package', () => {
+function namesExperimentalMutators(): void {
   muirMoiraStorybookSpyStubName satisfies ExperimentalName;
   muirMoiraStorybookSpyStubOutcomeName satisfies ExperimentalName;
-});
+}
+
+it(
+  'names experimental mutators of the test mutators package',
+  namesExperimentalMutators,
+);

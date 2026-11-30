@@ -11,9 +11,8 @@ import {
   muirMoiraMutatorsResolveInstrumenter,
 } from '../src/instrumenter.ts';
 
-function acceptTypes(value: unknown): asserts value is unknown {
-  void value;
-}
+const acceptTypes: (value: unknown) => asserts value is unknown = () =>
+  undefined;
 
 describe('builtInSample', () => {
   it('makes a mutant of each of the 17 built-ins before any is removed, so the check that none remains can fail', async () => {

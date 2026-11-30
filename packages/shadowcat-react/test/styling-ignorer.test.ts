@@ -21,38 +21,44 @@ const styleReason =
 const builderReason =
   'muir-shadowcat-react-styling: class-name builder call; DOM tests do not observe class names';
 
-const outcomes = (code: string) =>
-  muirIgnorerOutcomes(muirShadowcatReactStylingIgnorer({}), code);
-const assertEvery = (code: string, outcome: string, options: object = {}) =>
-  muirAssertEveryOutcome(
-    muirShadowcatReactStylingIgnorer(options),
-    code,
-    outcome,
-  );
+const outcomes = (code: string, options: object = {}) =>
+  muirIgnorerOutcomes(muirShadowcatReactStylingIgnorer(options), code);
+/** A test that asserts every mutant of `code` has `outcome`. */
+const everyOutcome =
+  (code: string, outcome: string, options: object = {}) =>
+  () =>
+    muirAssertEveryOutcome(
+      muirShadowcatReactStylingIgnorer(options),
+      code,
+      outcome,
+    );
 
 describe('muir-shadowcat-react-styling', () => {
-  it('ignores every mutant in a className expression, with the class reason', async () => {
-    await assertEvery(
+  it(
+    'ignores every mutant in a className expression, with the class reason',
+    everyOutcome(
       "export const a = <a className={cn('a', on && 'b')} />;",
       classReason,
-    );
-  });
+    ),
+  );
 
   ['class', 'containerClassName'].forEach((name) => {
-    it(`ignores every mutant in a ${name} expression`, async () => {
-      await assertEvery(
+    it(
+      `ignores every mutant in a ${name} expression`,
+      everyOutcome(
         `export const a = <a ${name}={on ? 'a' : 'b'} />;`,
         classReason,
-      );
-    });
-  });
-
-  it('ignores a NavLink className callback, the arrow and the classes it picks', async () => {
-    await assertEvery(
-      "export const a = <NavLink className={({ isActive }) => cn('p-2', isActive && 'bg-accent')} />;",
-      classReason,
+      ),
     );
   });
+
+  it(
+    'ignores a NavLink className callback, the arrow and the classes it picks',
+    everyOutcome(
+      "export const a = <NavLink className={({ isActive }) => cn('p-2', isActive && 'bg-accent')} />;",
+      classReason,
+    ),
+  );
 
   it('keeps the mutants of a handler beside the className', async () => {
     assert.deepEqual(
@@ -78,50 +84,56 @@ describe('muir-shadowcat-react-styling', () => {
     'md:!hidden',
     'hidden!',
   ].forEach((token) => {
-    it(`keeps the mutants of a className that can add the visibility class ${token}`, async () => {
-      await assertEvery(
+    it(
+      `keeps the mutants of a className that can add the visibility class ${token}`,
+      everyOutcome(
         `export const a = <a className={on ? 'p-2 block' : 'p-2 ${token}'} />;`,
         'placed',
-      );
-    });
+      ),
+    );
   });
 
-  it('finds a visibility class in a template literal', async () => {
-    await assertEvery(
+  it(
+    'finds a visibility class in a template literal',
+    everyOutcome(
       "export const a = <a className={`p-2 ${on ? 'x' : 'y'} hidden`} />;",
       'placed',
-    );
-  });
+    ),
+  );
 
-  it('finds a visibility class in an object key of a class builder', async () => {
-    await assertEvery(
+  it(
+    'finds a visibility class in an object key of a class builder',
+    everyOutcome(
       "export const a = <a className={cn('p-2', { hidden: !open, 'sr-only': on })} />;",
       'placed',
-    );
-  });
+    ),
+  );
 
   ['{ hidden: !open }', '{ hidden() { return open; } }'].forEach((value) => {
-    it(`finds a visibility class in the identifier key of ${value} when no string holds it`, async () => {
-      await assertEvery(
+    it(
+      `finds a visibility class in the identifier key of ${value} when no string holds it`,
+      everyOutcome(
         `export const a = <a className={cn('p-2', ${value})} />;`,
         'placed',
-      );
-    });
+      ),
+    );
   });
 
-  it('ignores a class builder whose only visibility word is a computed key', async () => {
-    await assertEvery(
+  it(
+    'ignores a class builder whose only visibility word is a computed key',
+    everyOutcome(
       "export const a = <a className={cn('p-2', { [hidden]: on })} />;",
       classReason,
-    );
-  });
+    ),
+  );
 
-  it('ignores a className whose only visibility word is in a comment', async () => {
-    await assertEvery(
+  it(
+    'ignores a className whose only visibility word is in a comment',
+    everyOutcome(
       "export const a = <a className={on ? 'p-2' /* hidden */ : 'm-2'} />;",
       classReason,
-    );
-  });
+    ),
+  );
 
   [
     'overflow-hidden',
@@ -130,50 +142,54 @@ describe('muir-shadowcat-react-styling', () => {
     'md:overflow-hidden',
     'hid!den',
   ].forEach((token) => {
-    it(`ignores a className whose only near match is ${token}`, async () => {
-      await assertEvery(
+    it(
+      `ignores a className whose only near match is ${token}`,
+      everyOutcome(
         `export const a = <a className={on ? 'p-2' : '${token}'} />;`,
         classReason,
-      );
-    });
+      ),
+    );
   });
 
   it('keeps the mutants of a className with a visibility class from visibilityClasses, also as a variant', async () => {
     const options = {
       muirShadowcatReactStyling: { visibilityClasses: ['closed'] },
     };
+    const outcomeSet = async (code: string) =>
+      new Set(await outcomes(code, options));
 
-    await assertEvery(
-      "export const a = <a className={on ? 'p-2' : 'closed'} />;",
-      'placed',
-      options,
-    );
-    await assertEvery(
-      "export const a = <a className={on ? 'p-2' : 'max-md:closed'} />;",
-      'placed',
-      options,
-    );
-    await assertEvery(
-      "export const a = <a className={on ? 'p-2' : 'hidden'} />;",
-      'placed',
-      options,
+    assert.deepEqual(
+      [
+        await outcomeSet(
+          "export const a = <a className={on ? 'p-2' : 'closed'} />;",
+        ),
+        await outcomeSet(
+          "export const a = <a className={on ? 'p-2' : 'max-md:closed'} />;",
+        ),
+        await outcomeSet(
+          "export const a = <a className={on ? 'p-2' : 'hidden'} />;",
+        ),
+      ],
+      [new Set(['placed']), new Set(['placed']), new Set(['placed'])],
     );
   });
 
-  it('ignores a class the default list lacks when visibilityClasses does not name it', async () => {
-    await assertEvery(
+  it(
+    'ignores a class the default list lacks when visibilityClasses does not name it',
+    everyOutcome(
       "export const a = <a className={on ? 'p-2' : 'closed'} />;",
       classReason,
-    );
-  });
+    ),
+  );
 
-  it('ignores a className that holds none of the visibilityClasses', async () => {
-    await assertEvery(
+  it(
+    'ignores a className that holds none of the visibilityClasses',
+    everyOutcome(
       "export const a = <a className={on ? 'p-2' : 'm-2'} />;",
       classReason,
       { muirShadowcatReactStyling: { visibilityClasses: ['was', 'here'] } },
-    );
-  });
+    ),
+  );
 
   [
     'cn',
@@ -185,45 +201,50 @@ describe('muir-shadowcat-react-styling', () => {
     'cva',
     'tv',
   ].forEach((callee) => {
-    it(`ignores every mutant in a ${callee} call outside an attribute, with the builder reason`, async () => {
-      await assertEvery(
+    it(
+      `ignores every mutant in a ${callee} call outside an attribute, with the builder reason`,
+      everyOutcome(
         `export const c = ${callee}('p-2', on && 'bg-accent');`,
         builderReason,
-      );
-    });
+      ),
+    );
   });
 
-  it('keeps the mutants of a class builder call that can add a visibility class', async () => {
-    await assertEvery(
+  it(
+    'keeps the mutants of a class builder call that can add a visibility class',
+    everyOutcome(
       "export const c = cn('p-2', on && 'max-md:hidden');",
       'placed',
-    );
-  });
+    ),
+  );
 
   ['format', 'lib.cn', 'cn.call', 'new cn'].forEach((callee) => {
-    it(`keeps the mutants of a ${callee} call`, async () => {
-      await assertEvery(
+    it(
+      `keeps the mutants of a ${callee} call`,
+      everyOutcome(
         `export const c = ${callee}('p-2', on && 'bg-accent');`,
         'placed',
-      );
-    });
-  });
-
-  it('keeps the mutants of a class builder call inside a className that can add a visibility class', async () => {
-    await assertEvery(
-      "export const a = <a className={on ? 'hidden' : cn('p-2', b && 'm-2')} />;",
-      'placed',
+      ),
     );
   });
+
+  it(
+    'keeps the mutants of a class builder call inside a className that can add a visibility class',
+    everyOutcome(
+      "export const a = <a className={on ? 'hidden' : cn('p-2', b && 'm-2')} />;",
+      'placed',
+    ),
+  );
 
   [
     "export const buttonClassName = 'p-2 m-2';",
     'export const sizeClasses = `p-${size} m-2`;',
     "export const variantClasses = { primary: 'bg-blue', ghost: 'bg-none' };",
   ].forEach((code) => {
-    it(`ignores every mutant of a class variable: ${code}`, async () => {
-      await assertEvery(code, classReason);
-    });
+    it(
+      `ignores every mutant of a class variable: ${code}`,
+      everyOutcome(code, classReason),
+    );
   });
 
   [
@@ -231,17 +252,16 @@ describe('muir-shadowcat-react-styling', () => {
     "export const buttonClassName = pick('p-2', 'm-2');",
     "export const toggleClasses = { open: 'block', closed: 'hidden' };",
   ].forEach((code) => {
-    it(`keeps the mutants of ${code}`, async () => {
-      await assertEvery(code, 'placed');
-    });
+    it(`keeps the mutants of ${code}`, everyOutcome(code, 'placed'));
   });
 
-  it('ignores every mutant in a style object of paint-only keys', async () => {
-    await assertEvery(
+  it(
+    'ignores every mutant in a style object of paint-only keys',
+    everyOutcome(
       "export const a = <a style={{ color: on ? 'red' : 'blue', 'background-color': `#${hex}`, boxShadow: on ? 'none' : 'x' }} />;",
       styleReason,
-    );
-  });
+    ),
+  );
 
   [
     'color',
@@ -265,20 +285,22 @@ describe('muir-shadowcat-react-styling', () => {
     'stroke',
     "'border-radius'",
   ].forEach((key) => {
-    it(`ignores the mutants of a style object with only the paint key ${key}`, async () => {
-      await assertEvery(
+    it(
+      `ignores the mutants of a style object with only the paint key ${key}`,
+      everyOutcome(
         `export const a = <a style={{ ${key}: on ? 'a' : 'b' }} />;`,
         styleReason,
-      );
-    });
-  });
-
-  it('ignores a style object whose only hidden word is in a value', async () => {
-    await assertEvery(
-      "export const a = <a style={{ color: on ? 'hidden' : 'blue' }} />;",
-      styleReason,
+      ),
     );
   });
+
+  it(
+    'ignores a style object whose only hidden word is in a value',
+    everyOutcome(
+      "export const a = <a style={{ color: on ? 'hidden' : 'blue' }} />;",
+      styleReason,
+    ),
+  );
 
   [
     'display',
@@ -299,27 +321,34 @@ describe('muir-shadowcat-react-styling', () => {
     "'animation-delay'",
     "'maxHeight'",
   ].forEach((key) => {
-    it(`keeps the mutants of a style object with the key ${key}`, async () => {
-      await assertEvery(
+    it(
+      `keeps the mutants of a style object with the key ${key}`,
+      everyOutcome(
         `export const a = <a style={{ color: on ? 'red' : 'blue', ${key}: on ? 'a' : 'b' }} />;`,
         'placed',
-      );
-    });
+      ),
+    );
   });
 
-  [
-    ['a spread', "{{ ...base, color: on ? 'red' : 'blue' }}"],
-    ['a computed key', "{{ [prop]: on ? 'red' : 'blue' }}"],
+  (
     [
-      'a computed key named like a paint key',
-      "{{ [color]: on ? 'red' : 'blue' }}",
-    ],
-    ['a value that is not an object literal', "{styleOf(on ? 'red' : 'blue')}"],
-    ['a numeric key', "{{ color: on ? 'red' : 'blue', 0: on ? 'a' : 'b' }}"],
-  ].forEach(([title, value]) => {
-    it(`keeps the mutants of a style with ${title}`, async () => {
-      await assertEvery(`export const a = <a style=${value} />;`, 'placed');
-    });
+      ['a spread', "{{ ...base, color: on ? 'red' : 'blue' }}"],
+      ['a computed key', "{{ [prop]: on ? 'red' : 'blue' }}"],
+      [
+        'a computed key named like a paint key',
+        "{{ [color]: on ? 'red' : 'blue' }}",
+      ],
+      [
+        'a value that is not an object literal',
+        "{styleOf(on ? 'red' : 'blue')}",
+      ],
+      ['a numeric key', "{{ color: on ? 'red' : 'blue', 0: on ? 'a' : 'b' }}"],
+    ] satisfies readonly (readonly [string, string])[]
+  ).forEach(([title, value]) => {
+    it(
+      `keeps the mutants of a style with ${title}`,
+      everyOutcome(`export const a = <a style=${value} />;`, 'placed'),
+    );
   });
 
   [
@@ -352,39 +381,46 @@ describe('muir-shadowcat-react-styling', () => {
     { muirShadowcatReactStyling: { visibilityClasses: [] } },
   ].forEach((options) => {
     it(`accepts the options ${JSON.stringify(options)}`, () => {
-      assert.doesNotThrow(() => muirShadowcatReactStylingIgnorer(options));
-    });
-  });
-
-  it('ignores a className after a Stryker restore comment', async () => {
-    await assertEvery(
-      "// Stryker disable StringLiteral\n// Stryker restore StringLiteral\nexport const a = <a className={on ? 'a' : 'b'} />;",
-      classReason,
-    );
-  });
-
-  ['data-state', 'classNames', 'classNameFor'].forEach((name) => {
-    it(`keeps the mutants of a ${name} attribute`, async () => {
-      await assertEvery(
-        `export const a = <a ${name}={on ? 'a' : 'b'} />;`,
-        'placed',
+      assert.equal(
+        typeof muirShadowcatReactStylingIgnorer(options).shouldIgnore,
+        'function',
       );
     });
   });
 
-  it('keeps the mutants of an object literal in an attribute other than style', async () => {
-    await assertEvery(
-      "export const a = <a data-style={{ color: on ? 'red' : 'blue' }} />;",
-      'placed',
+  it(
+    'ignores a className after a Stryker restore comment',
+    everyOutcome(
+      "// Stryker disable StringLiteral\n// Stryker restore StringLiteral\nexport const a = <a className={on ? 'a' : 'b'} />;",
+      classReason,
+    ),
+  );
+
+  ['data-state', 'classNames', 'classNameFor'].forEach((name) => {
+    it(
+      `keeps the mutants of a ${name} attribute`,
+      everyOutcome(
+        `export const a = <a ${name}={on ? 'a' : 'b'} />;`,
+        'placed',
+      ),
     );
   });
 
-  it('keeps the mutants of a className whose value is an element, not an expression', async () => {
-    await assertEvery(
+  it(
+    'keeps the mutants of an object literal in an attribute other than style',
+    everyOutcome(
+      "export const a = <a data-style={{ color: on ? 'red' : 'blue' }} />;",
+      'placed',
+    ),
+  );
+
+  it(
+    'keeps the mutants of a className whose value is an element, not an expression',
+    everyOutcome(
       'export const a = <a className=<b onClick={() => go(true)} /> />;',
       'placed',
-    );
-  });
+    ),
+  );
 });
 
 describe('the muir-shadowcat-react-styling options schema', () => {

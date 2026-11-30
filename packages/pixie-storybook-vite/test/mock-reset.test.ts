@@ -108,7 +108,9 @@ describe('resetModuleMockSpies', () => {
   it('does nothing when no story module has loaded storybook/test', (t) => {
     setRegistry(t, undefined);
 
-    assert.doesNotThrow(() => muirPixieStorybookViteResetModuleMockSpies());
+    muirPixieStorybookViteResetModuleMockSpies();
+
+    assert.equal(registryKey in globalThis, false);
   });
 
   it("resets every spy that sb.mock put in Storybook's registry", (t) => {
@@ -124,7 +126,7 @@ describe('resetModuleMockSpies', () => {
   it('names the registry when it holds something other than a spy', (t) => {
     setRegistry(t, new Set([{}]));
 
-    assert.throws(() => muirPixieStorybookViteResetModuleMockSpies(), {
+    assert.throws(muirPixieStorybookViteResetModuleMockSpies, {
       name: 'TypeError',
       message: /__STORYBOOK_MODULE_MOCK_SPIES__/,
     });
@@ -133,7 +135,7 @@ describe('resetModuleMockSpies', () => {
   it('names the registry when it holds a value that is not an object', (t) => {
     setRegistry(t, new Set(['getName']));
 
-    assert.throws(() => muirPixieStorybookViteResetModuleMockSpies(), {
+    assert.throws(muirPixieStorybookViteResetModuleMockSpies, {
       name: 'TypeError',
       message: /__STORYBOOK_MODULE_MOCK_SPIES__/,
     });

@@ -14,31 +14,35 @@ export function muirMoiraStorybookStoryIndex(
   const inputs = muirMoiraStorybookList(indexInputs(code, fileName));
 
   return new Map(
-    inputs.flatMap((input) => {
-      const exportName = muirMoiraStorybookField(input, 'exportName');
-      const tags = muirMoiraStorybookField(input, 'tags');
+    inputs.flatMap(
+      (
+        input,
+      ): readonly (readonly [string, MuirMoiraStorybookIndexedStory])[] => {
+        const exportName = muirMoiraStorybookField(input, 'exportName');
+        const tags = muirMoiraStorybookField(input, 'tags');
 
-      return muirMoiraStorybookField(input, 'subtype') === 'story' &&
-        typeof exportName === 'string' &&
-        muirMoiraStorybookIsStringArray(tags)
-        ? [
-            [
-              exportName,
-              {
-                tags,
-                tests: inputs
-                  .filter(
-                    (test) =>
-                      muirMoiraStorybookField(test, 'subtype') === 'test' &&
-                      muirMoiraStorybookField(test, 'exportName') ===
-                        exportName,
-                  )
-                  .map((test) => muirMoiraStorybookField(test, 'name')),
-              },
-            ] as const,
-          ]
-        : [];
-    }),
+        return muirMoiraStorybookField(input, 'subtype') === 'story' &&
+          typeof exportName === 'string' &&
+          muirMoiraStorybookIsStringArray(tags)
+          ? [
+              [
+                exportName,
+                {
+                  tags,
+                  tests: inputs
+                    .filter(
+                      (test) =>
+                        muirMoiraStorybookField(test, 'subtype') === 'test' &&
+                        muirMoiraStorybookField(test, 'exportName') ===
+                          exportName,
+                    )
+                    .map((test) => muirMoiraStorybookField(test, 'name')),
+                },
+              ],
+            ]
+          : [];
+      },
+    ),
   );
 }
 

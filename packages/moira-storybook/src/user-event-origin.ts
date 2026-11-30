@@ -64,12 +64,12 @@ export const muirMoiraStorybookUserEventMethods: ReadonlySet<string> = new Set([
 
 /** The modules whose `userEvent` export is a user-event, and which one. */
 const moduleOrigins: ReadonlyMap<unknown, MuirMoiraStorybookUserEventOrigin> =
-  new Map([
+  new Map<unknown, MuirMoiraStorybookUserEventOrigin>([
     ['storybook/test', 'userEvent14'],
     ['@testing-library/user-event', 'userEvent14'],
     ['vitest/browser', 'vitestBrowser'],
     ['@vitest/browser/context', 'vitestBrowser'],
-  ] as const);
+  ]);
 
 /** The one user-event module whose default export is a user-event. */
 const defaultExportModule = '@testing-library/user-event';

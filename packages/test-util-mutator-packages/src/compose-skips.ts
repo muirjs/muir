@@ -166,8 +166,11 @@ function redirectImports(t: Pick<MuirHarnessContext, 'after'>, root: string) {
       };
     },
   });
-  // Stryker disable next-line ArrowFunction,CallExpression: a hook left in place resolves only imports from the deleted temporary folder, which nothing makes
-  t.after(() => hooks.deregister());
+  // Stryker disable ArrowFunction,BlockStatement,CallExpression: a hook left in place resolves only imports from the deleted temporary folder, which nothing makes
+  t.after(() => {
+    hooks.deregister();
+  });
+  // Stryker restore ArrowFunction,BlockStatement,CallExpression
 }
 
 /** Defines the global the stub modules and preludes call for the stub of each row and name, until the test ends. */
@@ -203,7 +206,9 @@ async function reportRows(
   await Promise.all(
     results.map(({ id, notes, failures }) =>
       t.test(id, (rowContext) => {
-        notes.forEach((note) => rowContext.diagnostic(note));
+        notes.forEach((note) => {
+          rowContext.diagnostic(note);
+        });
 
         if (failures.length > 0) {
           assert.fail(failures.join('\n'));
@@ -533,8 +538,10 @@ async function compose(
     return new Map(
       factories.flatMap(([name, story]) =>
         withChildren(name, story).map(
-          ([label, child]) =>
-            [label, member(member(child, 'composed'), layer)] as const,
+          ([label, child]): readonly [string, unknown] => [
+            label,
+            member(member(child, 'composed'), layer),
+          ],
         ),
       ),
     );
@@ -547,9 +554,10 @@ async function compose(
   assert.ok(muirMoiraStorybookIsRecord(stories));
 
   return new Map(
-    Object.entries(stories).map(
-      ([name, story]) => [name, member(story, layer)] as const,
-    ),
+    Object.entries(stories).map(([name, story]): readonly [string, unknown] => [
+      name,
+      member(story, layer),
+    ]),
   );
 }
 

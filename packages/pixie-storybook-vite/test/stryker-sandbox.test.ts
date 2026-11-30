@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
@@ -24,14 +25,14 @@ function setWorker(t: TestContext, value: string | undefined): void {
   const previous = process.env[workerVariable];
 
   if (value === undefined) {
-    delete process.env[workerVariable];
+    Reflect.deleteProperty(process.env, workerVariable);
   } else {
     process.env[workerVariable] = value;
   }
 
   t.after(() => {
     if (previous === undefined) {
-      delete process.env[workerVariable];
+      Reflect.deleteProperty(process.env, workerVariable);
     } else {
       process.env[workerVariable] = previous;
     }
@@ -46,7 +47,9 @@ function linkedWorkspace(t: TestContext): {
   installed: string;
 } {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'muir-sandbox-')));
-  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  t.after(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
   const workspace = join(folder, 'sandbox');
   const installed = join(folder, 'project', 'node_modules');
   mkdirSync(workspace);
@@ -61,6 +64,26 @@ function allowList(
   config: Awaited<ReturnType<typeof muirPixieStorybookViteSandboxConfig>>,
 ): string[] {
   return config?.server?.fs?.allow ?? [];
+}
+
+/** The allow list of a Stryker worker that runs in `cwd` with the given Vite config. */
+function allowListIn(cwd: string, config: object): unknown {
+  const stdout = execFileSync(
+    process.execPath,
+    [
+      ...process.execArgv,
+      join(import.meta.dirname, 'support', 'allow-list.child.ts'),
+      JSON.stringify(config),
+    ],
+    {
+      cwd,
+      encoding: 'utf8',
+      env: { ...process.env, [workerVariable]: '1' },
+      windowsHide: true,
+    },
+  );
+
+  return JSON.parse(stdout.trimEnd().split('\n').at(-1) ?? '');
 }
 
 describe('muirPixieStorybookViteStrykerPlugin', () => {
@@ -158,34 +181,21 @@ describe('sandboxConfig', () => {
     assert.deepEqual(allow, [workspace, installed]);
   });
 
-  it('takes the working directory as the root when the config names none', async (t) => {
-    setWorker(t, '1');
-    const previous = process.cwd();
-    // Registered before the workspace's cleanup, so the folder is no longer the working directory when it goes.
-    t.after(() => process.chdir(previous));
+  it('takes the working directory as the root when the config names none', (t) => {
     const { workspace, installed } = linkedWorkspace(t);
-    process.chdir(workspace);
 
-    const allow = allowList(await muirPixieStorybookViteSandboxConfig({}));
-
-    assert.deepEqual(allow, [workspace, installed]);
+    assert.deepEqual(allowListIn(workspace, {}), [workspace, installed]);
   });
 
-  it('resolves a relative Vite root from the working directory, as Vite does', async (t) => {
-    setWorker(t, '1');
-    const previous = process.cwd();
-    // Registered before the workspace's cleanup, so the folder is no longer the working directory when it goes.
-    t.after(() => process.chdir(previous));
+  it('resolves a relative Vite root from the working directory, as Vite does', (t) => {
     const { workspace, installed } = linkedWorkspace(t);
     mkdirSync(join(workspace, 'packages', 'app'), { recursive: true });
     writeFileSync(join(workspace, 'packages', 'app', 'package.json'), '{}');
-    process.chdir(workspace);
 
-    const allow = allowList(
-      await muirPixieStorybookViteSandboxConfig({ root: 'packages/app' }),
-    );
-
-    assert.deepEqual(allow, [workspace, installed]);
+    assert.deepEqual(allowListIn(workspace, { root: 'packages/app' }), [
+      workspace,
+      installed,
+    ]);
   });
 
   it('takes the real path of a Vite root that is a link, as Vite does', async (t) => {

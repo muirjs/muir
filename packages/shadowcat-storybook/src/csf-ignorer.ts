@@ -92,7 +92,7 @@ function staticReasons(
   shapes: MuirMoiraStorybookCsfShapes,
 ): ReadonlyMap<unknown, string> {
   return new Map(
-    [...shapes.staticValues].map((node) => [node, staticReason] as const),
+    [...shapes.staticValues].map((node): Reason => [node, staticReason]),
   );
 }
 
@@ -102,13 +102,16 @@ function ignoreModeReasons(
   // A later entry wins: meta over test code over msw over static values.
   return new Map([
     ...staticReasons(shapes),
-    ...[...shapes.mswValues].map((node) => [node, mswReason] as const),
-    ...[...shapes.testCode].map((node) => [node, testReason] as const),
+    ...[...shapes.mswValues].map((node): Reason => [node, mswReason]),
+    ...[...shapes.testCode].map((node): Reason => [node, testReason]),
     ...[...shapes.metaObjects]
       .flatMap(metaPartsKept)
-      .map((node) => [node, metaReason] as const),
+      .map((node): Reason => [node, metaReason]),
   ]);
 }
+
+/** A node and the reason its mutants are ignored. */
+type Reason = readonly [unknown, string];
 
 /** Every property of a meta object but its `args`, which are story data, mutated as a story's are. */
 function metaPartsKept(meta: unknown): readonly unknown[] {
