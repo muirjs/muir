@@ -143,9 +143,10 @@ it, so add their time to the `timeoutMS` above. A test that fails kills the muta
 
 ## Break threshold
 
-Stryker's `thresholds.break` defaults to none, so a run passes at any score. Set it a mutant or two below
-the first measured score: a browser test that waits on timing can flip one mutant between Killed and
-Survived from one run to the next.
+Stryker's `thresholds.break` defaults to none, so a run passes at any score. Run once, set `break` to the
+measured score, rounded down, and raise it as the score rises. When a mutant flips between Killed and
+Survived from one run to the next, a test waits on timing: fix that test, as [Flaky tests](#flaky-tests)
+describes, instead of lowering `break`, since a lower `break` also lets a real regression of one mutant pass.
 
 ## Options
 
