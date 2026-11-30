@@ -2,8 +2,7 @@
 
 The internal code that puts a `@muirjs` mutator package's mutators into the instrumenter that StrykerJS uses, since
 Stryker has no public way to add a mutator or to turn a built-in one off, and that checks the change took effect. It
-also holds the mutator code that more than one mutator package uses: the Babel mutator model of the Node mutator
-packages, the swap engine, and the site readers that the swap engine reads swap sites with.
+also holds the mutator code that more than one mutator package uses: the Babel mutator model, the swap engine, and the site readers that the swap engine reads swap sites with.
 
 ## Language
 
@@ -22,7 +21,9 @@ TypeScript (`@muirjs/proteus-js`). Each defines its mutators as Babel mutators.
 
 **Babel mutator**:
 A mutator defined by a name, a sample and a `mutate` function that takes a Babel path and Babel's types and yields
-the replacement nodes; the install turns it into Stryker's own mutator shape, which skips expression contexts.
+the replacement nodes; the install turns it into Stryker's own mutator shape, which skips expression contexts. Its
+package names the members of Babel's types its mutators call, and the install checks the instrumenter's types for
+each of them.
 _Avoid_: node mutator, operator
 
 **Mutator name**:

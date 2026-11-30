@@ -7,7 +7,9 @@ import { muirTestEach } from '@muirjs/madrox-node-test';
 import {
   muirMoiraMutatorsAssertBabelTypes,
   muirMoiraMutatorsBabelBuilders,
+  muirMoiraMutatorsBabelModel,
   muirMoiraMutatorsToStrykerMutator,
+  type MuirMoiraMutatorsBabelModel,
   type MuirMoiraMutatorsBabelMutator,
 } from '../src/babel-mutator.ts';
 
@@ -139,5 +141,27 @@ describe('assertBabelTypes', () => {
       'throwStatement',
       'unaryExpression',
     ]);
+  });
+});
+
+describe('babelModel', () => {
+  const missing = (name: string) => new Error(`has no ${name}`);
+
+  it("checks only the members a package names, as its mutators' Babel types", () => {
+    const model: MuirMoiraMutatorsBabelModel<
+      Pick<typeof types, 'objectExpression' | 'cloneNode'>
+    > = muirMoiraMutatorsBabelModel(['objectExpression', 'cloneNode']);
+
+    assert.throws(
+      () =>
+        model.assertTypes({ ...types, objectExpression: undefined }, missing),
+      { message: 'has no Babel types with objectExpression' },
+    );
+    assert.doesNotThrow(() =>
+      model.assertTypes(
+        { objectExpression: () => 1, cloneNode: () => 1 },
+        missing,
+      ),
+    );
   });
 });

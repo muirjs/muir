@@ -8,6 +8,7 @@ import {
   muirMoiraMutatorsCorePackageJsons,
   muirMoiraMutatorsResolveEachCore,
   muirMoiraMutatorsResolveInstrumenter,
+  type MuirMoiraMutatorsAssertTypes,
   type MuirMoiraMutatorsInstrumenter,
 } from './instrumenter.ts';
 import { muirMoiraMutatorsFieldOf } from './is-record.ts';
@@ -32,13 +33,20 @@ export const muirMoiraMutatorsBabelBuilders = Object.freeze([
   'unaryExpression',
 ] satisfies (keyof typeof types)[]);
 
-export type MuirMoiraMutatorsBabelTypes = Pick<
-  typeof types,
-  (typeof muirMoiraMutatorsBabelBuilders)[number]
+/** The Babel types a mutator package's mutators may call: the members it names, and no other. */
+export type MuirMoiraMutatorsBabelTypesOf<
+  TMembers extends readonly (keyof typeof types)[],
+> = Pick<typeof types, TMembers[number]>;
+
+export type MuirMoiraMutatorsBabelTypes = MuirMoiraMutatorsBabelTypesOf<
+  typeof muirMoiraMutatorsBabelBuilders
 >;
 
 /** A mutator, free of Stryker: it maps a Babel path to replacement nodes. */
-export interface MuirMoiraMutatorsBabelMutator<TName extends string = string> {
+export interface MuirMoiraMutatorsBabelMutator<
+  TName extends string = string,
+  TTypes = MuirMoiraMutatorsBabelTypes,
+> {
   /**
    * Letters only, as Stryker's directives match no other character; PascalCase, like Stryker's own mutators. Reports
    * show it, and `excludedMutations` and `// Stryker disable` comments select the mutator by it.
@@ -46,10 +54,7 @@ export interface MuirMoiraMutatorsBabelMutator<TName extends string = string> {
   readonly name: TName;
   /** A TypeScript module in which the mutator makes a mutant; the install's self-check instruments it. */
   readonly sample: string;
-  readonly mutate: (
-    path: NodePath,
-    t: MuirMoiraMutatorsBabelTypes,
-  ) => Iterable<types.Node>;
+  readonly mutate: (path: NodePath, t: TTypes) => Iterable<types.Node>;
   /**
    * Stryker's mutator filter: once the instrumenter leaves a node this mutator mutated, it passes every mutant made in
    * that node, and `false` drops this mutator's mutants of the node.
@@ -69,70 +74,110 @@ export interface MuirMoiraMutatorsStrykerMutator {
     | undefined;
 }
 
-/**
- * Has a function for each member of the Babel types that the Babel mutators may call. The other members can differ, as
- * when the consumer's @babel/core is a newer patch than the instrumenter's.
- */
-export function muirMoiraMutatorsAssertBabelTypes(
-  value: unknown,
-  missing: (name: string) => Error,
-): asserts value is MuirMoiraMutatorsBabelTypes {
-  const absent = muirMoiraMutatorsBabelBuilders.filter(
-    (member) => typeof muirMoiraMutatorsFieldOf(value, member) !== 'function',
-  );
+export type MuirMoiraMutatorsBabelInstrumenter<
+  TTypes = MuirMoiraMutatorsBabelTypes,
+> = MuirMoiraMutatorsInstrumenter<TTypes>;
 
-  if (absent.length > 0) {
-    throw missing(`Babel types with ${absent.join(', ')}`);
-  }
-}
-
-export type MuirMoiraMutatorsBabelInstrumenter =
-  MuirMoiraMutatorsInstrumenter<MuirMoiraMutatorsBabelTypes>;
-
-export function muirMoiraMutatorsResolveBabelInstrumenter(
-  packageName: string,
-  corePackage: string = muirMoiraMutatorsCorePackageJsons()[0],
-): Promise<MuirMoiraMutatorsBabelInstrumenter> {
-  return muirMoiraMutatorsResolveInstrumenter(
-    packageName,
-    muirMoiraMutatorsAssertBabelTypes,
-    corePackage,
-  );
-}
-
-export type MuirMoiraMutatorsBabelInstallOptions = Pick<
+export type MuirMoiraMutatorsBabelInstallOptions<
+  TTypes = MuirMoiraMutatorsBabelTypes,
+> = Pick<
   MuirMoiraMutatorsInstallOptions<
-    MuirMoiraMutatorsBabelMutator,
-    MuirMoiraMutatorsBabelInstrumenter
+    MuirMoiraMutatorsBabelMutator<string, TTypes>,
+    MuirMoiraMutatorsBabelInstrumenter<TTypes>
   >,
   'packageName' | 'installName' | 'removeBuiltIns' | 'sets' | 'options'
 >;
 
-/** Installs Babel mutators into the instrumenter of each core that may run this process. */
-export async function muirMoiraMutatorsInstallBabelMutators(
-  options: MuirMoiraMutatorsBabelInstallOptions,
-  resolve: () => Promise<readonly MuirMoiraMutatorsBabelInstrumenter[]> = () =>
-    muirMoiraMutatorsResolveEachCore((corePackage) =>
-      muirMoiraMutatorsResolveBabelInstrumenter(
-        options.packageName,
-        corePackage,
-      ),
-    ),
-  warn: (message: string) => void = console.warn,
-): Promise<void> {
-  await muirMoiraMutatorsInstall({
-    ...options,
-    resolve,
-    toListed: (mutator, { types }) =>
-      muirMoiraMutatorsToStrykerMutator(mutator, types),
-    warn,
-  });
+/** What a mutator package needs of Babel: the check of the instrumenter's Babel types, its lookup and the install. */
+export interface MuirMoiraMutatorsBabelModel<TTypes> {
+  /**
+   * Has a function for each member the package's mutators may call. The other members can differ, as when the
+   * consumer's @babel/core is a newer patch than the instrumenter's.
+   */
+  readonly assertTypes: MuirMoiraMutatorsAssertTypes<TTypes>;
+  readonly resolveInstrumenter: (
+    packageName: string,
+    corePackage?: string,
+  ) => Promise<MuirMoiraMutatorsBabelInstrumenter<TTypes>>;
+  /** Installs the mutators into the instrumenter of each core that may run this process, and resolves to them. */
+  readonly install: (
+    options: MuirMoiraMutatorsBabelInstallOptions<TTypes>,
+    resolve?: () => Promise<
+      readonly MuirMoiraMutatorsBabelInstrumenter<TTypes>[]
+    >,
+    warn?: (message: string) => void,
+  ) => Promise<readonly MuirMoiraMutatorsBabelMutator<string, TTypes>[]>;
 }
 
+/** The Babel model of a package whose mutators call the Babel types named in `members`. */
+export function muirMoiraMutatorsBabelModel<
+  const TMembers extends readonly (keyof typeof types)[],
+>(
+  members: TMembers,
+): MuirMoiraMutatorsBabelModel<MuirMoiraMutatorsBabelTypesOf<TMembers>> {
+  type TTypes = MuirMoiraMutatorsBabelTypesOf<TMembers>;
+
+  function assertTypes(
+    value: unknown,
+    missing: (name: string) => Error,
+  ): asserts value is TTypes {
+    const absent = members.filter(
+      (member) => typeof muirMoiraMutatorsFieldOf(value, member) !== 'function',
+    );
+
+    if (absent.length > 0) {
+      throw missing(`Babel types with ${absent.join(', ')}`);
+    }
+  }
+
+  function resolveInstrumenter(
+    packageName: string,
+    corePackage: string = muirMoiraMutatorsCorePackageJsons()[0],
+  ): Promise<MuirMoiraMutatorsBabelInstrumenter<TTypes>> {
+    return muirMoiraMutatorsResolveInstrumenter(
+      packageName,
+      assertTypes,
+      corePackage,
+    );
+  }
+
+  return {
+    assertTypes,
+    resolveInstrumenter,
+    install: (
+      options,
+      resolve = () =>
+        muirMoiraMutatorsResolveEachCore((corePackage) =>
+          resolveInstrumenter(options.packageName, corePackage),
+        ),
+      warn = console.warn,
+    ) =>
+      muirMoiraMutatorsInstall({
+        ...options,
+        resolve,
+        toListed: (mutator, { types }) =>
+          muirMoiraMutatorsToStrykerMutator(mutator, types),
+        warn,
+      }),
+  };
+}
+
+const builtIn: MuirMoiraMutatorsBabelModel<MuirMoiraMutatorsBabelTypes> =
+  muirMoiraMutatorsBabelModel(muirMoiraMutatorsBabelBuilders);
+
+/** The check of {@link muirMoiraMutatorsBabelBuilders}, the members proteus-js, -node and -node-test call. */
+export const muirMoiraMutatorsAssertBabelTypes: MuirMoiraMutatorsAssertTypes<MuirMoiraMutatorsBabelTypes> =
+  builtIn.assertTypes;
+
+export const muirMoiraMutatorsResolveBabelInstrumenter =
+  builtIn.resolveInstrumenter;
+
+export const muirMoiraMutatorsInstallBabelMutators = builtIn.install;
+
 /** Yields nothing where Stryker's instrumenter allows no statement, such as a Vue template's expression. */
-export function muirMoiraMutatorsToStrykerMutator(
-  mutator: MuirMoiraMutatorsBabelMutator,
-  t: MuirMoiraMutatorsBabelTypes,
+export function muirMoiraMutatorsToStrykerMutator<TTypes>(
+  mutator: MuirMoiraMutatorsBabelMutator<string, TTypes>,
+  t: TTypes,
 ): MuirMoiraMutatorsStrykerMutator {
   return {
     name: mutator.name,

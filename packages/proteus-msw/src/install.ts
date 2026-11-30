@@ -1,10 +1,7 @@
-import type { NodePath } from '@babel/core';
 import {
-  muirMoiraMutatorsCorePackageJsons,
-  muirMoiraMutatorsFieldOf,
-  muirMoiraMutatorsInstall,
-  muirMoiraMutatorsResolveInstrumenter,
-  type MuirMoiraMutatorsInstrumenter as CoreInstrumenter,
+  muirMoiraMutatorsBabelModel,
+  type MuirMoiraMutatorsBabelInstrumenter,
+  type MuirMoiraMutatorsBabelModel,
   type MuirMoiraMutatorsMutatorSets,
 } from '@muirjs/moira-mutators';
 
@@ -15,30 +12,16 @@ import {
 } from './mutator.ts';
 import { muirProteusMswPackageName } from './package-name.ts';
 
+const babel: MuirMoiraMutatorsBabelModel<MuirProteusMswBabelTypes> =
+  muirMoiraMutatorsBabelModel(muirProteusMswBabelTypeMembers);
+
 export type MuirProteusMswInstrumenter =
-  CoreInstrumenter<MuirProteusMswBabelTypes>;
+  MuirMoiraMutatorsBabelInstrumenter<MuirProteusMswBabelTypes>;
 
 export function muirProteusMswResolveFromCore(
-  corePackage: string = muirMoiraMutatorsCorePackageJsons()[0],
+  corePackage?: string,
 ): Promise<MuirProteusMswInstrumenter> {
-  return muirMoiraMutatorsResolveInstrumenter(
-    muirProteusMswPackageName,
-    assertBabelTypes,
-    corePackage,
-  );
-}
-
-function assertBabelTypes(
-  value: unknown,
-  missing: (name: string) => Error,
-): asserts value is MuirProteusMswBabelTypes {
-  const absent = muirProteusMswBabelTypeMembers.filter(
-    (member) => typeof muirMoiraMutatorsFieldOf(value, member) !== 'function',
-  );
-
-  if (absent.length > 0) {
-    throw missing(`Babel types with ${absent.join(', ')}`);
-  }
+  return babel.resolveInstrumenter(muirProteusMswPackageName, corePackage);
 }
 
 export async function muirProteusMswInstall(
@@ -48,18 +31,16 @@ export async function muirProteusMswInstall(
   warn: (message: string) => void = console.warn,
   info: (message: string) => void = console.info,
 ): Promise<void> {
-  const mutators = await muirMoiraMutatorsInstall({
-    packageName: muirProteusMswPackageName,
-    installName: 'muirProteusMswMutators',
-    sets,
-    options,
+  const mutators = await babel.install(
+    {
+      packageName: muirProteusMswPackageName,
+      installName: 'muirProteusMswMutators',
+      sets,
+      options,
+    },
     resolve,
-    toListed: ({ name, mutate }, { types }) => ({
-      name,
-      mutate: (path: NodePath) => mutate(path, types),
-    }),
     warn,
-  });
+  );
 
   info(startLine(sets, mutators));
 }

@@ -20,6 +20,12 @@ import {
 
 const silent = (): undefined => undefined;
 
+function isIterable(value: unknown): value is Iterable<unknown> {
+  return (
+    typeof value === 'object' && value !== null && Symbol.iterator in value
+  );
+}
+
 describe('assertBabelTypes', () => {
   const missing = (name: string) => new Error(`no ${name}`);
 
@@ -202,10 +208,14 @@ describe('install', () => {
       silent,
       silent,
     );
-    Reflect.apply(defined(instrumenter.allMutators[0]).mutate, undefined, [
-      'path',
-    ]);
+    const mutants: unknown = Reflect.apply(
+      defined(instrumenter.allMutators[0]).mutate,
+      undefined,
+      ['path', { isExpressionContext: false }],
+    );
 
+    assert.ok(isIterable(mutants));
+    assert.deepEqual([...mutants], []);
     assert.deepEqual(calls, [['path', instrumenter.types]]);
   });
 

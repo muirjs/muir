@@ -20,9 +20,13 @@ and checks that the patch took effect.
   their names, optionally removes the 17 built-ins, registers the mutators in each instrumenter, applies a package's
   own patch, self-checks each instrumenter, and warns once for each instrumenter version other than the tested one.
   When a step throws, every list and patched object is put back as it was.
+- `muirMoiraMutatorsBabelModel`: for a list of the Babel type members a package's Babel mutators call, the check of
+  the instrumenter's Babel types, the instrumenter lookup and the install. proteus-msw, proteus-storybook and
+  proteus-storybook-test use it.
 - `muirMoiraMutatorsInstallBabelMutators`, `muirMoiraMutatorsResolveBabelInstrumenter`,
-  `muirMoiraMutatorsToStrykerMutator`, `muirMoiraMutatorsAssertBabelTypes`, `muirMoiraMutatorsBabelBuilders`: the
-  install for mutators written as Babel mutators, which the Node mutator packages use.
+  `muirMoiraMutatorsAssertBabelTypes`, `muirMoiraMutatorsBabelBuilders`: the model for the members in
+  `muirMoiraMutatorsBabelBuilders`, which the Node mutator packages use. `muirMoiraMutatorsToStrykerMutator`: the
+  Stryker mutator a Babel mutator becomes.
 - `muirMoiraMutatorsCorePackageJsons`, `muirMoiraMutatorsResolveEachCore`, `muirMoiraMutatorsResolveInstrumenter`,
   `muirMoiraMutatorsCoreInstrument`: find each copy of `@stryker-mutator/core` that may run the process, and load
   the instrumenter it uses. `muirMoiraMutatorsCoreInstrument` takes an optional Stryker `Logger` as its third

@@ -16,13 +16,16 @@ export {
 export {
   muirMoiraMutatorsAssertBabelTypes,
   muirMoiraMutatorsBabelBuilders,
+  muirMoiraMutatorsBabelModel,
   muirMoiraMutatorsInstallBabelMutators,
   muirMoiraMutatorsResolveBabelInstrumenter,
   muirMoiraMutatorsToStrykerMutator,
   type MuirMoiraMutatorsBabelInstallOptions,
   type MuirMoiraMutatorsBabelInstrumenter,
+  type MuirMoiraMutatorsBabelModel,
   type MuirMoiraMutatorsBabelMutator,
   type MuirMoiraMutatorsBabelTypes,
+  type MuirMoiraMutatorsBabelTypesOf,
   type MuirMoiraMutatorsStrykerMutator,
 } from './babel-mutator.ts';
 export {
