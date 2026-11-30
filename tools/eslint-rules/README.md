@@ -14,7 +14,8 @@ Rules, which `eslint.config.mjs` turns on:
 Checks, run as its tests:
 
 - `stryker-configs.test.ts`: every Stryker config in the workspace fails below a score of 100, mutates only its
-  listed files and writes its reports by name, and every job of `ci.yml` stops within 15 minutes.
+  listed files and writes its reports by name, and every job of `ci.yml` stops within 15 minutes, except the mutation
+  job, which stops within 30.
 - `mutation-matrix.test.ts`: the CI mutation matrix runs every Stryker config, the shards of a config mutate each of
   its files once, and each line-range cut falls between two top-level statements.
 - `eslint-config.test.ts`: the guards in `eslint.config.mjs` against `.only`, against disabling the type-safety rules,

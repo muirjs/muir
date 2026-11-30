@@ -103,8 +103,9 @@ jobs:
     name: Mutation testing (${{ matrix.project }}:mutate-${{ matrix.config }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }})
     needs: plan
     runs-on: ubuntu-latest
-    # Sized for a full run, which main does on every push.
-    timeout-minutes: 15
+    # Sized for a full run, which main does on every push. The mutation rows outnumber the 20 jobs a public repository
+    # runs at once, so the run's wall-clock time follows their total runner time, not its longest row.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       # Stryker's incremental mode sees changes to the files a config mutates and to the test files; every other input
@@ -112,7 +113,8 @@ jobs:
       # the rest, so a new file lands in it. A `file.ts:start-end` entry takes the lines of a file from start to end; a
       # file's ranges are cut between two statements, as Stryker mutates a node only inside one range, and its last
       # range ends far past the file's end, so new lines land in it. Size a shard so that the slowest of three
-      # `mutation.yml` runs of it takes at most 12 minutes, under the 15-minute timeout.
+      # `mutation.yml` runs of it takes at most 20 minutes, under the 30-minute timeout: each row spends about 90 seconds
+      # on setup, so a smaller shard adds runner time without shortening the run.
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       RUN: ${{ matrix.project }}.${{ matrix.config }}${{ matrix.shard && format('.{0}', matrix.shard) || '' }}

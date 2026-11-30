@@ -25,8 +25,9 @@ const ignorePatterns = (file: string): string[] => [
     : ['/e2e/fixtures/*/**', '!/e2e/fixtures/*/package.json']),
 ];
 
-// The minutes a CI job may take; a job that grows past them fails, which calls for new shards.
+// The minutes a CI job may take; a job that grows past them fails. ci.yml says why the mutation job gets more.
 const jobMinutes = 15;
+const mutationJobMinutes = 30;
 
 async function loadConfig(file: string): Promise<Record<string, unknown>> {
   const module: unknown = await import(
@@ -85,18 +86,27 @@ describe('Stryker configs', () => {
 });
 
 describe('CI job time', () => {
-  it(`stops every job of ci.yml after at most ${jobMinutes} minutes`, () => {
+  it(`stops the mutation job of ci.yml after ${mutationJobMinutes} minutes and every other job after at most ${jobMinutes}`, () => {
     const workflow: unknown = parse(
       readFileSync(join(workspaceRoot, '.github/workflows/ci.yml'), 'utf8'),
     );
     const jobs = muirIsRecord(workflow) ? workflow['jobs'] : undefined;
     assert.ok(muirIsRecord(jobs), 'ci.yml has no jobs');
 
+    assert.equal(
+      muirIsRecord(jobs['mutation'])
+        ? jobs['mutation']['timeout-minutes']
+        : undefined,
+      mutationJobMinutes,
+    );
     assert.deepEqual(
-      Object.entries(jobs).filter(([, job]) => {
+      Object.entries(jobs).filter(([name, job]) => {
         const timeout = muirIsRecord(job) ? job['timeout-minutes'] : undefined;
 
-        return typeof timeout !== 'number' || timeout > jobMinutes;
+        return (
+          name !== 'mutation' &&
+          (typeof timeout !== 'number' || timeout > jobMinutes)
+        );
       }),
       [],
     );
