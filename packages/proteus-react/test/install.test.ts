@@ -5,7 +5,10 @@ import { join } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
 
 import { types } from '@babel/core';
-import { muirMoiraMutatorsTestedVersion } from '@muirjs/moira-mutators';
+import {
+  muirMoiraMutatorsTestedVersion,
+  type MuirMoiraMutatorsStrykerMutator,
+} from '@muirjs/moira-mutators';
 import {
   muirTempRoot,
   muirWriteTree,
@@ -20,7 +23,6 @@ import {
 } from '../src/install.ts';
 import {
   muirProteusReactBabelTypeMembers,
-  type MuirProteusReactNodeMutatorLike,
   type MuirProteusReactMutator,
 } from '../src/mutator.ts';
 import type { MuirProteusReactMutantPlacerLike } from '../src/placer.ts';
@@ -46,7 +48,7 @@ function setup({
   readonly silent?: readonly string[];
   readonly version?: string;
 } = {}) {
-  const allMutators: MuirProteusReactNodeMutatorLike[] = strykerMutators.map(
+  const allMutators: MuirMoiraMutatorsStrykerMutator[] = strykerMutators.map(
     (name) => ({
       name,
       mutate: () => [],

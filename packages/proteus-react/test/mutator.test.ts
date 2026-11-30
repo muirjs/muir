@@ -48,7 +48,7 @@ function sitesSkipSees(
   traverse(file, {
     enter(path) {
       assert.deepEqual(
-        [...mutator.mutate(path, { isExpressionContext: true })],
+        [...mutator.mutate(path, { isExpressionContext: false })],
         [],
       );
     },
@@ -116,7 +116,7 @@ describe('toNodeMutator', () => {
     traverse(element, {
       noScope: true,
       enter(path) {
-        yielded.push(...mutator.mutate(path, { isExpressionContext: true }));
+        yielded.push(...mutator.mutate(path, { isExpressionContext: false }));
       },
     });
 

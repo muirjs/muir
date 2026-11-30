@@ -1,4 +1,9 @@
 import type { NodePath, types } from '@babel/core';
+import {
+  muirMoiraMutatorsToStrykerMutator,
+  type MuirMoiraMutatorsBabelMutator,
+  type MuirMoiraMutatorsStrykerMutator,
+} from '@muirjs/moira-mutators';
 
 // `as const` though Stryker leaves it unmutated (https://github.com/stryker-mutator/stryker-js/issues/6208): the compiler rejects a call to a member it lacks.
 export const muirProteusReactBabelTypeMembers = [
@@ -108,24 +113,29 @@ type Replacement = NonNullable<
   MuirProteusReactAttributeRule['on'][keyof MuirProteusReactAttributeRule['on']]
 >;
 
-export interface MuirProteusReactNodeMutatorLike {
-  readonly name: string;
-  mutate(
-    path: NodePath,
-    context: { readonly isExpressionContext: boolean },
-  ): Iterable<types.Node>;
-}
-
+/** Stryker's mutator for a rule table, through the adapter every Babel mutator uses. */
 export function muirProteusReactToNodeMutator(
   mutator: MuirProteusReactMutator,
   t: MuirProteusReactBabelTypes,
-): MuirProteusReactNodeMutatorLike {
+): MuirMoiraMutatorsStrykerMutator {
+  return muirMoiraMutatorsToStrykerMutator(toBabelMutator(mutator), t);
+}
+
+function toBabelMutator({
+  name,
+  sample,
+  rules,
+}: MuirProteusReactMutator): MuirMoiraMutatorsBabelMutator<
+  string,
+  MuirProteusReactBabelTypes
+> {
   return {
-    name: mutator.name,
-    *mutate(path) {
+    name,
+    sample,
+    *mutate(path, t) {
       const site = attributeSite(path, t);
 
-      for (const rule of mutator.rules) {
+      for (const rule of rules) {
         switch (rule.kind) {
           case 'node': {
             yield* rule.mutate(path, t);

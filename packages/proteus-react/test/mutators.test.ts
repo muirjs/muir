@@ -38,7 +38,7 @@ function elementRoleMutants(
     enter(path) {
       const node = path.isJSXAttribute() ? path.parentPath.parent : path.node;
       found.push(
-        ...[...mutator.mutate(path, { isExpressionContext: true })].map(
+        ...[...mutator.mutate(path, { isExpressionContext: false })].map(
           (replacement) => `${show(node)} -> ${show(replacement)}`,
         ),
       );
