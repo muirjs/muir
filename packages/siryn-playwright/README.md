@@ -27,6 +27,13 @@ Install the runner next to StrykerJS and Playwright:
 npm install -D @muirjs/siryn-playwright @stryker-mutator/core @playwright/test
 ```
 
+StrykerJS's initializer, `npm init stryker`, lists this runner as `@muirjs/siryn`, and lists
+`@muirjs/siryn-node-test` under the same name: StrykerJS 10.1.1 cuts a package name at its first `-`. Whichever
+of the two you pick, the initializer installs the first package of that name, which can be the node:test runner.
+If you use the initializer, check which package it installed and which `testRunner` it wrote. When it is
+`@muirjs/siryn-node-test`, install `@muirjs/siryn-playwright` by name with the command above and set the config
+below by hand.
+
 Then select it in a Stryker config file, here `stryker.config.ts`:
 
 ```ts
@@ -59,6 +66,15 @@ replaces that list, so a checker such as `@stryker-mutator/typescript-checker` n
 list names it too. Stryker finds its default plugins next to its own install, which under pnpm or Yarn
 Plug'n'Play holds only Stryker's own dependencies. So with either, also name the checker in
 `appendPlugins`. With Yarn Plug'n'Play, run `yarn stryker run` instead of `npx stryker run`.
+
+The config above mutates `.tsx` files. In a TypeScript project, add the TypeScript checker, so that Stryker
+reports a mutant that does not compile as a compile error instead of running it and counting it in the score:
+
+```sh
+npm install -D @stryker-mutator/typescript-checker
+```
+
+Then add `checkers: ['typescript']` to the config.
 
 Each Stryker test runner process starts the Playwright `webServer` itself. Without `concurrency`, Stryker
 starts one process per CPU core, less one on a machine with more than 4 cores, and with a fixed port in
@@ -583,6 +599,9 @@ change:
   line below its `test(` call. An edit on that line counts against the test above it, unless the edit
   changes the title.
 - Fixtures, page objects and other modules that the specs import.
+- A change to a test so that it kills a static mutant, one reached outside any test, as
+  [Configure Stryker](#configure-stryker) describes. Stryker records no covering tests for a static mutant, so
+  it never sees the change ([stryker-js#6119](https://github.com/stryker-mutator/stryker-js/issues/6119)).
 - The Playwright config, its `webServer` included.
 - This runner, Playwright, Stryker, and the Stryker options. The JSX mutators too, unless the change alters
   a mutant's replacement text.
@@ -610,7 +629,8 @@ job succeeds, so a run that fails `thresholds.break` leaves the older file in th
 
 The hash does not cover the hooks and top-level functions in the spec files, or the application files outside `mutate`.
 Add them to the hash if a full run after each such edit costs less than a result that is wrong and goes
-unnoticed.
+unnoticed. No hash covers a test that now kills a static mutant, so pass `--force` on the default branch, so
+that each push there runs every mutant and stores fresh results.
 
 ## What the runner changes in the Playwright config
 
@@ -697,12 +717,16 @@ run sets.
   for the test that sent that request, on every tick, also while later tests run. So Stryker runs only
   that test for a mutant that only such a timer reaches. Dev servers that load route modules at their
   first request, such as Vite's server rendering and Next.js in dev mode, load modules this way.
-- The `webServer` restarts only for the runs that
-  [Isolate server-side mutants](#isolate-server-side-mutants) names, and a restart keeps what the server
-  wrote to its backend, such as a database file. So what one run writes is still there in the next. A
-  suite that needs a fresh backend can report a mutant wrongly. Reset the backend in Playwright global
-  setup, which runs again at each restart, or in a `beforeEach`, and give each process its own store
-  from `STRYKER_MUTATOR_WORKER`.
+- The `webServer` and Playwright global setup run once when a Stryker test runner process starts, not
+  before each mutant run. They run again only at the restarts that
+  [Isolate server-side mutants](#isolate-server-side-mutants) names, which need `webServer.mutate` on, and
+  a restart keeps what the server wrote to its backend, such as a database file. So what one run writes,
+  in the server's memory or in its backend, is still there in the next, the dry run's writes included. A
+  test that signs up user `alice` passes in the dry run, then fails in each later run of the same
+  process that runs it, because `alice` exists, and kills a mutant that is not at fault. Write tests that leave the server's state as they
+  found it, or that use data unique to each run, such as a user name with a random part. A reset in
+  global setup runs only at those starts, so reset the backend in a `beforeEach` instead, and give each
+  process its own store from `STRYKER_MUTATOR_WORKER`.
 - A request to the `webServer` without the test id header counts for every test that ran when it arrived.
   When no test ran then, it counts as reached outside any test, so Stryker runs every test for its
   mutants. Such requests include every request global setup sends, such as Playwright's check that the
