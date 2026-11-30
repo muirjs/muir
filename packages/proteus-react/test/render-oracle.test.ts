@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { after, before, describe, it } from 'node:test';
+import { describe, it, type TestContext } from 'node:test';
 
 import ts from 'typescript';
 
@@ -60,13 +60,16 @@ const reactDirs = [
     .map(({ name }) => join(versionsDir, name)),
   join(import.meta.dirname, '..'),
 ];
-const transforms = [
+const transforms: readonly (readonly [string, ts.JsxEmit])[] = [
   ['classic', ts.JsxEmit.React],
   ['automatic', ts.JsxEmit.ReactJSX],
-] as const;
+];
 
-let mutants: readonly InstrumentedMutant[];
-const builds = new Map<string, Builds>();
+/** The sample's mutants, and its builds by JSX transform. */
+interface Sample {
+  readonly mutants: readonly InstrumentedMutant[];
+  readonly builds: ReadonlyMap<string, Builds>;
+}
 
 // The build gets a runtime namespace and an active-mutant variable of its own, so that it never reads or counts the
 // mutants of a Stryker run of this package in the same process.
@@ -102,7 +105,9 @@ function withReplacement({ location, replacement }: InstrumentedMutant) {
   return source.slice(0, start) + replacement + source.slice(end);
 }
 
-before(async () => {
+// The install and the instrumentation run once, in the first test, and every test awaits them, so that an error there
+// fails every test instead of the file.
+async function instrumentSample(): Promise<Sample> {
   const instrumenter = await installInto(
     await muirProteusReactResolveFromCore(),
   );
@@ -110,21 +115,31 @@ before(async () => {
     { name: samplePath, content: source },
   ]);
   const instrumented = isolated(defined(result.files[0]).content);
-  mutants = result.mutants;
+  const { mutants } = result;
 
-  for (const [transform, jsx] of transforms) {
-    builds.set(transform, {
-      original: transpile(source, jsx),
-      instrumented: transpile(instrumented, jsx),
-      applied: new Map(
-        mutants.map((mutant) => [
-          mutant.id,
-          transpile(withReplacement(mutant), jsx),
-        ]),
-      ),
-    });
-  }
-});
+  return {
+    mutants,
+    builds: new Map(
+      transforms.map(([transform, jsx]): readonly [string, Builds] => [
+        transform,
+        {
+          original: transpile(source, jsx),
+          instrumented: transpile(instrumented, jsx),
+          applied: new Map(
+            mutants.map((mutant) => [
+              mutant.id,
+              transpile(withReplacement(mutant), jsx),
+            ]),
+          ),
+        },
+      ]),
+    ),
+  };
+}
+
+// Instrumented while the file loads, outside every test, so Stryker runs every test for a mutant it reaches.
+const sample = await instrumentSample();
+const instrumentedSample = (): Promise<Sample> => Promise.resolve(sample);
 
 function versionIn(dir: string): string {
   return String(
@@ -175,7 +190,15 @@ function serialize(node: unknown): string {
     return '';
   }
 
-  if (typeof node !== 'object') {
+  if (typeof node === 'function' || typeof node === 'symbol') {
+    return JSON.stringify(node.toString());
+  }
+
+  if (
+    typeof node === 'string' ||
+    typeof node === 'number' ||
+    typeof node === 'bigint'
+  ) {
     return JSON.stringify(String(node));
   }
 
@@ -262,66 +285,67 @@ const label = ({
 }: InstrumentedMutant): string =>
   `${id} ${mutatorName} L${location.start.line + 1}: ${replacement.replace(/\s+/g, ' ').slice(0, 60)}`;
 
-const jsxMutants = () =>
+const jsxMutants = (mutants: readonly InstrumentedMutant[]) =>
   mutants.filter(({ mutatorName }) => ours.has(mutatorName));
+
+/** The oracle for one React version and JSX transform, loaded into an output folder that is removed when `t` ends. */
+async function oracle(t: TestContext, dir: string, transform: string) {
+  const { mutants, builds } = await instrumentedSample();
+  const { applied, ...sampleBuilds } = defined(builds.get(transform));
+
+  mkdirSync(join(dir, 'tmp'), { recursive: true });
+  const outDir = mkdtempSync(join(dir, 'tmp', 'render-oracle-'));
+  t.after(() => {
+    rmSync(outDir, { recursive: true, force: true });
+  });
+  const react = reactIn(outDir);
+  const original = renderAll(react, react.load(sampleBuilds.original));
+  const build = react.load(sampleBuilds.instrumented);
+
+  function active(mutant: InstrumentedMutant): string {
+    namespace.activeMutant = mutant.id;
+    const actual = renderAll(react, build);
+    namespace.activeMutant = undefined;
+
+    return actual;
+  }
+
+  function mismatches(checked: readonly InstrumentedMutant[]): string[] {
+    return checked.flatMap((mutant) => {
+      const expected = renderAll(
+        react,
+        react.load(defined(applied.get(mutant.id))),
+      );
+      const actual = active(mutant);
+
+      return actual === expected
+        ? []
+        : [`${label(mutant)}\n  expected ${expected}\n  actual   ${actual}`];
+    });
+  }
+
+  return { mutants, react, original, build, active, mismatches };
+}
 
 for (const dir of reactDirs) {
   for (const [transform] of transforms) {
     describe(`render oracle on spikes/design-opus/sample.tsx, React ${versionIn(dir)}, ${transform} JSX transform`, () => {
-      let outDir: string;
-      let react: React;
-      let original: string;
-      let build: Component;
-
-      before(() => {
-        mkdirSync(join(dir, 'tmp'), { recursive: true });
-        outDir = mkdtempSync(join(dir, 'tmp', 'render-oracle-'));
-        react = reactIn(outDir);
-        original = renderAll(
-          react,
-          react.load(defined(builds.get(transform)).original),
-        );
-        build = react.load(defined(builds.get(transform)).instrumented);
-      });
-      after(() => rmSync(outDir, { recursive: true, force: true }));
-
-      function active(mutant: InstrumentedMutant): string {
-        namespace.activeMutant = mutant.id;
-        const actual = renderAll(react, build);
-        namespace.activeMutant = undefined;
-
-        return actual;
-      }
-
-      function mismatches(checked: readonly InstrumentedMutant[]): string[] {
-        const { applied } = defined(builds.get(transform));
-
-        return checked.flatMap((mutant) => {
-          const expected = renderAll(
-            react,
-            react.load(defined(applied.get(mutant.id))),
-          );
-          const actual = active(mutant);
-
-          return actual === expected
-            ? []
-            : [
-                `${label(mutant)}\n  expected ${expected}\n  actual   ${actual}`,
-              ];
-        });
-      }
-
-      it('renders the instrumented build with no active mutant like the original, in both prop scenarios', () => {
+      it('renders the instrumented build with no active mutant like the original, in both prop scenarios', async (t) => {
+        const { react, build, original } = await oracle(t, dir, transform);
         namespace.activeMutant = undefined;
 
         assert.equal(renderAll(react, build), original);
       });
 
-      it('renders each JSX mutant like its hand-applied replacement, in both prop scenarios', () => {
-        assert.deepEqual(mismatches(jsxMutants()), []);
+      it('renders each JSX mutant like its hand-applied replacement, in both prop scenarios', async (t) => {
+        const { mutants, mismatches } = await oracle(t, dir, transform);
+
+        assert.deepEqual(mismatches(jsxMutants(mutants)), []);
       });
 
-      it('renders each built-in mutant like its hand-applied replacement, in both prop scenarios', () => {
+      it('renders each built-in mutant like its hand-applied replacement, in both prop scenarios', async (t) => {
+        const { mutants, mismatches } = await oracle(t, dir, transform);
+
         assert.deepEqual(
           mismatches(
             mutants.filter(({ mutatorName }) => !ours.has(mutatorName)),
@@ -330,9 +354,11 @@ for (const dir of reactDirs) {
         );
       });
 
-      it('renders each JSX mutant unlike the original in a prop scenario', () => {
+      it('renders each JSX mutant unlike the original in a prop scenario', async (t) => {
+        const { mutants, active, original } = await oracle(t, dir, transform);
+
         assert.deepEqual(
-          jsxMutants()
+          jsxMutants(mutants)
             .filter((mutant) => active(mutant) === original)
             .map(label),
           [],
@@ -343,7 +369,9 @@ for (const dir of reactDirs) {
 }
 
 describe('render oracle on spikes/design-opus/sample.tsx', () => {
-  it('gives at least one mutant of every mutator in the table', () => {
+  it('gives at least one mutant of every mutator in the table', async () => {
+    const { mutants } = await instrumentedSample();
+
     assert.deepEqual(
       new Set(
         mutants

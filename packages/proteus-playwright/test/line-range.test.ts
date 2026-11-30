@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import { muirMoiraMutatorsFieldOf } from '@muirjs/moira-mutators';
 
@@ -19,7 +19,7 @@ const source = [
   '',
 ].join('\n');
 
-test('the Locator mutators swap values inside a line range of the file', async () => {
+it('the Locator mutators swap values inside a line range of the file', async () => {
   const instrumenter = await muirProteusPlaywrightResolveFromCore();
 
   await muirProteusPlaywrightMutators();

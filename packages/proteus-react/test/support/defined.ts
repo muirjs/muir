@@ -1,7 +1,7 @@
-import assert from 'node:assert/strict';
-
 export function defined<T>(value: T | undefined): T {
-  assert.ok(value !== undefined);
+  if (value === undefined) {
+    throw new Error('Expected a value, got undefined');
+  }
 
   return value;
 }

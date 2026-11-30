@@ -4,11 +4,15 @@ import type {
   MuirMoiraMutatorsBabelTypesOf,
 } from '@muirjs/moira-mutators';
 
-// `as const` though Stryker leaves it unmutated (https://github.com/stryker-mutator/stryker-js/issues/6208): the compiler rejects a call to a member it lacks.
-export const muirProteusStorybookBabelTypeMembers = [
-  'cloneNode',
-  'objectExpression',
-] as const satisfies readonly (keyof typeof types)[];
+// Each key names its own member, so the compiler rejects a call to a member the table lacks.
+const babelTypeMemberTable = Object.freeze({
+  cloneNode: 'cloneNode',
+  objectExpression: 'objectExpression',
+} satisfies { readonly [TMember in keyof typeof types]?: TMember });
+
+export const muirProteusStorybookBabelTypeMembers = Object.freeze(
+  Object.values(babelTypeMemberTable),
+);
 
 export type MuirProteusStorybookBabelTypes = MuirMoiraMutatorsBabelTypesOf<
   typeof muirProteusStorybookBabelTypeMembers

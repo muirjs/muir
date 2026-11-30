@@ -29,43 +29,55 @@ describe('assertBabelTypes', () => {
   const missing = (name: string) => new Error(`no ${name}`);
 
   it("accepts Babel's types", () => {
-    assert.doesNotThrow(() =>
-      muirProteusPlaywrightAssertBabelTypes(types, missing),
-    );
+    const named: string[] = [];
+
+    muirProteusPlaywrightAssertBabelTypes(types, (name) => {
+      named.push(name);
+
+      return missing(name);
+    });
+
+    assert.deepEqual(named, []);
   });
 
   it('names the members an object lacks, through the missing-member error', () => {
     assert.throws(
-      () =>
+      () => {
         muirProteusPlaywrightAssertBabelTypes(
           { ...types, emptyStatement: 1 },
           missing,
-        ),
+        );
+      },
       { message: 'no Babel types with emptyStatement' },
     );
   });
 
   it('lists every member an object lacks, comma-separated', () => {
     assert.throws(
-      () =>
+      () => {
         muirProteusPlaywrightAssertBabelTypes(
           { ...types, emptyStatement: 1, identifier: undefined },
           missing,
-        ),
+        );
+      },
       { message: 'no Babel types with emptyStatement, identifier' },
     );
   });
 
   it('names every member for a value that is no object, through the missing-member error', () => {
-    for (const value of [undefined, null, 'types']) {
-      assert.throws(
-        () => muirProteusPlaywrightAssertBabelTypes(value, missing),
-        {
-          message:
-            'no Babel types with arrayExpression, booleanLiteral, callExpression, cloneNode, emptyStatement, identifier, isNode, memberExpression, numericLiteral, objectExpression, stringLiteral',
-        },
-      );
-    }
+    const messages = [undefined, null, 'types'].map((value) => {
+      try {
+        muirProteusPlaywrightAssertBabelTypes(value, missing);
+      } catch (error) {
+        return error instanceof Error ? error.message : error;
+      }
+
+      return 'accepted';
+    });
+    const expected =
+      'no Babel types with arrayExpression, booleanLiteral, callExpression, cloneNode, emptyStatement, identifier, isNode, memberExpression, numericLiteral, objectExpression, stringLiteral';
+
+    assert.deepEqual(messages, [expected, expected, expected]);
   });
 });
 
@@ -84,7 +96,7 @@ async function installedMutate(warn: (message: string) => void) {
   await muirProteusPlaywrightInstall(
     sets(['MuirProteusPlaywrightOne', 'MuirProteusPlaywrightTwo']),
     undefined,
-    async () => [instrumenter],
+    () => Promise.resolve([instrumenter]),
     warn,
     () => undefined,
   );
@@ -130,14 +142,16 @@ describe('the warning for a file that is not Playwright test code', () => {
     );
   });
 
-  for (const [title, path] of [
+  const silentPaths: readonly (readonly [string, unknown])[] = [
     [
       'a node that is no Program',
       programPath('plain-node.ts', { type: 'Identifier' }),
     ],
     ['a path with no hub', { node: emptyProgram }],
     ['a file name that is no string', programPath(42)],
-  ]) {
+  ];
+
+  for (const [title, path] of silentPaths) {
     it(`stays silent for ${title}`, async () => {
       const warnings: string[] = [];
       const mutate = await installedMutate((message) => warnings.push(message));
@@ -196,7 +210,7 @@ describe('install', () => {
     await muirProteusPlaywrightInstall(
       sets(['MuirProteusPlaywrightOne', 'MuirProteusPlaywrightTwo']),
       undefined,
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       () => undefined,
       () => undefined,
     );
@@ -227,7 +241,7 @@ describe('install', () => {
     await muirProteusPlaywrightInstall(
       { defaults: [echo], optIn: [], experimental: [] },
       undefined,
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       () => undefined,
       () => undefined,
     );
@@ -255,7 +269,7 @@ describe('install', () => {
       muirProteusPlaywrightInstall(
         sets(['MuirProteusPlaywrightOne', 'MuirProteusPlaywrightTwo']),
         undefined,
-        async () => [instrumenter],
+        () => Promise.resolve([instrumenter]),
         () => undefined,
         () => undefined,
       ),
@@ -282,7 +296,7 @@ describe('install', () => {
       muirProteusPlaywrightInstall(
         sets(mutatorNames),
         undefined,
-        async () => [instrumenter],
+        () => Promise.resolve([instrumenter]),
         () => undefined,
         () => undefined,
       );
@@ -305,7 +319,7 @@ describe('install', () => {
     await muirProteusPlaywrightInstall(
       sets(['MuirProteusPlaywrightOne', 'MuirProteusPlaywrightTwo']),
       undefined,
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       () => undefined,
       (message) => lines.push(message),
     );
@@ -327,7 +341,7 @@ describe('install', () => {
         ['MuirProteusPlaywrightFour'],
       ),
       { MuirProteusPlaywrightThree: true, experimental: true },
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       () => undefined,
       (message) => lines.push(message),
     );
@@ -338,10 +352,15 @@ describe('install', () => {
     ]);
   });
 
-  for (const [title, options] of [
+  const failingChecks: readonly (readonly [
+    string,
+    Parameters<typeof fakeInstrumenter>[0],
+  ])[] = [
     ['the self-check', { silent: ['MuirProteusPlaywrightOne'] }],
     ['the check that the built-ins are gone', { leaking: ['Regex'] }],
-  ] as const) {
+  ];
+
+  for (const [title, options] of failingChecks) {
     it(`leaves the list as it was when ${title} throws`, async () => {
       const { instrumenter, names } = fakeInstrumenter(options);
       const list = instrumenter.allMutators;
@@ -350,10 +369,11 @@ describe('install', () => {
         muirProteusPlaywrightInstall(
           sets(['MuirProteusPlaywrightOne']),
           undefined,
-          async () => [instrumenter],
+          () => Promise.resolve([instrumenter]),
           () => undefined,
           () => undefined,
         ),
+        Error,
       );
 
       assert.deepEqual(names(), muirMoiraMutatorsBuiltInNames);
@@ -371,7 +391,7 @@ describe('install', () => {
       muirProteusPlaywrightInstall(
         sets(['MuirProteusPlaywrightOne']),
         undefined,
-        async () => [instrumenter],
+        () => Promise.resolve([instrumenter]),
         () => undefined,
         (message) => lines.push(message),
       ),
@@ -391,7 +411,7 @@ describe('install', () => {
     await muirProteusPlaywrightInstall(
       sets(['MuirProteusPlaywrightOne']),
       undefined,
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       (message) => warnings.push(message),
       () => undefined,
     );
@@ -411,7 +431,7 @@ describe('install', () => {
       muirProteusPlaywrightInstall(
         sets(['MuirProteusPlaywrightOne']),
         undefined,
-        async () => [instrumenter],
+        () => Promise.resolve([instrumenter]),
         () => undefined,
         () => undefined,
       ),
@@ -437,7 +457,7 @@ describe('install', () => {
           'MuirProteusPlaywrightThree',
         ]),
         undefined,
-        async () => [instrumenter],
+        () => Promise.resolve([instrumenter]),
         () => undefined,
         () => undefined,
       ),

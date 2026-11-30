@@ -1,9 +1,9 @@
 // Each case must give exactly the MuirProteusMsw mutants it lists, through the real instrumenter with the real install; the
-// built-ins' mutants are left out. The install and the instrumentation run in a before hook, so that an error there
-// fails every case instead of the file.
+// built-ins' mutants are left out. The install and the instrumentation run while the test file loads, outside every
+// case, so Stryker runs every case for a mutant they reach.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { before, test } from 'node:test';
+import { it } from 'node:test';
 
 import {
   muirMoiraMutatorsCoreInstrument,
@@ -60,21 +60,17 @@ function normalize(code: string): string {
   return code.replace(/\s+/g, ' ').trim();
 }
 
-export function runCases(cases: readonly Case[]): void {
-  let mutants: readonly Mutant[];
-
-  before(async () => {
-    await muirProteusMswMutators();
-    mutants = await mutantsOf(
-      cases.map((testCase) => ({
-        name: fileOf(testCase),
-        content: testCase.source,
-      })),
-    );
-  });
+export async function runCases(cases: readonly Case[]): Promise<void> {
+  await muirProteusMswMutators();
+  const mutants = await mutantsOf(
+    cases.map((testCase) => ({
+      name: fileOf(testCase),
+      content: testCase.source,
+    })),
+  );
 
   cases.forEach((testCase) => {
-    test(`${testCase.id}: ${testCase.title}`, () => {
+    it(`${testCase.id}: ${testCase.title}`, () => {
       const actual = mutants
         .filter(
           ({ fileName, mutatorName }) =>

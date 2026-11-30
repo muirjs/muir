@@ -207,11 +207,11 @@ export function muirProteusReactMutatorsFor(roles: MuirProteusReactRoleTable) {
         {
           kind: 'node',
           *mutate(path, t) {
-            const container = path.parentPath;
-
+            // Babel types `parentPath` as never null, but a Program path has none.
             if (
-              container?.isJSXExpressionContainer() &&
-              muirProteusReactIsJsxChild(container) &&
+              !path.isProgram() &&
+              path.parentPath.isJSXExpressionContainer() &&
+              muirProteusReactIsJsxChild(path.parentPath) &&
               isRenderedValue(path.node, t)
             ) {
               yield t.nullLiteral();

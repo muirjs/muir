@@ -30,7 +30,15 @@ import { exportedFunction } from './support/exports.ts';
 import { instrumentFully } from './support/instrument-result.ts';
 
 const ownMark = Symbol.for('@muirjs/proteus-react');
-const strykerMutators = ['StringLiteral', 'BooleanLiteral'] as const;
+const strykerMutators: readonly string[] = ['StringLiteral', 'BooleanLiteral'];
+
+/** The function in `placer`'s `key` slot, read as a value to compare, never to call. */
+function slot(
+  placer: MuirProteusReactMutantPlacerLike,
+  key: 'canPlace' | 'place',
+): unknown {
+  return Reflect.get(placer, key);
+}
 
 function mutator(name: string): MuirProteusReactMutator {
   return {
@@ -67,22 +75,24 @@ function setup({
     types,
     allMutators,
     expressionPlacer: { target: expressionPlacer, original: expressionPlacer },
-    async instrument(files) {
+    instrument(files) {
       instrumented.push([...files]);
 
-      return allMutators
-        .filter(
-          (mutator) => ownMark in mutator && !silent.includes(mutator.name),
-        )
-        .map((mutator) => ({
-          fileName: `${mutator.name}.self-check.tsx`,
-          mutatorName: mutator.name,
-          replacement: '',
-          location: {
-            start: { line: 0, column: 0 },
-            end: { line: 0, column: 1 },
-          },
-        }));
+      return Promise.resolve(
+        allMutators
+          .filter(
+            (mutator) => ownMark in mutator && !silent.includes(mutator.name),
+          )
+          .map((mutator) => ({
+            fileName: `${mutator.name}.self-check.tsx`,
+            mutatorName: mutator.name,
+            replacement: '',
+            location: {
+              start: { line: 0, column: 0 },
+              end: { line: 0, column: 1 },
+            },
+          })),
+      );
     },
   };
   const run = (
@@ -91,7 +101,7 @@ function setup({
   ) =>
     muirProteusReactInstall(
       mutators,
-      async () => [target],
+      () => Promise.resolve([target]),
       (message) => warnings.push(message),
     );
   const names = () => allMutators.map(({ name }) => name);
@@ -117,12 +127,13 @@ describe('install', () => {
 
   it('wraps the expression placer and marks it', async () => {
     const { run, expressionPlacer } = setup();
-    const { canPlace, place } = expressionPlacer;
+    const canPlace = slot(expressionPlacer, 'canPlace');
+    const place = slot(expressionPlacer, 'place');
 
     await run([mutator('Alpha')]);
 
-    assert.notEqual(expressionPlacer.canPlace, canPlace);
-    assert.notEqual(expressionPlacer.place, place);
+    assert.notEqual(slot(expressionPlacer, 'canPlace'), canPlace);
+    assert.notEqual(slot(expressionPlacer, 'place'), place);
     assert.equal(ownMark in expressionPlacer, true);
   });
 
@@ -130,12 +141,13 @@ describe('install', () => {
     const { run, names, expressionPlacer } = setup();
 
     await run([mutator('Alpha'), mutator('Beta')]);
-    const { canPlace, place } = expressionPlacer;
+    const canPlace = slot(expressionPlacer, 'canPlace');
+    const place = slot(expressionPlacer, 'place');
     await run([mutator('Alpha'), mutator('Beta')]);
 
     assert.deepEqual(names(), [...strykerMutators, 'Alpha', 'Beta']);
-    assert.equal(expressionPlacer.canPlace, canPlace);
-    assert.equal(expressionPlacer.place, place);
+    assert.equal(slot(expressionPlacer, 'canPlace'), canPlace);
+    assert.equal(slot(expressionPlacer, 'place'), place);
   });
 
   it('adds only the missing mutator when a second install brings one more', async () => {
@@ -157,15 +169,15 @@ describe('install', () => {
     );
 
     await run([mutator('Alpha')]);
-    const { canPlace } = expressionPlacer;
+    const canPlace = slot(expressionPlacer, 'canPlace');
     await Reflect.apply(copyInstall, undefined, [
       [mutator('Alpha')],
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       (message: string) => warnings.push(message),
     ]);
 
     assert.deepEqual(names(), [...strykerMutators, 'Alpha']);
-    assert.equal(expressionPlacer.canPlace, canPlace);
+    assert.equal(slot(expressionPlacer, 'canPlace'), canPlace);
   });
 
   (
@@ -191,11 +203,15 @@ describe('install', () => {
         [mutator('Alpha'), mutator('ALPHA')],
         'ALPHA',
       ],
-    ] as const
+    ] satisfies readonly (readonly [
+      string,
+      readonly MuirProteusReactMutator[],
+      string,
+    ])[]
   ).forEach(([title, mutators, taken]) => {
     it(`refuses ${title}, before it changes the list or the placer`, async () => {
       const { run, names, instrumented, expressionPlacer } = setup();
-      const { canPlace } = expressionPlacer;
+      const canPlace = slot(expressionPlacer, 'canPlace');
 
       await assert.rejects(run([...mutators]), {
         message: `@muirjs/proteus-react: another mutator already has the name ${taken}.`,
@@ -203,7 +219,7 @@ describe('install', () => {
 
       assert.deepEqual(names(), strykerMutators);
       assert.deepEqual(instrumented, []);
-      assert.equal(expressionPlacer.canPlace, canPlace);
+      assert.equal(slot(expressionPlacer, 'canPlace'), canPlace);
       assert.equal(ownMark in expressionPlacer, false);
     });
   });
@@ -303,12 +319,13 @@ describe('install', () => {
 
   it('leaves the placer unwrapped and unmarked when the self-check throws', async () => {
     const { run, expressionPlacer } = setup({ silent: ['Alpha'] });
-    const { canPlace, place } = expressionPlacer;
+    const canPlace = slot(expressionPlacer, 'canPlace');
+    const place = slot(expressionPlacer, 'place');
 
     await assert.rejects(run([mutator('Alpha')]), /made no mutants of Alpha/);
 
-    assert.equal(expressionPlacer.canPlace, canPlace);
-    assert.equal(expressionPlacer.place, place);
+    assert.equal(slot(expressionPlacer, 'canPlace'), canPlace);
+    assert.equal(slot(expressionPlacer, 'place'), place);
     assert.equal(ownMark in expressionPlacer, false);
   });
 
@@ -443,22 +460,20 @@ describe('resolveFromCore against a fake instrumenter', () => {
         'export const other = {};',
       ],
       ...muirProteusReactBabelTypeMembers.map(
-        (member) =>
-          [
-            `Babel types with ${member}`,
-            babelPath,
-            babelFile(`${member}: 1`),
-          ] as const,
+        (member): readonly [string, string, string] => [
+          `Babel types with ${member}`,
+          babelPath,
+          babelFile(`${member}: 1`),
+        ],
       ),
       ...['react: null', 'react: {}', 'react: { buildChildren: 1 }'].map(
-        (react) =>
-          [
-            'Babel types with react.buildChildren',
-            babelPath,
-            babelFile(react),
-          ] as const,
+        (react): readonly [string, string, string] => [
+          'Babel types with react.buildChildren',
+          babelPath,
+          babelFile(react),
+        ],
       ),
-    ] as const
+    ] satisfies readonly (readonly [string, string, string])[]
   ).forEach(([missing, file, content]) => {
     it(`throws, naming the version and dir, when the instrumenter has no ${missing} (${content})`, async (t) => {
       const { corePackage, dir } = fakeCore(t, ['expressionMutantPlacer'], {

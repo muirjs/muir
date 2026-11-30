@@ -66,10 +66,10 @@ export function fakeInstrumenter({
     version,
     types,
     allMutators,
-    async instrument(files) {
+    instrument(files) {
       instrumented.push([...files]);
 
-      return [
+      return Promise.resolve([
         ...allMutators
           .filter(
             (listed) => ownMark in listed && !silent.includes(listed.name),
@@ -92,7 +92,7 @@ export function fakeInstrumenter({
             end: { line: 0, column: 1 },
           },
         })),
-      ];
+      ]);
     },
   };
 

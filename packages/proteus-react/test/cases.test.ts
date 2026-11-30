@@ -1,9 +1,9 @@
 // Each case must give exactly the JSX mutants it lists, through the real instrumenter with the real install
-// (support/installed.ts). The install and the instrumentation run in a before hook, so that an error there fails
-// every case instead of the file.
+// (support/installed.ts). The install and the instrumentation run once, in the first case, and every case awaits
+// them, so that an error there fails every case instead of the file.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { before, test } from 'node:test';
+import { it } from 'node:test';
 
 import { muirProteusReactResolveFromCore } from '../src/install.ts';
 import { cases, type Case } from './cases.ts';
@@ -30,17 +30,19 @@ const files = cases.map((testCase) => ({
   name: join(import.meta.dirname, 'out', `${testCase.id}.tsx`),
   content: source(testCase),
 }));
-let result: InstrumentResult;
-
-before(async () => {
+async function instrumentAll(): Promise<InstrumentResult> {
   const instrumenter = await installInto(
     await muirProteusReactResolveFromCore(),
   );
-  result = await instrumentFully(instrumenter, files);
-});
+
+  return instrumentFully(instrumenter, files);
+}
+
+// Instrumented while the file loads, outside every case, so Stryker runs every case for a mutant it reaches.
+const result = await instrumentAll();
 
 cases.forEach((testCase, index) => {
-  test(`${testCase.id}: ${testCase.title}`, () => {
+  it(`${testCase.id}: ${testCase.title}`, () => {
     const file = defined(files[index]).name;
     const actual = result.mutants
       .filter(
@@ -58,10 +60,9 @@ cases.forEach((testCase, index) => {
 
     assert.deepEqual(actual, expected, `origin ${testCase.origin}`);
 
-    if (testCase.instrumented !== undefined) {
-      const { content } = defined(result.files[index]);
+    // A case without an instrumented text checks only its mutants: every file includes ''.
+    const { content } = defined(result.files[index]);
 
-      assert.ok(content.includes(testCase.instrumented), content);
-    }
+    assert.ok(content.includes(testCase.instrumented ?? ''), content);
   });
 });

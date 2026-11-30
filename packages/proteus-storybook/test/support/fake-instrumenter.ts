@@ -54,18 +54,22 @@ export function fakeInstrumenter({
     version,
     types,
     allMutators,
-    async instrument() {
-      return allMutators
-        .filter((listed) => ownMark in listed && !silent.includes(listed.name))
-        .map((listed) => ({
-          fileName: muirMoiraMutatorsSelfCheckFile(listed.name),
-          mutatorName: listed.name,
-          replacement: '',
-          location: {
-            start: { line: 0, column: 0 },
-            end: { line: 0, column: 1 },
-          },
-        }));
+    instrument() {
+      return Promise.resolve(
+        allMutators
+          .filter(
+            (listed) => ownMark in listed && !silent.includes(listed.name),
+          )
+          .map((listed) => ({
+            fileName: muirMoiraMutatorsSelfCheckFile(listed.name),
+            mutatorName: listed.name,
+            replacement: '',
+            location: {
+              start: { line: 0, column: 0 },
+              end: { line: 0, column: 1 },
+            },
+          })),
+      );
     },
   };
 

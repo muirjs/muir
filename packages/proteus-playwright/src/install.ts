@@ -15,20 +15,22 @@ import type { MuirProteusPlaywrightMutator } from './mutators.ts';
 import { muirProteusPlaywrightPackageName } from './package-name.ts';
 import { muirProteusPlaywrightLooksLikePlaywrightTest } from './playwright-test.ts';
 
-// `as const` though Stryker leaves it unmutated (https://github.com/stryker-mutator/stryker-js/issues/6208): the compiler rejects a call to a member it lacks.
-const babelTypeMembers = [
-  'arrayExpression',
-  'booleanLiteral',
-  'callExpression',
-  'cloneNode',
-  'emptyStatement',
-  'identifier',
-  'isNode',
-  'memberExpression',
-  'numericLiteral',
-  'objectExpression',
-  'stringLiteral',
-] as const satisfies readonly (keyof typeof types)[];
+// Each key names its own member, so the compiler rejects a call to a member the table lacks.
+const babelTypeMemberTable = Object.freeze({
+  arrayExpression: 'arrayExpression',
+  booleanLiteral: 'booleanLiteral',
+  callExpression: 'callExpression',
+  cloneNode: 'cloneNode',
+  emptyStatement: 'emptyStatement',
+  identifier: 'identifier',
+  isNode: 'isNode',
+  memberExpression: 'memberExpression',
+  numericLiteral: 'numericLiteral',
+  objectExpression: 'objectExpression',
+  stringLiteral: 'stringLiteral',
+} satisfies { readonly [TMember in keyof typeof types]?: TMember });
+
+const babelTypeMembers = Object.freeze(Object.values(babelTypeMemberTable));
 
 export type MuirProteusPlaywrightBabelTypes = MuirMoiraMutatorsBabelTypesOf<
   typeof babelTypeMembers

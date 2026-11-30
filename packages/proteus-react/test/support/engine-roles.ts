@@ -59,15 +59,19 @@ export function playwrightRoles(): MuirProteusReactRoleTable {
 
   return new Map([
     ...[...table.matchAll(always)].map(
-      ([, tag, role]) =>
-        [captured(tag).toLowerCase(), { role: captured(role) }] as const,
+      ([, tag, role]): readonly [string, MuirProteusReactImplicitRole] => [
+        captured(tag).toLowerCase(),
+        { role: captured(role) },
+      ],
     ),
     ...[...table.matchAll(withAttribute)].map(
-      ([, tag, attribute, role]) =>
-        [
-          captured(tag).toLowerCase(),
-          { role: captured(role), requiredAttribute: captured(attribute) },
-        ] as const,
+      ([, tag, attribute, role]): readonly [
+        string,
+        MuirProteusReactImplicitRole,
+      ] => [
+        captured(tag).toLowerCase(),
+        { role: captured(role), requiredAttribute: captured(attribute) },
+      ],
     ),
   ]);
 }
@@ -132,7 +136,10 @@ export function ariaQueryTagRoles(
   return concepts
     .filter((concept) => concept.attributes.length === 0)
     .flatMap((concept) =>
-      concept.roles.map((role) => [concept.name, role] as const),
+      concept.roles.map((role): readonly [tag: string, role: string] => [
+        concept.name,
+        role,
+      ]),
     );
 }
 

@@ -168,7 +168,7 @@ export const requestCases: readonly Case[] = [
     [
       ['satisfies', "{ name: 'n' } satisfies Payload"],
       ['non-null', "{ name: 'n' }!"],
-    ] as const
+    ] satisfies readonly (readonly [string, string])[]
   ).map(
     ([id, payload]): Case => ({
       id: `data-wrapped-${id}`,
@@ -347,7 +347,7 @@ export const requestCases: readonly Case[] = [
         "expect((response = await request.get('/a')).ok()).toBe(true);",
       ],
       ['condition', "if ((response = await request.get('/a'))) {\n  }"],
-    ] as const
+    ] satisfies readonly (readonly [string, string])[]
   ).map(
     ([id, statement]): Case => ({
       id: `url-assignment-read-${id}`,
@@ -589,7 +589,7 @@ export const requestCases: readonly Case[] = [
     [
       ['data', "request.post('/a', { data: { name: 'n' } })"],
       ['url', "request.get('/a')"],
-    ] as const
+    ] satisfies readonly (readonly [string, string])[]
   ).map(
     ([id, call]): Case => ({
       id: `${id}-imported-request`,

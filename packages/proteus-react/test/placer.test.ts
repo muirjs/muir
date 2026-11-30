@@ -23,7 +23,9 @@ describe('withJsxPlacement', () => {
 
     return {
       path,
-      place: (mutant: t.Node) => methods.place(path, new Map([['1', mutant]])),
+      place: (mutant: t.Node) => {
+        methods.place(path, new Map([['1', mutant]]));
+      },
     };
   }
 
@@ -97,12 +99,22 @@ describe('withJsxPlacement', () => {
         'JSXText',
         t.stringLiteral(''),
       ],
-    ] as const
+    ] satisfies readonly (readonly [
+      string,
+      string,
+      'JSXAttribute' | 'JSXText',
+      t.Node,
+    ])[]
   ).forEach(([title, code, type, mutant]) => {
     it(`throws on ${title}`, () => {
-      assert.throws(() => placeOn(code, type).place(mutant), {
-        message: `@muirjs/proteus-react: cannot place a JSX mutant at a ${type}.`,
-      });
+      assert.throws(
+        () => {
+          placeOn(code, type).place(mutant);
+        },
+        {
+          message: `@muirjs/proteus-react: cannot place a JSX mutant at a ${type}.`,
+        },
+      );
     });
   });
 });

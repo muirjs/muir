@@ -1,4 +1,5 @@
 import type { Case } from './cases.ts';
+import { defined } from './support/defined.ts';
 
 const testId = 'MuirProteusPlaywrightTestIdLocator';
 const role = 'MuirProteusPlaywrightRoleLocator';
@@ -13,17 +14,17 @@ function testIds(...args: readonly string[]): string {
   return inTest(args.map((arg) => `page.getByTestId(${arg});`));
 }
 
-const textMethods = [
+const textMethods: readonly string[] = [
   'getByText',
   'getByLabel',
   'getByPlaceholder',
   'getByAltText',
   'getByTitle',
-] as const;
+];
 
 const textCases: readonly Case[] = textMethods.flatMap(
   (method, index): Case[] => {
-    const other = textMethods[(index + 1) % textMethods.length];
+    const other = defined(textMethods[(index + 1) % textMethods.length]);
 
     return [
       {

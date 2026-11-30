@@ -260,13 +260,17 @@ function isSkipped(
   const { hooks, finallyBlocks } = skipPolicies[skip];
 
   return path.getAncestry().some((child) => {
+    // Babel types parentPath as set, but the Program path has none.
+    if (child.isProgram()) {
+      return false;
+    }
+
     const current = child.parentPath;
 
     return (
-      current !== null &&
-      (isHookCall(current.node, hooks) ||
-        followsUse(current, child.node) ||
-        (finallyBlocks && isFinalizer(current.node, child.node)))
+      isHookCall(current.node, hooks) ||
+      followsUse(current, child.node) ||
+      (finallyBlocks && isFinalizer(current.node, child.node))
     );
   });
 }

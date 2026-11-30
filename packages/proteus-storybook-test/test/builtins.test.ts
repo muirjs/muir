@@ -13,9 +13,10 @@ it("gives a reason for each of Stryker's 17 built-ins, in the order of the built
 });
 
 it('gives each reason as a sentence', () => {
-  for (const [name, reason] of Object.entries(
-    muirProteusStorybookTestBuiltInReasons,
-  )) {
-    assert.match(reason, /^[A-Z].*\.$/, name);
-  }
+  assert.deepEqual(
+    Object.entries(muirProteusStorybookTestBuiltInReasons)
+      .filter(([, reason]) => !/^[A-Z].*\.$/.test(reason))
+      .map(([name]) => name),
+    [],
+  );
 });

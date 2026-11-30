@@ -2,7 +2,7 @@
 // the package with its options, through the real instrumenter, and instruments one file that mounts two ids.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import {
   muirProteusPlaywrightMutators,
@@ -30,17 +30,17 @@ async function mountStoryMutants(
   ).length;
 }
 
-test('MuirProteusPlaywrightMountStory is off by default', async () => {
+it('MuirProteusPlaywrightMountStory is off by default', async () => {
   assert.equal(await mountStoryMutants(undefined), 0);
 });
 
-test('MuirProteusPlaywrightMountStory is on by its name', async () => {
+it('MuirProteusPlaywrightMountStory is on by its name', async () => {
   assert.equal(
     await mountStoryMutants({ MuirProteusPlaywrightMountStory: true }),
     2,
   );
 });
 
-test('MuirProteusPlaywrightMountStory is on with extended', async () => {
+it('MuirProteusPlaywrightMountStory is on with extended', async () => {
   assert.equal(await mountStoryMutants({ extended: true }), 2);
 });

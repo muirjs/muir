@@ -1,46 +1,45 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { describe, test } from 'node:test';
+import { describe, it } from 'node:test';
 
 import {
   muirTempRoot,
   muirWriteTree,
 } from '@muirjs/test-util-mutator-packages';
 
-import { muirProteusStorybookTestMutators } from '../src/index.ts';
 import { allInteractionCases, crashCases } from './interaction-cases.ts';
-import { inPlay } from './support/case.ts';
-import { mutantLinesByFile, runCases } from './support/run-cases.ts';
+import { runCaseAlone, runCases } from './support/run-cases.ts';
 
-runCases('MuirProteusStorybookTestInteraction', allInteractionCases);
+await runCases('MuirProteusStorybookTestInteraction', allInteractionCases);
 describe('cases that once crashed the instrumenter', () => {
-  runCases('MuirProteusStorybookTestInteraction', crashCases);
+  crashCases.forEach((crashCase) => {
+    runCaseAlone('MuirProteusStorybookTestInteraction', crashCase);
+  });
 });
 
 // Stryker parses a JavaScript file with the project's Babel config, which can keep parentheses as nodes.
-test('a click on userEvent in parentheses that the Babel config keeps as a node is removed', async (t) => {
+it('a click on userEvent in parentheses that the Babel config keeps as a node is removed', (t) => {
   const root = muirTempRoot(t, 'muir-parentheses-');
   const file = join(root, 'parentheses.stories.js');
-  const cwd = process.cwd();
 
   muirWriteTree(root, {
     'babel.config.json': JSON.stringify({
       parserOpts: { createParenthesizedExpressions: true },
     }),
   });
-  process.chdir(root);
+  const stdout = execFileSync(
+    process.execPath,
+    [
+      ...process.execArgv,
+      join(import.meta.dirname, 'support', 'interaction-lines.child.ts'),
+      file,
+      'await (userEvent).click(button);',
+    ],
+    { cwd: root, encoding: 'utf8', windowsHide: true },
+  );
+  // The install logs its lines first; the child prints its result last.
+  const lines: unknown = JSON.parse(stdout.trimEnd().split('\n').at(-1) ?? '');
 
-  try {
-    await muirProteusStorybookTestMutators();
-    const lines = await mutantLinesByFile(
-      [{ name: file, content: inPlay('await (userEvent).click(button);') }],
-      'MuirProteusStorybookTestInteraction',
-    );
-
-    assert.deepEqual(lines.get(file), [
-      'MuirProteusStorybookTestInteraction ;',
-    ]);
-  } finally {
-    process.chdir(cwd);
-  }
+  assert.deepEqual(lines, ['MuirProteusStorybookTestInteraction ;']);
 });

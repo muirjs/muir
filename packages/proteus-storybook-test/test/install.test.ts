@@ -30,25 +30,34 @@ describe('assertBabelTypes', () => {
   const missing = (name: string) => new Error(`no ${name}`);
 
   it("accepts Babel's types", () => {
-    assert.doesNotThrow(() =>
-      muirProteusStorybookTestAssertBabelTypes(types, missing),
-    );
+    const missed: string[] = [];
+
+    muirProteusStorybookTestAssertBabelTypes(types, (name) => {
+      missed.push(name);
+
+      return missing(name);
+    });
+
+    assert.deepEqual(missed, []);
   });
 
   it('names the member an object lacks, through the missing-member error', () => {
     assert.throws(
-      () =>
+      () => {
         muirProteusStorybookTestAssertBabelTypes(
           { ...types, identifier: 1 },
           missing,
-        ),
+        );
+      },
       { message: 'no Babel types with identifier' },
     );
   });
 
   it('lists every member a value lacks, comma-separated', () => {
     assert.throws(
-      () => muirProteusStorybookTestAssertBabelTypes(undefined, missing),
+      () => {
+        muirProteusStorybookTestAssertBabelTypes(undefined, missing);
+      },
       {
         message:
           'no Babel types with arrowFunctionExpression, awaitExpression, blockStatement, callExpression, cloneNode, emptyStatement, expressionStatement, identifier, isNode, isStatement, memberExpression, newExpression, objectExpression, sequenceExpression, stringLiteral',
@@ -64,7 +73,7 @@ describe('install', () => {
     await muirProteusStorybookTestInstall(
       sets(['MuirProteusStorybookTestOne', 'MuirProteusStorybookTestTwo']),
       undefined,
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       silent,
       silent,
     );
@@ -89,7 +98,7 @@ describe('install', () => {
         ['MuirProteusStorybookTestFour'],
       ),
       { MuirProteusStorybookTestThree: true, experimental: true },
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       silent,
       silent,
     );
@@ -113,7 +122,7 @@ describe('install', () => {
           ['MuirProteusStorybookTestFour'],
         ),
         { MuirProteusStorybookTestFour: true },
-        async () => [instrumenter],
+        () => Promise.resolve([instrumenter]),
         silent,
         silent,
       ),
@@ -137,7 +146,7 @@ describe('install', () => {
           ['MuirProteusStorybookTestFour'],
         ),
         { extended: true },
-        async () => [instrumenter],
+        () => Promise.resolve([instrumenter]),
         silent,
         silent,
       ),
@@ -156,7 +165,7 @@ describe('install', () => {
     await muirProteusStorybookTestInstall(
       sets(['MuirProteusStorybookTestOne', 'MuirProteusStorybookTestTwo']),
       undefined,
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       silent,
       (message) => lines.push(message),
     );
@@ -178,7 +187,7 @@ describe('install', () => {
         ['MuirProteusStorybookTestFour'],
       ),
       { MuirProteusStorybookTestThree: true, experimental: true },
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       silent,
       (message) => lines.push(message),
     );
@@ -204,7 +213,7 @@ describe('install', () => {
     await muirProteusStorybookTestInstall(
       { defaults: [echo], optIn: [], experimental: [] },
       undefined,
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       silent,
       silent,
     );
@@ -228,7 +237,7 @@ describe('install', () => {
       muirProteusStorybookTestInstall(
         sets(['MuirProteusStorybookTestOne', 'MuirProteusStorybookTestTwo']),
         undefined,
-        async () => [instrumenter],
+        () => Promise.resolve([instrumenter]),
         silent,
         silent,
       ),
@@ -247,7 +256,7 @@ describe('install', () => {
       muirProteusStorybookTestInstall(
         sets(['MuirProteusStorybookTestOne']),
         undefined,
-        async () => [instrumenter],
+        () => Promise.resolve([instrumenter]),
         silent,
         silent,
       ),
@@ -268,7 +277,7 @@ describe('install', () => {
       muirProteusStorybookTestInstall(
         sets(['MuirProteusStorybookTestOne']),
         undefined,
-        async () => [instrumenter],
+        () => Promise.resolve([instrumenter]),
         silent,
         silent,
       ),
@@ -286,7 +295,7 @@ describe('install', () => {
     await muirProteusStorybookTestInstall(
       sets(['MuirProteusStorybookTestOne']),
       undefined,
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       (message) => warnings.push(message),
       silent,
     );
@@ -305,7 +314,7 @@ describe('roster', () => {
     await muirProteusStorybookTestInstall(
       muirProteusStorybookTestMutatorSets,
       options,
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       silent,
       silent,
     );

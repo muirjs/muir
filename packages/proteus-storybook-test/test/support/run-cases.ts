@@ -1,10 +1,10 @@
 // Each case must give exactly the mutants it lists of one mutator and of every mutator outside this package (so a
 // built-in that is not removed shows up), through the real instrumenter with the real install and the given options.
-// The install and the instrumentation run in a before hook, so that an error there fails every case instead of the
-// file.
+// The install and the instrumentation run while the test file loads, outside every case, so Stryker runs every case
+// for a mutant they reach.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { before, test } from 'node:test';
+import { it } from 'node:test';
 
 import {
   muirMoiraMutatorsCoreInstrument,
@@ -86,31 +86,52 @@ export async function mutantLinesByFile(
   );
 }
 
-export function runCases(
+async function installAndInstrument(
+  mutatorName: string,
+  cases: readonly Case[],
+  options: MuirProteusStorybookTestMutatorOptions | undefined,
+): Promise<ReadonlyMap<string, readonly string[]>> {
+  await muirProteusStorybookTestMutators(options);
+
+  return mutantLinesByFile(
+    cases.map((testCase) => ({
+      name: fileOf(testCase),
+      content: testCase.source,
+    })),
+    mutatorName,
+  );
+}
+
+/** The mutant lines the case lists, sorted. */
+function expectedLines(testCase: Case): string[] {
+  return testCase.expect
+    .map(([mutator, replacement]) => mutantLine(mutator, replacement))
+    .sort();
+}
+
+/** One case in its own test, which installs and instruments too, so that a crash fails only this case. */
+export function runCaseAlone(
+  mutatorName: string,
+  testCase: Case,
+  options?: MuirProteusStorybookTestMutatorOptions,
+): void {
+  it(`${testCase.id}: ${testCase.title}`, async () => {
+    const lines = await installAndInstrument(mutatorName, [testCase], options);
+
+    assert.deepEqual(lines.get(fileOf(testCase)), expectedLines(testCase));
+  });
+}
+
+export async function runCases(
   mutatorName: string,
   cases: readonly Case[],
   options?: MuirProteusStorybookTestMutatorOptions,
-): void {
-  let lines: ReadonlyMap<string, readonly string[]>;
-
-  before(async () => {
-    await muirProteusStorybookTestMutators(options);
-    lines = await mutantLinesByFile(
-      cases.map((testCase) => ({
-        name: fileOf(testCase),
-        content: testCase.source,
-      })),
-      mutatorName,
-    );
-  });
+): Promise<void> {
+  const lines = await installAndInstrument(mutatorName, cases, options);
 
   cases.forEach((testCase) => {
-    test(`${testCase.id}: ${testCase.title}`, () => {
-      const expected = testCase.expect
-        .map(([mutator, replacement]) => mutantLine(mutator, replacement))
-        .sort();
-
-      assert.deepEqual(lines.get(fileOf(testCase)), expected);
+    it(`${testCase.id}: ${testCase.title}`, () => {
+      assert.deepEqual(lines.get(fileOf(testCase)), expectedLines(testCase));
     });
   });
 }

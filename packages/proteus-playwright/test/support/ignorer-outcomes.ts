@@ -1,5 +1,3 @@
-import assert from 'node:assert/strict';
-
 import { muirMoiraMutatorsFieldOf } from '@muirjs/moira-mutators';
 import type { Ignorer } from '@stryker-mutator/api/ignore';
 
@@ -28,15 +26,4 @@ export async function ignorerOutcomes(
 
     return typeof reason === 'string' ? reason : 'Ignored';
   });
-}
-
-export async function assertEveryOutcome(
-  ignorer: Ignorer,
-  code: string,
-  outcome: string,
-): Promise<void> {
-  const found = await ignorerOutcomes(ignorer, code);
-
-  assert.ok(found.length > 0, `no mutants in ${code}`);
-  assert.deepEqual(new Set(found), new Set([outcome]), code);
 }

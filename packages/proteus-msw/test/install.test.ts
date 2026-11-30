@@ -28,7 +28,7 @@ describe('install', () => {
     await muirProteusMswInstall(
       muirProteusMswMutatorSets,
       undefined,
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       silent,
       silent,
     );
@@ -42,7 +42,7 @@ describe('install', () => {
     await muirProteusMswInstall(
       sets([], [], ['MuirProteusMswOne']),
       { experimental: true },
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       silent,
       silent,
     );
@@ -60,7 +60,7 @@ describe('install', () => {
     await muirProteusMswInstall(
       sets([], [], ['MuirProteusMswOne']),
       undefined,
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       silent,
       silent,
     );
@@ -75,7 +75,7 @@ describe('install', () => {
     await muirProteusMswInstall(
       sets([], [], ['MuirProteusMswOne', 'MuirProteusMswTwo']),
       undefined,
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       silent,
       (message) => lines.push(message),
     );
@@ -93,7 +93,7 @@ describe('install', () => {
     await muirProteusMswInstall(
       sets([], [], ['MuirProteusMswOne', 'MuirProteusMswTwo']),
       { experimental: true },
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       silent,
       (message) => lines.push(message),
     );
@@ -111,7 +111,7 @@ describe('install', () => {
     await muirProteusMswInstall(
       sets(['MuirProteusMswOne'], [], ['MuirProteusMswTwo']),
       undefined,
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       silent,
       (message) => lines.push(message),
     );
@@ -128,7 +128,7 @@ describe('install', () => {
       muirProteusMswInstall(
         sets(['MuirProteusMswOne']),
         { MuirProteusMswOne: true },
-        async () => [instrumenter],
+        () => Promise.resolve([instrumenter]),
         silent,
         silent,
       ),
@@ -149,7 +149,7 @@ describe('install', () => {
       muirProteusMswInstall(
         sets([], [], ['MuirProteusMswOne', 'MuirProteusMswTwo']),
         { experimental: true },
-        async () => [instrumenter],
+        () => Promise.resolve([instrumenter]),
         silent,
         silent,
       ),
@@ -165,7 +165,7 @@ describe('install', () => {
       muirProteusMswInstall(
         sets([], [], ['Objectliteral']),
         { experimental: true },
-        async () => [instrumenter],
+        () => Promise.resolve([instrumenter]),
         silent,
         silent,
       ),
@@ -183,7 +183,7 @@ describe('install', () => {
     await muirProteusMswInstall(
       sets([], [], ['MuirProteusMswOne']),
       undefined,
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       (message) => warnings.push(message),
       silent,
     );

@@ -15,9 +15,8 @@ import { parse } from './support/babel.ts';
 
 function firstElement(file: t.File): t.JSXElement {
   const [statement] = file.program.body;
-  assert.ok(
-    t.isExpressionStatement(statement) && t.isJSXElement(statement.expression),
-  );
+  assert.ok(t.isExpressionStatement(statement));
+  assert.ok(t.isJSXElement(statement.expression));
 
   return statement.expression;
 }
@@ -65,7 +64,7 @@ describe('toNodeMutator', () => {
     );
 
     assert.equal(site?.element.name, 'a');
-    assert.deepEqual([...(site?.element.attributes ?? [])], ['href', 'data-x']);
+    assert.deepEqual([...site.element.attributes], ['href', 'data-x']);
   });
 
   it('reads an attribute whose value is missing, as a hand-built tree has it, as bare', () => {

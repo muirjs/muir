@@ -29,14 +29,14 @@ describe('install', () => {
     await muirProteusStorybookInstall(
       muirProteusStorybookMutatorSets,
       undefined,
-      async () => [without.instrumenter],
+      () => Promise.resolve([without.instrumenter]),
       silent,
       silent,
     );
     await muirProteusStorybookInstall(
       muirProteusStorybookMutatorSets,
       { experimental: { MuirProteusStorybookArgs: true } },
-      async () => [withArgs.instrumenter],
+      () => Promise.resolve([withArgs.instrumenter]),
       silent,
       silent,
     );
@@ -53,7 +53,7 @@ describe('install', () => {
     await muirProteusStorybookInstall(
       sets(['MuirProteusStorybookOne', 'MuirProteusStorybookTwo']),
       undefined,
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       silent,
       silent,
     );
@@ -79,7 +79,7 @@ describe('install', () => {
         ['MuirProteusStorybookFour'],
       ),
       { MuirProteusStorybookThree: true, experimental: true },
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       silent,
       silent,
     );
@@ -99,7 +99,7 @@ describe('install', () => {
       muirProteusStorybookInstall(
         sets(['MuirProteusStorybookOne']),
         { MuirProteusStorybookOne: true },
-        async () => [instrumenter],
+        () => Promise.resolve([instrumenter]),
         silent,
         silent,
       ),
@@ -120,7 +120,7 @@ describe('install', () => {
       muirProteusStorybookInstall(
         sets(['MuirProteusStorybookOne', 'MuirProteusStorybookTwo']),
         undefined,
-        async () => [instrumenter],
+        () => Promise.resolve([instrumenter]),
         silent,
         silent,
       ),
@@ -139,7 +139,7 @@ describe('install', () => {
       muirProteusStorybookInstall(
         sets(['Objectliteral']),
         undefined,
-        async () => [instrumenter],
+        () => Promise.resolve([instrumenter]),
         silent,
         silent,
       ),
@@ -157,7 +157,7 @@ describe('install', () => {
     await muirProteusStorybookInstall(
       sets(['MuirProteusStorybookOne']),
       undefined,
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       (message) => warnings.push(message),
       silent,
     );
@@ -175,7 +175,7 @@ describe('install', () => {
     await muirProteusStorybookInstall(
       sets(['MuirProteusStorybookOne', 'MuirProteusStorybookTwo']),
       undefined,
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       silent,
       (message) => lines.push(message),
     );
@@ -196,7 +196,7 @@ describe('install', () => {
         ['MuirProteusStorybookFour'],
       ),
       { MuirProteusStorybookThree: true, experimental: true },
-      async () => [instrumenter],
+      () => Promise.resolve([instrumenter]),
       silent,
       (message) => lines.push(message),
     );

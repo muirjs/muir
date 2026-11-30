@@ -122,7 +122,7 @@ export const mountStoryCases: readonly Case[] = [
     [
       ['suffix-first', "'Button/Primary'", "'components/Button/Primary'"],
       ['suffix-second', "'components/Button/Primary'", "'Button/Primary'"],
-    ] as const
+    ] satisfies readonly (readonly [string, string, string])[]
   ).map(
     ([order, one, other]): Case => ({
       id: `mount-path-${order}`,
@@ -145,7 +145,7 @@ export const mountStoryCases: readonly Case[] = [
     [
       ['no-slash', "'Primary'", "'XPrimary'"],
       ['inner-slash', "'Primary'", "'Button/APrimary'"],
-    ] as const
+    ] satisfies readonly (readonly [string, string, string])[]
   ).map(
     ([kind, one, other]): Case => ({
       id: `mount-text-suffix-${kind}`,

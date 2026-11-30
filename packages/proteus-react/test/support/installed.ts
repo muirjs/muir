@@ -21,7 +21,7 @@ export async function installInto<T extends MuirProteusReactInstrumenter>(
 ): Promise<T> {
   await muirProteusReactInstall(
     muirProteusReactMutatorsFor(muirProteusReactImplicitRoles),
-    async () => [instrumenter],
+    () => Promise.resolve([instrumenter]),
   );
 
   return instrumenter;

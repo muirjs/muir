@@ -403,18 +403,18 @@ export const assertionBeforeCases: readonly Case[] = [
       ],
     ],
   },
-  ...expectMethodChecks.map(([method, check]) => ({
-    id: `assertion-before-expect-${method}`,
-    title: `an expect.${method} check is the first check after an interaction, so it is the one copied`,
-    source: inPlay(
-      'await userEvent.click(save);',
-      check,
-      'await expect(args.onSave).toHaveBeenCalled();',
-    ),
-    expect: [
-      [assertionBefore, `{ ${check} await userEvent.click(save); }`] as const,
-    ],
-  })),
+  ...expectMethodChecks.map(
+    ([method, check]): Case => ({
+      id: `assertion-before-expect-${method}`,
+      title: `an expect.${method} check is the first check after an interaction, so it is the one copied`,
+      source: inPlay(
+        'await userEvent.click(save);',
+        check,
+        'await expect(args.onSave).toHaveBeenCalled();',
+      ),
+      expect: [[assertionBefore, `{ ${check} await userEvent.click(save); }`]],
+    }),
+  ),
   {
     id: 'assertion-before-past-expect-assertions',
     title:

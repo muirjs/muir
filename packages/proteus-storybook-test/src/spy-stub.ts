@@ -83,12 +83,12 @@ function stubCallAt(path: NodePath): StubCall | undefined {
   const definitionTimeStub = definitionTimeStubsIn(path).find(
     ({ end }) => end === node.end,
   );
-  const parent = path.parentPath;
-
   // Stryker disable next-line ConditionalExpression,BlockStatement: only a Program path has no parent path, and a Program is no member call, so stubCallAt has returned above for it
-  if (parent === null) {
+  if (path.isProgram()) {
     return undefined;
   }
+
+  const parent = path.parentPath;
 
   const stub =
     definitionTimeStub ?? (isStubStatement(parent) ? stubOf(node) : undefined);

@@ -5,51 +5,55 @@ import {
   type MuirMoiraMutatorsStrykerMutator,
 } from '@muirjs/moira-mutators';
 
-// `as const` though Stryker leaves it unmutated (https://github.com/stryker-mutator/stryker-js/issues/6208): the compiler rejects a call to a member it lacks.
-export const muirProteusReactBabelTypeMembers = [
-  'booleanLiteral',
-  'cloneNode',
-  'conditionalExpression',
-  'identifier',
-  'isBinaryExpression',
-  'isBooleanLiteral',
-  'isCallExpression',
-  'isConditionalExpression',
-  'isFunction',
-  'isIdentifier',
-  'isJSXAttribute',
-  'isJSXElement',
-  'isJSXEmptyExpression',
-  'isJSXExpressionContainer',
-  'isJSXFragment',
-  'isJSXIdentifier',
-  'isJSXText',
-  'isLiteral',
-  'isLogicalExpression',
-  'isMemberExpression',
-  'isNullLiteral',
-  'isOptionalCallExpression',
-  'isOptionalMemberExpression',
-  'isStringLiteral',
-  'isTSAsExpression',
-  'isTSNonNullExpression',
-  'isTSSatisfiesExpression',
-  'isUnaryExpression',
-  'jsxAttribute',
-  'jsxClosingElement',
-  'jsxElement',
-  'jsxExpressionContainer',
-  'jsxIdentifier',
-  'jsxOpeningElement',
-  'jsxText',
-  'nullLiteral',
-  'stringLiteral',
-  'unaryExpression',
-] as const satisfies readonly (keyof typeof types)[];
+// Each key names its own member, so the compiler rejects a call to a member the table lacks.
+const babelTypeMemberTable = Object.freeze({
+  booleanLiteral: 'booleanLiteral',
+  cloneNode: 'cloneNode',
+  conditionalExpression: 'conditionalExpression',
+  identifier: 'identifier',
+  isBinaryExpression: 'isBinaryExpression',
+  isBooleanLiteral: 'isBooleanLiteral',
+  isCallExpression: 'isCallExpression',
+  isConditionalExpression: 'isConditionalExpression',
+  isFunction: 'isFunction',
+  isIdentifier: 'isIdentifier',
+  isJSXAttribute: 'isJSXAttribute',
+  isJSXElement: 'isJSXElement',
+  isJSXEmptyExpression: 'isJSXEmptyExpression',
+  isJSXExpressionContainer: 'isJSXExpressionContainer',
+  isJSXFragment: 'isJSXFragment',
+  isJSXIdentifier: 'isJSXIdentifier',
+  isJSXText: 'isJSXText',
+  isLiteral: 'isLiteral',
+  isLogicalExpression: 'isLogicalExpression',
+  isMemberExpression: 'isMemberExpression',
+  isNullLiteral: 'isNullLiteral',
+  isOptionalCallExpression: 'isOptionalCallExpression',
+  isOptionalMemberExpression: 'isOptionalMemberExpression',
+  isStringLiteral: 'isStringLiteral',
+  isTSAsExpression: 'isTSAsExpression',
+  isTSNonNullExpression: 'isTSNonNullExpression',
+  isTSSatisfiesExpression: 'isTSSatisfiesExpression',
+  isUnaryExpression: 'isUnaryExpression',
+  jsxAttribute: 'jsxAttribute',
+  jsxClosingElement: 'jsxClosingElement',
+  jsxElement: 'jsxElement',
+  jsxExpressionContainer: 'jsxExpressionContainer',
+  jsxIdentifier: 'jsxIdentifier',
+  jsxOpeningElement: 'jsxOpeningElement',
+  jsxText: 'jsxText',
+  nullLiteral: 'nullLiteral',
+  stringLiteral: 'stringLiteral',
+  unaryExpression: 'unaryExpression',
+} satisfies { readonly [TMember in keyof typeof types]?: TMember });
+
+export const muirProteusReactBabelTypeMembers = Object.freeze(
+  Object.values(babelTypeMemberTable),
+);
 
 export type MuirProteusReactBabelTypes = Pick<
   typeof types,
-  (typeof muirProteusReactBabelTypeMembers)[number]
+  keyof typeof babelTypeMemberTable
 > & {
   readonly react: Pick<typeof types.react, 'buildChildren'>;
 };
@@ -190,7 +194,8 @@ function attributeSite(
 
   const value = readValue(path.node.value, t);
   const element = muirProteusReactElementSiteOf(
-    path.parentPath.parentPath?.node,
+    // Babel types `parentPath` as never null, but an element traversed alone has none; findParent's type says so.
+    path.parentPath.findParent(() => true)?.node,
     t,
   );
 
@@ -418,8 +423,9 @@ function isStringCall(
 }
 
 export function muirProteusReactIsJsxChild(path: NodePath): boolean {
+  // Babel types `parentPath` as never null, but a Program path has none.
   return (
-    path.parentPath?.isJSXElement() === true ||
-    path.parentPath?.isJSXFragment() === true
+    !path.isProgram() &&
+    (path.parentPath.isJSXElement() || path.parentPath.isJSXFragment())
   );
 }

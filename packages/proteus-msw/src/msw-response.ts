@@ -144,8 +144,7 @@ function isInHandler(path: NodePath): boolean {
 function isHandlerCallback(fn: NodePath): boolean {
   const call = fn.parentPath;
 
-  // Stryker disable next-line OptionalChaining: a function always has a parent path, the program at least, so call is never null
-  if (call?.isCallExpression() !== true) {
+  if (!call.isCallExpression()) {
     return false;
   }
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import { transformSync, types, type NodePath } from '@babel/core';
 
@@ -44,7 +44,7 @@ function sitesInError(thrown: unknown): unknown {
   return errors[0];
 }
 
-test('a story file read that throws names the story file and keeps the error as its cause', () => {
+it('a story file read that throws names the story file and keeps the error as its cause', () => {
   const deep = new RangeError('Maximum call stack size exceeded');
   const error = sitesInError(deep);
 
@@ -56,7 +56,7 @@ test('a story file read that throws names the story file and keeps the error as 
   assert.equal(error.cause, deep);
 });
 
-test('the args mutator reads no part of a file at a path that is neither the Program nor an object', () => {
+it('the args mutator reads no part of a file at a path that is neither the Program nor an object', () => {
   let traversals = 0;
 
   transformSync("export const Story = { args: { label: 'a' } };\n", {

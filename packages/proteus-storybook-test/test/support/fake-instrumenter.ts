@@ -59,8 +59,8 @@ export function fakeInstrumenter({
     version,
     types,
     allMutators,
-    async instrument() {
-      return [
+    instrument() {
+      return Promise.resolve([
         ...allMutators
           .filter(
             (listed) => ownMark in listed && !silent.includes(listed.name),
@@ -83,7 +83,7 @@ export function fakeInstrumenter({
             end: { line: 0, column: 1 },
           },
         })),
-      ];
+      ]);
     },
   };
 

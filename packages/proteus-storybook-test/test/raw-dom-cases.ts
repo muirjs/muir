@@ -9,12 +9,14 @@ const rawDomCalls: readonly string[] = [
 ];
 
 export const rawDomCases: readonly Case[] = [
-  ...rawDomCalls.map((call) => ({
-    id: `raw-dom-${call.slice(0, call.indexOf('('))}`,
-    title: `a raw DOM element's ${call} statement is removed`,
-    source: inPlay(`button.${call};`),
-    expect: [[interaction, ';'] as const],
-  })),
+  ...rawDomCalls.map(
+    (call): Case => ({
+      id: `raw-dom-${call.slice(0, call.indexOf('('))}`,
+      title: `a raw DOM element's ${call} statement is removed`,
+      source: inPlay(`button.${call};`),
+      expect: [[interaction, ';']],
+    }),
+  ),
   {
     id: 'raw-dom-focus',
     title: "a raw DOM element's focus() statement is removed",

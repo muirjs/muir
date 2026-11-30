@@ -1,9 +1,9 @@
 // Each case must give exactly the MuirProteusStorybook mutants it lists, through the real instrumenter with the real install;
-// the built-ins' mutants are left out. The install and the instrumentation run in a before hook, so that an error
-// there fails every case instead of the file.
+// the built-ins' mutants are left out. The install and the instrumentation run while the test file loads, outside
+// every case, so Stryker runs every case for a mutant they reach.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { before, test } from 'node:test';
+import { it } from 'node:test';
 
 import {
   muirMoiraMutatorsCoreInstrument,
@@ -72,36 +72,61 @@ function normalize(code: string): string {
   return code.replace(/\s+/g, ' ').trim();
 }
 
-export function runCases(cases: readonly Case[]): void {
-  let mutants: readonly Mutant[];
-
-  before(async () => {
-    await muirProteusStorybookMutators({
-      experimental: { MuirProteusStorybookArgs: true },
-    });
-    mutants = await mutantsOf(
-      cases.map((testCase) => ({
-        name: fileOf(testCase),
-        content: testCase.source,
-      })),
-    );
+async function installAndInstrument(
+  cases: readonly Case[],
+): Promise<readonly Mutant[]> {
+  await muirProteusStorybookMutators({
+    experimental: { MuirProteusStorybookArgs: true },
   });
 
+  return mutantsOf(
+    cases.map((testCase) => ({
+      name: fileOf(testCase),
+      content: testCase.source,
+    })),
+  );
+}
+
+/** The case's own mutants and the ones it lists, as sorted `<mutator> <replacement>` lines. */
+function linesOf(
+  mutants: readonly Mutant[],
+  testCase: Case,
+): { readonly actual: string[]; readonly expected: string[] } {
+  const actual = mutants
+    .filter(
+      ({ fileName, mutatorName }) =>
+        fileName === fileOf(testCase) && ours.has(mutatorName),
+    )
+    .map(
+      ({ mutatorName, replacement }) =>
+        `${mutatorName} ${normalize(replacement)}`,
+    )
+    .sort();
+  const expected = testCase.expect
+    .map(([mutator, replacement]) => `${mutator} ${normalize(replacement)}`)
+    .sort();
+
+  return { actual, expected };
+}
+
+/** One case in its own test, which installs and instruments too, so that a crash fails only this case. */
+export function runCaseAlone(testCase: Case): void {
+  it(`${testCase.id}: ${testCase.title}`, async () => {
+    const { actual, expected } = linesOf(
+      await installAndInstrument([testCase]),
+      testCase,
+    );
+
+    assert.deepEqual(actual, expected);
+  });
+}
+
+export async function runCases(cases: readonly Case[]): Promise<void> {
+  const mutants = await installAndInstrument(cases);
+
   cases.forEach((testCase) => {
-    test(`${testCase.id}: ${testCase.title}`, () => {
-      const actual = mutants
-        .filter(
-          ({ fileName, mutatorName }) =>
-            fileName === fileOf(testCase) && ours.has(mutatorName),
-        )
-        .map(
-          ({ mutatorName, replacement }) =>
-            `${mutatorName} ${normalize(replacement)}`,
-        )
-        .sort();
-      const expected = testCase.expect
-        .map(([mutator, replacement]) => `${mutator} ${normalize(replacement)}`)
-        .sort();
+    it(`${testCase.id}: ${testCase.title}`, () => {
+      const { actual, expected } = linesOf(mutants, testCase);
 
       assert.deepEqual(actual, expected);
     });

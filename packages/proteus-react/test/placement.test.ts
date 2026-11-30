@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, join } from 'node:path';
-import { before, describe, it } from 'node:test';
+import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
 import {
@@ -29,12 +29,15 @@ const corpus: readonly MuirMoiraMutatorsSourceFile[] = [
   join(import.meta.dirname, 'corpus', 'vue-tsx-sample.vue'),
 ].map((name) => ({ name, content: readFileSync(name, 'utf8') }));
 
-let instrumenter: MuirProteusReactInstrumenter;
-let parseTsx: (code: string) => unknown;
-let stock: InstrumentResult[];
-let excluded: InstrumentResult[];
-let oneLeftOn: InstrumentResult[];
-let on: InstrumentResult[];
+interface Placement {
+  readonly instrumenter: MuirProteusReactInstrumenter;
+  /** The `type` of the node Babel parses `code` to as TSX; parsing throws on code that is no TSX. */
+  readonly parsedType: (code: string) => unknown;
+  readonly stock: readonly InstrumentResult[];
+  readonly excluded: readonly InstrumentResult[];
+  readonly oneLeftOn: readonly InstrumentResult[];
+  readonly on: readonly InstrumentResult[];
+}
 
 const masked = (code: string): string =>
   code.replace(/(stryMutAct_9fa48|stryCov_9fa48)\([^)]*\)/g, '$1(#)');
@@ -50,7 +53,10 @@ const builtIns = (mutants: readonly InstrumentedMutant[]): string[] =>
 const firstContent = (result: InstrumentResult | undefined): string =>
   defined(defined(result).files[0]).content;
 
-async function instrumentEach(excludedMutations: readonly string[]) {
+function instrumentEach(
+  instrumenter: MuirProteusReactInstrumenter,
+  excludedMutations: readonly string[],
+): Promise<InstrumentResult[]> {
   return Promise.all(
     corpus.map(async (file) =>
       instrumentFully(instrumenter, [file], excludedMutations),
@@ -58,8 +64,10 @@ async function instrumentEach(excludedMutations: readonly string[]) {
   );
 }
 
-before(async () => {
-  instrumenter = await muirProteusReactResolveFromCore();
+// The corpus runs once, before and after the install, and every test awaits that one run, so an error there fails
+// every test instead of the file.
+async function placeCorpus(): Promise<Placement> {
+  const instrumenter = await muirProteusReactResolveFromCore();
   const babelParse = exportedFunction(
     await import(
       pathToFileURL(
@@ -70,32 +78,48 @@ before(async () => {
     ),
     'parse',
   );
-  parseTsx = (code) =>
-    Reflect.apply(babelParse, undefined, [
-      code,
-      { sourceType: 'module', plugins: ['typescript', 'jsx'] },
-    ]);
-  stock = await instrumentEach([]);
+  const parsedType = (code: string): unknown =>
+    Reflect.get(
+      Object(
+        Reflect.apply(babelParse, undefined, [
+          code,
+          { sourceType: 'module', plugins: ['typescript', 'jsx'] },
+        ]),
+      ),
+      'type',
+    );
+  const stock = await instrumentEach(instrumenter, []);
   await installInto(instrumenter);
-  excluded = await instrumentEach(mutatorNames);
-  oneLeftOn = await instrumentEach(
+  const excluded = await instrumentEach(instrumenter, mutatorNames);
+  const oneLeftOn = await instrumentEach(
+    instrumenter,
     mutatorNames.filter((name) => name !== 'MuirProteusReactTextLiteral'),
   );
-  on = await instrumentEach([]);
-});
+  const on = await instrumentEach(instrumenter, []);
+
+  return { instrumenter, parsedType, stock, excluded, oneLeftOn, on };
+}
+
+// Placed while the file loads, outside every test, so Stryker runs every test for a mutant it reaches.
+const placement = await placeCorpus();
+const placed = (): Promise<Placement> => Promise.resolve(placement);
 
 describe('the JSX placement, with every JSX mutator excluded', () => {
   corpus.forEach(({ name }, index) => {
     const file = basename(name);
 
-    it(`gives the stock output once mutant ids are masked, for ${file}`, () => {
+    it(`gives the stock output once mutant ids are masked, for ${file}`, async () => {
+      const { excluded, stock } = await placed();
+
       assert.equal(
         masked(firstContent(excluded[index])),
         masked(firstContent(stock[index])),
       );
     });
 
-    it(`gives the stock list of built-in mutants (line:col mutator replacement), for ${file}`, () => {
+    it(`gives the stock list of built-in mutants (line:col mutator replacement), for ${file}`, async () => {
+      const { excluded, stock } = await placed();
+
       assert.deepEqual(
         builtIns(defined(excluded[index]).mutants),
         builtIns(defined(stock[index]).mutants),
@@ -103,7 +127,8 @@ describe('the JSX placement, with every JSX mutator excluded', () => {
     });
   });
 
-  it('reports each excluded JSX mutant as Ignored', () => {
+  it('reports each excluded JSX mutant as Ignored', async () => {
+    const { excluded } = await placed();
     const ui = excluded.flatMap(({ mutants }) =>
       mutants.filter(({ mutatorName }) => ours.has(mutatorName)),
     );
@@ -115,7 +140,8 @@ describe('the JSX placement, with every JSX mutator excluded', () => {
     );
   });
 
-  it('shows a difference when one JSX mutator is left unexcluded (the negative control)', () => {
+  it('shows a difference when one JSX mutator is left unexcluded (the negative control)', async () => {
+    const { oneLeftOn, stock } = await placed();
     const differing = corpus.filter(
       (_file, index) =>
         masked(firstContent(oneLeftOn[index])) !==
@@ -127,15 +153,21 @@ describe('the JSX placement, with every JSX mutator excluded', () => {
 });
 
 describe('the JSX placement, with the JSX mutators on', () => {
-  corpus.forEach(({ name }, index) => {
-    if (name.endsWith('.tsx')) {
-      it(`instruments ${basename(name)} to TSX that Babel parses again`, () => {
-        assert.doesNotThrow(() => parseTsx(firstContent(on[index])));
-      });
-    }
-  });
+  corpus
+    .flatMap(({ name }, index) =>
+      name.endsWith('.tsx') ? [{ file: basename(name), index }] : [],
+    )
+    .forEach(({ file, index }) => {
+      it(`instruments ${file} to TSX that Babel parses again`, async () => {
+        const { on, parsedType } = await placed();
 
-  it('gives the stock built-in mutants with the JSX mutators on, for each corpus file', () => {
+        assert.equal(parsedType(firstContent(on[index])), 'File');
+      });
+    });
+
+  it('gives the stock built-in mutants with the JSX mutators on, for each corpus file', async () => {
+    const { on, stock } = await placed();
+
     assert.deepEqual(
       on.map(({ mutants }) => builtIns(mutants)),
       stock.map(({ mutants }) => builtIns(mutants)),
@@ -143,6 +175,7 @@ describe('the JSX placement, with the JSX mutators on', () => {
   });
 
   it('places an attribute mutant inside the attribute value, a text mutant as null, and an element switch among JSX children in braces', async () => {
+    const { instrumenter, parsedType } = await placed();
     const { files } = await instrumentFully(instrumenter, [
       {
         name: 'placement.tsx',
@@ -164,10 +197,11 @@ describe('the JSX placement, with the JSX mutators on', () => {
       code,
       /<\/p>\{stryMutAct_9fa48\("\d+"\) \? <span>Go<\/span> : \(stryCov_9fa48\("\d+"\), <button>/,
     );
-    assert.doesNotThrow(() => parseTsx(code));
+    assert.equal(parsedType(code), 'File');
   });
 
   it('places an attribute, a text and an element switch on one <a href> at once', async () => {
+    const { instrumenter, parsedType } = await placed();
     const { files, mutants } = await instrumentFully(instrumenter, [
       {
         name: 'link.tsx',
@@ -180,6 +214,6 @@ describe('the JSX placement, with the JSX mutators on', () => {
       'MuirProteusReactTextLiteral',
       'MuirProteusReactUrlAttribute',
     ]);
-    assert.doesNotThrow(() => parseTsx(defined(files[0]).content));
+    assert.equal(parsedType(defined(files[0]).content), 'File');
   });
 });

@@ -3,7 +3,7 @@
 // on leaving a statement, then call it at a later node: what the mutator read of the file must be the file before
 // the switch.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { it } from 'node:test';
 
 import {
   File,
@@ -12,6 +12,7 @@ import {
   transformSync,
   traverse,
   types,
+  type InputOptions,
   type NodePath,
 } from '@babel/core';
 
@@ -34,11 +35,11 @@ interface StoryFile {
 
 /** Walks `source` inside Babel's own File, as Stryker's instrumenter does, so each path carries the file. */
 function parse(source: string): StoryFile {
-  const input = {
+  const input: InputOptions = {
     configFile: false,
     babelrc: false,
     filename: 'case.stories.ts',
-    parserOpts: { plugins: ['typescript' as const] },
+    parserOpts: { plugins: ['typescript'] },
   };
   const options = loadOptionsSync(input);
   assert.ok(options);
@@ -76,7 +77,7 @@ function mutantTypes(
 function placeSwitch({ node }: NodePath): void {
   const declaration =
     node.type === 'ExportNamedDeclaration' ? node.declaration : node;
-  assert.ok(declaration?.type === 'VariableDeclaration');
+  assert.strictEqual(declaration?.type, 'VariableDeclaration');
   const [declarator] = declaration.declarations;
   assert.ok(declarator?.init);
   declarator.init = types.conditionalExpression(
@@ -120,7 +121,7 @@ const factoryStubStatement = [
   '',
 ].join('\n');
 
-test('MuirProteusStorybookTestSpyStub removes a stub statement after a mutant is placed earlier in a line-range run', () => {
+it('MuirProteusStorybookTestSpyStub removes a stub statement after a mutant is placed earlier in a line-range run', () => {
   const file = parse(factoryStubStatement);
   const story = file.at('export const Story', 'ExportNamedDeclaration');
   const mutator = muirProteusStorybookTestSpyStubMutator();
@@ -134,7 +135,7 @@ test('MuirProteusStorybookTestSpyStub removes a stub statement after a mutant is
   );
 });
 
-test('MuirProteusStorybookTestSpyStubOutcome flips a stub after a mutant is placed earlier in a line-range run', () => {
+it('MuirProteusStorybookTestSpyStubOutcome flips a stub after a mutant is placed earlier in a line-range run', () => {
   const file = parse(factoryStubStatement);
   const story = file.at('export const Story', 'ExportNamedDeclaration');
   const mutator = muirProteusStorybookTestSpyStubOutcomeMutator();
@@ -148,7 +149,7 @@ test('MuirProteusStorybookTestSpyStubOutcome flips a stub after a mutant is plac
   );
 });
 
-test('MuirProteusStorybookTestInteraction removes a raw DOM interaction after a mutant is placed earlier in a line-range run', () => {
+it('MuirProteusStorybookTestInteraction removes a raw DOM interaction after a mutant is placed earlier in a line-range run', () => {
   const file = parse(
     [
       "import preview from '../.storybook/preview';",
@@ -179,7 +180,7 @@ test('MuirProteusStorybookTestInteraction removes a raw DOM interaction after a 
   );
 });
 
-test('MuirProteusStorybookTestAssertionBefore copies a check before an interaction after a mutant is placed in an earlier statement', () => {
+it('MuirProteusStorybookTestAssertionBefore copies a check before an interaction after a mutant is placed in an earlier statement', () => {
   const file = parse(
     [
       'export const Story = {',
@@ -207,7 +208,7 @@ test('MuirProteusStorybookTestAssertionBefore copies a check before an interacti
   );
 });
 
-test('MuirProteusStorybookTestAssertionBefore reads the earlier statements as written when a mutant is placed in the one its check repeats', () => {
+it('MuirProteusStorybookTestAssertionBefore reads the earlier statements as written when a mutant is placed in the one its check repeats', () => {
   const file = parse(
     [
       'export const Story = {',
@@ -235,7 +236,7 @@ test('MuirProteusStorybookTestAssertionBefore reads the earlier statements as wr
   );
 });
 
-test('MuirProteusStorybookTestStoryGlobals mutates story globals after a mutant is placed earlier in a line-range run', () => {
+it('MuirProteusStorybookTestStoryGlobals mutates story globals after a mutant is placed earlier in a line-range run', () => {
   const file = parse(
     [
       "const meta = { title: 'Probe', parameters: { viewport: { defaultViewport: 'mobile1' } } };",
@@ -290,7 +291,7 @@ function perFileError(
   return errors[0];
 }
 
-test('a per-file read that throws names the story file and keeps the error as its cause', () => {
+it('a per-file read that throws names the story file and keeps the error as its cause', () => {
   const deep = new RangeError('Maximum call stack size exceeded');
   const error = perFileError(deep, { filename: 'deep.stories.ts' });
 
@@ -302,7 +303,7 @@ test('a per-file read that throws names the story file and keeps the error as it
   assert.equal(error.cause, deep);
 });
 
-test('a per-file read that throws in a file with no name says so without a path', () => {
+it('a per-file read that throws in a file with no name says so without a path', () => {
   const error = perFileError(new RangeError('deep'), {});
 
   assert.ok(error instanceof Error);

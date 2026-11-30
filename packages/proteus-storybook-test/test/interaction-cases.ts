@@ -45,18 +45,22 @@ const userEventModuleNames: readonly string[] = [
 ];
 
 const interactionCases: readonly Case[] = [
-  ...userEventCalls.map(([method, args]) => ({
-    id: `user-event-method-${method}`,
-    title: `an awaited userEvent.${method} statement is removed`,
-    source: inPlay(`await userEvent.${method}(${args});`),
-    expect: [[interaction, ';'] as const],
-  })),
-  ...vitestBrowserCalls.map(([method, args]) => ({
-    id: `vitest-browser-method-${method}`,
-    title: `an awaited Vitest browser userEvent.${method} statement is removed`,
-    source: `import { userEvent } from 'vitest/browser';\n${inPlay(`await userEvent.${method}(${args});`)}`,
-    expect: [[interaction, ';'] as const],
-  })),
+  ...userEventCalls.map(
+    ([method, args]): Case => ({
+      id: `user-event-method-${method}`,
+      title: `an awaited userEvent.${method} statement is removed`,
+      source: inPlay(`await userEvent.${method}(${args});`),
+      expect: [[interaction, ';']],
+    }),
+  ),
+  ...vitestBrowserCalls.map(
+    ([method, args]): Case => ({
+      id: `vitest-browser-method-${method}`,
+      title: `an awaited Vitest browser userEvent.${method} statement is removed`,
+      source: `import { userEvent } from 'vitest/browser';\n${inPlay(`await userEvent.${method}(${args});`)}`,
+      expect: [[interaction, ';']],
+    }),
+  ),
   {
     id: 'user-event-click',
     title: 'an awaited userEvent.click statement is removed',
@@ -349,18 +353,22 @@ const interactionCases: readonly Case[] = [
     source: `import * as ue from 'storybook/test';\n${inPlayWith(['canvas'], "await ue.default.click(canvas.getByRole('button'));")}`,
     expect: [],
   },
-  ...userEventModuleNames.map((module) => ({
-    id: `named-import-${module}`,
-    title: `a call on userEvent imported by name from '${module}' is removed`,
-    source: `import { userEvent } from '${module}';\n${inPlayWith(['canvas'], "await userEvent.click(canvas.getByRole('button'));")}`,
-    expect: [[interaction, ';'] as const],
-  })),
-  ...userEventModuleNames.map((module) => ({
-    id: `default-import-${module}`,
-    title: `a call on the default import of '${module}' named userEvent is removed`,
-    source: `import userEvent from '${module}';\n${inPlayWith(['canvas'], "await userEvent.click(canvas.getByRole('button'));")}`,
-    expect: [[interaction, ';'] as const],
-  })),
+  ...userEventModuleNames.map(
+    (module): Case => ({
+      id: `named-import-${module}`,
+      title: `a call on userEvent imported by name from '${module}' is removed`,
+      source: `import { userEvent } from '${module}';\n${inPlayWith(['canvas'], "await userEvent.click(canvas.getByRole('button'));")}`,
+      expect: [[interaction, ';']],
+    }),
+  ),
+  ...userEventModuleNames.map(
+    (module): Case => ({
+      id: `default-import-${module}`,
+      title: `a call on the default import of '${module}' named userEvent is removed`,
+      source: `import userEvent from '${module}';\n${inPlayWith(['canvas'], "await userEvent.click(canvas.getByRole('button'));")}`,
+      expect: [[interaction, ';']],
+    }),
+  ),
   {
     id: 'choice-with-other-side',
     title:

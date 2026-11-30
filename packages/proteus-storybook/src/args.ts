@@ -113,7 +113,10 @@ export function muirProteusStorybookSitesIn(program: NodePath): Sites {
     program,
     () => {
       const paths: ReadonlyMap<unknown, NodePath> = new Map(
-        descendants(program).map((path) => [path.node, path] as const),
+        descendants(program).map((path): readonly [unknown, NodePath] => [
+          path.node,
+          path,
+        ]),
       );
 
       return argsSites(
@@ -139,8 +142,10 @@ function argsSites(
 ): Sites {
   return new Map(
     muirMoiraStorybookSitesOf(body, 'args', fileName).map(
-      ({ node, runs, proofs }) =>
-        [node, { leftAlone: leftAlone(node, runs, readsOf), proofs }] as const,
+      ({ node, runs, proofs }): readonly [unknown, Kept] => [
+        node,
+        { leftAlone: leftAlone(node, runs, readsOf), proofs },
+      ],
     ),
   );
 }
@@ -288,12 +293,12 @@ function boundReads(target: NodePath, read: Read): Reads {
 
 /** The keys that one read, a path that evaluates to `read`, reads. */
 function readsAt(path: NodePath, read: Read): Reads {
-  const parent = path.parentPath;
-
   // Stryker disable next-line ConditionalExpression,BlockStatement: a read is an identifier or member expression inside the file, and only a Program path has no parent path
-  if (parent === null) {
+  if (path.isProgram()) {
     return 'whole';
   }
+
+  const parent = path.parentPath;
 
   // A read that is the computed key of its member, as in x[context], gets no key from memberKey, so it reads the whole.
   if (parent.isMemberExpression()) {

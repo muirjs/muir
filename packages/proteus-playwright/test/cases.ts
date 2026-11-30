@@ -13,7 +13,7 @@ const focus = 'MuirProteusPlaywrightFocusAction';
 const navigation = 'MuirProteusPlaywrightNavigationAction';
 
 // The APIRequestContext methods that send a request (playwright-core client/fetch.ts at v1.64.1).
-const requestMethods = [
+const requestMethods: readonly string[] = [
   'delete',
   'fetch',
   'get',
@@ -21,7 +21,7 @@ const requestMethods = [
   'patch',
   'post',
   'put',
-] as const;
+];
 
 function inTest(statement: string): string {
   return `test('case', async ({ page }) => {\n  ${statement}\n});`;
@@ -105,7 +105,7 @@ export const cases: readonly Case[] = [
       ['reload', ''],
       ['goBack', ''],
       ['goForward', ''],
-    ] as const
+    ] satisfies readonly (readonly [string, string])[]
   ).map(([method, rest]) =>
     removed(
       navigation,
@@ -305,18 +305,18 @@ export const cases: readonly Case[] = [
     "test('case', async ({ visit }) => {\n  await visit('/');\n});",
     'visit-default',
   ),
-  ...requestMethods.flatMap((method) => [
+  ...requestMethods.flatMap((method): Case[] => [
     {
       id: `${method}-request`,
       title: `an awaited request.${method} is removed`,
       source: `test('case', async ({ request }) => {\n  await request.${method}('/api');\n});`,
-      expect: [[input, ';']] as const,
+      expect: [[input, ';']],
     },
     {
       id: `${method}-page-request`,
       title: `an awaited page.request.${method} is removed`,
       source: `test('case', async ({ page }) => {\n  await page.request.${method}('/api');\n});`,
-      expect: [[input, ';']] as const,
+      expect: [[input, ';']],
     },
   ]),
   untouched(
