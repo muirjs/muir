@@ -64,6 +64,10 @@ check.
 an ES module `import`, not a CommonJS `require`, so a CommonJS test file gets no mutant from them.
 `MuirProteusNodeTestCatchAssert` finds assertions by name and also counts a `require`d `assert`.
 
+A run in which no file makes a valid mutant, such as one over CommonJS test files with no `try`/`catch` that asserts,
+exits 0 under every `thresholds.break`, 100 included. A threshold on this configuration proves something only when the
+report shows mutants in the test files.
+
 ### Default mutators
 
 | Mutator                              | What it changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
