@@ -14,6 +14,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   muirMoiraStorybookIsStoryFile,
+  muirMoiraStorybookLoaderError,
+  muirMoiraStorybookLoaderTimeoutMs,
   muirMoiraStorybookParseLoaderResult,
   muirMoiraStorybookStoryFilePaths,
   muirMoiraStorybookProject,
@@ -21,6 +23,39 @@ import {
 
 const fixtures = fileURLToPath(new URL('fixtures/', import.meta.url));
 const packageName = '@muirjs/calling-plugin';
+
+/** A temporary root with a project `broken` whose `storybook` and `vitest/node` imports run `module`. */
+function brokenStorybook(t: TestContext, module: string): string {
+  const root = mkdtempSync(join(tmpdir(), 'muir-broken-storybook-'));
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+  const files: Readonly<Record<string, string>> = {
+    'broken/package.json': '{"type":"module"}',
+    'broken/.storybook/main.js': 'export default { stories: [] };\n',
+    'broken/node_modules/storybook/package.json': JSON.stringify({
+      name: 'storybook',
+      type: 'module',
+      exports: {
+        './internal/core-server': './broken.js',
+        './internal/server-errors': './broken.js',
+      },
+    }),
+    'broken/node_modules/storybook/broken.js': module,
+    'broken/node_modules/vitest/package.json': JSON.stringify({
+      name: 'vitest',
+      type: 'module',
+      exports: { './node': './broken.js' },
+    }),
+    'broken/node_modules/vitest/broken.js': module,
+  };
+  Object.entries(files).forEach(([file, text]) => {
+    mkdirSync(join(root, file, '..'), { recursive: true });
+    writeFileSync(join(root, file), text);
+  });
+
+  return root;
+}
 
 function setup(fixture: string, root = fixtures) {
   const lines: string[] = [];
@@ -158,6 +193,31 @@ describe('storybookProject', () => {
       assert.deepEqual(lines, [
         `info: @muirjs/calling-plugin: no Storybook main file in ${project.configDir}, so story files are guessed by the name pattern of Storybook's CSF indexer: names ending in stories or story with a .js, .jsx, .mjs, .mjsx, .ts or .tsx extension`,
       ]);
+    });
+  });
+
+  it('warns, naming the error, when Storybook and its error module fail to import, and ends a loader that keeps a timer running', (t) => {
+    const root = brokenStorybook(
+      t,
+      "setInterval(() => {}, 60_000);\nthrow new Error('broken storybook');\n",
+    );
+
+    const { lines } = setup('broken', root);
+
+    assert.match(
+      lines.find((line) => line.includes('Storybook could not load')) ?? '',
+      /^warn: @muirjs\/calling-plugin: Storybook could not load .+: Error: broken storybook$/,
+    );
+  });
+
+  it('throws, naming the package, the config folder, the exit code and what the loader wrote, when the loader exits early', (t) => {
+    const root = brokenStorybook(
+      t,
+      "process.stderr.write('out of memory\\n');\nprocess.exit(3);\n",
+    );
+
+    assert.throws(() => setup('broken', root), {
+      message: `${packageName}: the Storybook loader for ${join(root, 'broken', '.storybook')} exited with code 3: out of memory`,
     });
   });
 
@@ -742,5 +802,41 @@ describe('storybookProject', () => {
 
       assert.doesNotMatch(lines.join('\n'), /^\s+at /m);
     });
+  });
+});
+
+describe('muirMoiraStorybookLoaderError', () => {
+  it('names the time limit for a loader that timed out, and keeps the error as its cause', () => {
+    const error = Object.assign(new Error('spawnSync ETIMEDOUT'), {
+      code: 'ETIMEDOUT',
+      status: null,
+    });
+
+    const thrown = muirMoiraStorybookLoaderError(
+      packageName,
+      'D:/p/.storybook',
+      error,
+      '',
+    );
+
+    assert.deepEqual(
+      { message: thrown.message, cause: thrown.cause },
+      {
+        message: `${packageName}: the Storybook loader for D:/p/.storybook did not finish within ${muirMoiraStorybookLoaderTimeoutMs / 1000} s`,
+        cause: error,
+      },
+    );
+  });
+
+  it('ends at the exit code when the loader wrote nothing but whitespace', () => {
+    assert.equal(
+      muirMoiraStorybookLoaderError(
+        packageName,
+        'D:/p/.storybook',
+        { status: 1 },
+        '\n',
+      ).message,
+      `${packageName}: the Storybook loader for D:/p/.storybook exited with code 1`,
+    );
   });
 });

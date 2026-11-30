@@ -1,5 +1,5 @@
 import { realpathSync, writeFileSync } from 'node:fs';
-import { register } from 'node:module';
+import { registerHooks } from 'node:module';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -20,34 +20,22 @@ if (configDir === undefined || resultFile === undefined) {
   );
 }
 
-const projectFirstResolve = `
-let child;
-let project;
-
-export function initialize(data) {
-  ({ child, project } = data);
-}
-
-export async function resolve(specifier, context, nextResolve) {
-  if (context.parentURL === child) {
-    try {
-      return await nextResolve(specifier, { ...context, parentURL: project });
-    } catch {
-      // Without parentURL here, Node resolves from the failed attempt's parentURL again.
-      return nextResolve(specifier, { ...context, parentURL: child });
-    }
-  }
-
-  return nextResolve(specifier, context);
-}
-`;
-
 const projectDir = resolve(configDir, '..');
+const child = import.meta.url;
+const project = pathToFileURL(join(projectDir, 'package.json')).href;
 
-register(`data:text/javascript,${encodeURIComponent(projectFirstResolve)}`, {
-  data: {
-    child: import.meta.url,
-    project: pathToFileURL(join(projectDir, 'package.json')).href,
+// Not module.register(), which Node.js 26 deprecates (DEP0205).
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (context.parentURL === child) {
+      try {
+        return nextResolve(specifier, { ...context, parentURL: project });
+      } catch {
+        return nextResolve(specifier, { ...context, parentURL: child });
+      }
+    }
+
+    return nextResolve(specifier, context);
   },
 });
 
@@ -61,6 +49,10 @@ const result: MuirMoiraStorybookLoaderResult = {
 };
 
 writeFileSync(resultFile, JSON.stringify(result));
+// A timer or socket that main.ts, a preset or Vitest leaves open would keep the process alive. An exit while the
+// process still finishes work hung at times, so it gets that time to end by itself first.
+// Stryker disable next-line MuirProteusNodeTimerDelay: the delay only gives the process time to end; 1 ms more or less changes no result
+setTimeout(() => process.exit(0), 2000).unref();
 
 /** Storybook 10.6.5 addon-vitest: storybookTest() puts the tag filter in its project's test.env (vitest-plugin/index.ts 424-426). */
 async function testTags(
@@ -165,11 +157,13 @@ async function load(
 
     return { kind: 'loaded', storyFiles, pluginNames };
   } catch (error) {
-    const { MainFileMissingError } = await import(
-      'storybook/internal/server-errors'
+    // The import fails too when Storybook itself does not import.
+    const serverErrors = await import('storybook/internal/server-errors').catch(
+      () => undefined,
     );
 
-    return error instanceof MainFileMissingError
+    return serverErrors !== undefined &&
+      error instanceof serverErrors.MainFileMissingError
       ? { kind: 'no-main' }
       : { kind: 'failed', error: withoutStack(error) };
   }

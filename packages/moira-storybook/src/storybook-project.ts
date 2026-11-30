@@ -1,5 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { globSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  closeSync,
+  globSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -267,18 +274,35 @@ function loadStorybook(
 } {
   const resultDir = mkdtempSync(join(tmpdir(), 'muir-storybook-'));
   const resultFile = join(resultDir, 'result.json');
+  const stderrFile = join(resultDir, 'stderr.txt');
+  // A file, not a pipe: execFileSync waits for a pipe to close, and a process Storybook starts can hold it open.
+  const stderr = openSync(stderrFile, 'w');
 
   try {
-    execFileSync(
-      process.execPath,
-      [
-        childFile,
+    try {
+      execFileSync(
+        process.execPath,
+        [
+          childFile,
+          configDir,
+          resultFile,
+          ...(vitestConfigFile === undefined ? [] : [vitestConfigFile]),
+        ],
+        {
+          stdio: ['ignore', 'ignore', stderr],
+          timeout: muirMoiraStorybookLoaderTimeoutMs,
+        },
+      );
+    } catch (error) {
+      throw muirMoiraStorybookLoaderError(
+        packageName,
         configDir,
-        resultFile,
-        ...(vitestConfigFile === undefined ? [] : [vitestConfigFile]),
-      ],
-      { stdio: 'ignore' },
-    );
+        error,
+        readFileSync(stderrFile, 'utf8'),
+      );
+    } finally {
+      closeSync(stderr);
+    }
 
     return muirMoiraStorybookParseLoaderResult(
       JSON.parse(readFileSync(resultFile, 'utf8')),
@@ -287,6 +311,31 @@ function loadStorybook(
   } finally {
     rmSync(resultDir, { recursive: true, force: true });
   }
+}
+
+/** How long the Storybook loader child may run: it loads Storybook's presets and Vitest's config. */
+export const muirMoiraStorybookLoaderTimeoutMs = 300_000;
+
+/**
+ * The error for a Storybook loader child that `execFileSync` reports as timed out or ended with an exit code, with
+ * what the child wrote to stderr.
+ */
+export function muirMoiraStorybookLoaderError(
+  packageName: string,
+  configDir: string,
+  error: unknown,
+  stderr: string,
+): Error {
+  const how =
+    muirMoiraStorybookField(error, 'code') === 'ETIMEDOUT'
+      ? `did not finish within ${muirMoiraStorybookLoaderTimeoutMs / 1000} s`
+      : `exited with code ${String(muirMoiraStorybookField(error, 'status'))}`;
+  const written = stderr.trim();
+
+  return new Error(
+    `${packageName}: the Storybook loader for ${configDir} ${how}${written === '' ? '' : `: ${written}`}`,
+    { cause: error },
+  );
 }
 
 /** Parses the result file of the Storybook loader child, which `LoaderResult` describes. */

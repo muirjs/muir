@@ -57,7 +57,9 @@ installing one of them installs this one. It has no Stryker peer dependency.
 - `muirMoiraStorybookProject`, `muirMoiraStorybookIsStoryFile` and `muirMoiraStorybookStoryFilePaths`, with the types
   `MuirMoiraStorybookProject` and `MuirMoiraStorybookProjectLog`: read one Storybook config folder once (its story
   files, its preview's reset settings, the tag filter, and whether the mock transformer runs) and tell story files
-  from other files. The caller passes its package name, which starts every message the reader logs or throws.
+  from other files. The caller passes its package name, which starts every message the reader logs or throws. The
+  reader loads Storybook and Vitest in a child process. It throws when that process exits with an error or runs
+  longer than 5 minutes, with what the process wrote to stderr.
 - `muirMoiraStorybookDefaultTestTags`, with the type `MuirMoiraStorybookTestTags`: the tag filter of Storybook's Vitest
   addon, and its default.
 - `muirMoiraStorybookParseProgram`: parses a story file as Stryker's instrumenter does.
