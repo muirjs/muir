@@ -5,7 +5,6 @@ import {
   muirMoiraStorybookAssignmentRootWithoutUnwrap,
   muirMoiraStorybookDeclarationOf,
   muirMoiraStorybookIndexedTestCallOf,
-  muirMoiraStorybookIsMember,
   muirMoiraStorybookIsStoryFactoryCall,
   muirMoiraStorybookMemberRoot,
   muirMoiraStorybookStoryArgument,
@@ -14,9 +13,24 @@ import {
 } from './csf-nodes.ts';
 import { muirMoiraStorybookIsRecord } from './is-record.ts';
 import {
-  muirMoiraStorybookField,
-  muirMoiraStorybookList,
-} from './node-field.ts';
+  muirMoiraStorybookExpressionOf,
+  muirMoiraStorybookIsAssignmentExpression,
+  muirMoiraStorybookIsComputed,
+  muirMoiraStorybookIsIdentifier,
+  muirMoiraStorybookIsMember,
+  muirMoiraStorybookIsNamedDeclaration,
+  muirMoiraStorybookIsObjectLiteral,
+  muirMoiraStorybookIsObjectProperty,
+  muirMoiraStorybookIsPlainMember,
+  muirMoiraStorybookIsSpreadElement,
+  muirMoiraStorybookIsVariableDeclaration,
+  muirMoiraStorybookNameOf,
+  muirMoiraStorybookSpecifiersOf,
+  type MuirMoiraStorybookIdentifier,
+  type MuirMoiraStorybookNode,
+} from './node-views.ts';
+
+type Node = MuirMoiraStorybookNode;
 
 interface NamesReadElsewhere {
   readonly usedOutsideReadForms: ReadonlySet<unknown>;
@@ -26,9 +40,9 @@ interface NamesReadElsewhere {
 }
 
 export function muirMoiraStorybookNamesReadElsewhere(
-  body: readonly unknown[],
+  body: readonly Node[],
   bindings: MuirMoiraStorybookBindings,
-  metaBindings: readonly (readonly [unknown, unknown])[],
+  metaBindings: readonly (readonly [unknown, Node | undefined])[],
 ): NamesReadElsewhere {
   const reaches = reachesOf([...bindings, ...metaBindings], bindings);
   const read = new Set([
@@ -37,7 +51,7 @@ export function muirMoiraStorybookNamesReadElsewhere(
   ]);
   const usedOutsideReadForms = identifiersIgnoringScopes(body)
     .filter((identifier) => !read.has(identifier))
-    .map((identifier) => muirMoiraStorybookField(identifier, 'name'));
+    .map((identifier) => identifier.name);
   const assignments = body.flatMap(muirMoiraStorybookAssignmentOf);
   const written = withFamilies(
     new Set([
@@ -67,48 +81,45 @@ export function muirMoiraStorybookNamesReadElsewhere(
   };
 }
 
-function identifiersInReadForms(statement: unknown): readonly unknown[] {
+function identifiersInReadForms(
+  statement: Node,
+): readonly (Node | null | undefined)[] {
   const declaration = muirMoiraStorybookDeclarationOf(statement);
+  const expression = muirMoiraStorybookExpressionOf(statement);
 
   return [
-    muirMoiraStorybookField(declaration, 'id'),
-    ...muirMoiraStorybookList(
-      muirMoiraStorybookField(declaration, 'declarations'),
+    muirMoiraStorybookIsNamedDeclaration(declaration)
+      ? declaration.id
+      : undefined,
+    ...(muirMoiraStorybookIsVariableDeclaration(declaration)
+      ? declaration.declarations
+      : []
     ).flatMap((declarator) => {
-      const init = muirMoiraStorybookUnwrap(
-        muirMoiraStorybookField(declarator, 'init'),
-      );
+      const init = muirMoiraStorybookUnwrap(declarator.init);
 
       return [
-        muirMoiraStorybookField(declarator, 'id'),
+        declarator.id,
         muirMoiraStorybookIsStoryFactoryCall(init)
-          ? muirMoiraStorybookField(init, 'callee', 'object')
+          ? init.callee.object
           : undefined,
       ];
     }),
-    ...muirMoiraStorybookList(
-      muirMoiraStorybookField(statement, 'specifiers'),
-    ).flatMap((specifier) => [
-      muirMoiraStorybookField(specifier, 'local'),
-      muirMoiraStorybookField(specifier, 'exported'),
+    ...muirMoiraStorybookSpecifiersOf(statement).flatMap((specifier) => [
+      specifier.local,
+      specifier.exported,
     ]),
-    ...(muirMoiraStorybookIndexedTestCallOf(statement).some(
-      muirMoiraStorybookArgumentsAreTold,
-    )
+    ...muirMoiraStorybookIndexedTestCallOf(statement)
+      .filter(muirMoiraStorybookArgumentsAreTold)
+      .flatMap(({ receiver, args }) => [receiver, ...args]),
+    ...(muirMoiraStorybookIsAssignmentExpression(expression) &&
+    expression.operator === '='
       ? [
-          muirMoiraStorybookField(statement, 'expression', 'callee', 'object'),
-          ...muirMoiraStorybookList(
-            muirMoiraStorybookField(statement, 'expression', 'arguments'),
-          ),
-        ]
-      : // Stryker disable next-line ArrayDeclaration: this list is only searched for identifier nodes, and a string is none
-        []),
-    ...(muirMoiraStorybookField(statement, 'expression', 'operator') === '='
-      ? [
-          muirMoiraStorybookAssignmentRootWithoutUnwrap(
-            muirMoiraStorybookField(statement, 'expression', 'left', 'object'),
-          ),
-          muirMoiraStorybookField(statement, 'expression', 'right'),
+          muirMoiraStorybookIsMember(expression.left)
+            ? muirMoiraStorybookAssignmentRootWithoutUnwrap(
+                expression.left.object,
+              )
+            : undefined,
+          expression.right,
         ]
       : // Stryker disable next-line ArrayDeclaration: this list is only searched for identifier nodes, and a string is none
         []),
@@ -134,9 +145,9 @@ function writtenThrough(
   usedOutsideReadForms: readonly unknown[],
 ): readonly string[] {
   return assignments.flatMap(({ target, path, value }) => {
-    const name = muirMoiraStorybookField(value, 'name');
+    const name = muirMoiraStorybookNameOf(value);
 
-    return typeof name === 'string' &&
+    return name !== undefined &&
       (usedOutsideReadForms.includes(target) ||
         assignments.some(
           (other) =>
@@ -166,27 +177,23 @@ function withFamilies(
 interface Reach {
   readonly from: unknown;
   readonly to: string;
-  readonly identifier: unknown;
+  readonly identifier: Node;
   readonly holdsWhole: boolean;
 }
 
 function reachesOf(
-  inits: readonly (readonly [unknown, unknown])[],
+  inits: readonly (readonly [unknown, Node | undefined])[],
   bindings: MuirMoiraStorybookBindings,
 ): readonly Reach[] {
   return inits.flatMap(([from, init]) => {
     const wholeHeld = wholeHeldRoots(init);
 
     return identifiersSharedBy(init).flatMap((identifier) => {
-      const to = muirMoiraStorybookField(identifier, 'name');
+      const to = identifier.name;
 
-      return typeof to === 'string' &&
-        bindings.has(to) &&
+      return bindings.has(to) &&
         !primitiveTypes.includes(
-          muirMoiraStorybookField(
-            muirMoiraStorybookUnwrap(bindings.get(to)),
-            'type',
-          ),
+          muirMoiraStorybookUnwrap(bindings.get(to))?.type,
         )
         ? [
             {
@@ -202,20 +209,20 @@ function reachesOf(
 }
 
 /** The nodes whose whole object `init` holds: `init` itself as a name, else the root of each spread of its story object. Only looked up by identifier, so a property that is no spread adds an `undefined` root that matches none. */
-function wholeHeldRoots(init: unknown): readonly unknown[] {
+function wholeHeldRoots(init: Node | undefined): readonly (Node | undefined)[] {
   const current = muirMoiraStorybookUnwrap(init);
 
-  if (muirMoiraStorybookField(current, 'type') === 'Identifier') {
+  if (muirMoiraStorybookIsIdentifier(current)) {
     return [current];
   }
 
-  return muirMoiraStorybookList(
-    muirMoiraStorybookField(
-      muirMoiraStorybookStoryArgument(current),
-      'properties',
-    ),
-  ).map((property) =>
-    muirMoiraStorybookMemberRoot(muirMoiraStorybookField(property, 'argument')),
+  const story = muirMoiraStorybookStoryArgument(current);
+
+  return (muirMoiraStorybookIsObjectLiteral(story) ? story.properties : []).map(
+    (property) =>
+      muirMoiraStorybookIsSpreadElement(property)
+        ? muirMoiraStorybookMemberRoot(property.argument)
+        : undefined,
   );
 }
 
@@ -228,10 +235,12 @@ const primitiveTypes: readonly unknown[] = [
   'TemplateLiteral',
 ];
 
-function identifiersSharedBy(node: unknown): readonly unknown[] {
+function identifiersSharedBy(
+  node: Node | undefined,
+): readonly MuirMoiraStorybookIdentifier[] {
   const current = muirMoiraStorybookUnwrap(node);
 
-  if (muirMoiraStorybookField(current, 'type') === 'Identifier') {
+  if (muirMoiraStorybookIsIdentifier(current)) {
     return [current];
   }
 
@@ -240,40 +249,47 @@ function identifiersSharedBy(node: unknown): readonly unknown[] {
   }
 
   if (muirMoiraStorybookIsMember(current)) {
-    return identifiersSharedBy(muirMoiraStorybookField(current, 'object'));
+    return identifiersSharedBy(current.object);
   }
 
-  return muirMoiraStorybookList(
-    muirMoiraStorybookField(current, 'properties'),
-  ).flatMap((property) =>
-    identifiersSharedBy(
-      muirMoiraStorybookField(
-        property,
-        muirMoiraStorybookField(property, 'type') === 'SpreadElement'
-          ? 'argument'
-          : 'value',
-      ),
-    ),
-  );
+  return (
+    muirMoiraStorybookIsObjectLiteral(current) ? current.properties : []
+  ).flatMap((property) => {
+    if (muirMoiraStorybookIsSpreadElement(property)) {
+      return identifiersSharedBy(property.argument);
+    }
+
+    return muirMoiraStorybookIsObjectProperty(property)
+      ? identifiersSharedBy(property.value)
+      : [];
+  });
 }
 
-function identifiersIgnoringScopes(node: unknown): readonly unknown[] {
-  if (!muirMoiraStorybookIsRecord(node) || node['type'] === 'TSTypeQuery') {
+function identifiersIgnoringScopes(
+  value: unknown,
+): readonly MuirMoiraStorybookIdentifier[] {
+  if (!muirMoiraStorybookIsRecord(value) || value['type'] === 'TSTypeQuery') {
     // Stryker disable next-line ArrayDeclaration: a string in this list gives namesReadElsewhere an undefined name, which marks only a story whose local is undefined: a namespace re-export, which Storybook 10.6.5's index never lists, or a re-export by string name, which its Vitest transform does not test; classifyStubs drops both, and csfShapes never reads the flag
     return [];
   }
 
-  if (node['type'] === 'Identifier') {
-    return [node];
+  if (muirMoiraStorybookIsIdentifier(value)) {
+    return [value];
   }
 
-  if (node['type'] === 'MemberExpression' && node['computed'] === false) {
-    return identifiersIgnoringScopes(node['object']);
+  if (
+    muirMoiraStorybookIsPlainMember(value) &&
+    !muirMoiraStorybookIsComputed(value)
+  ) {
+    return identifiersIgnoringScopes(value.object);
   }
 
-  if (node['type'] === 'ObjectProperty' && node['computed'] === false) {
-    return identifiersIgnoringScopes(node['value']);
+  if (
+    muirMoiraStorybookIsObjectProperty(value) &&
+    !muirMoiraStorybookIsComputed(value)
+  ) {
+    return identifiersIgnoringScopes(value.value);
   }
 
-  return Object.values(node).flatMap(identifiersIgnoringScopes);
+  return Object.values(value).flatMap(identifiersIgnoringScopes);
 }

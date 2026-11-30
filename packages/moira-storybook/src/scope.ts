@@ -1,19 +1,36 @@
+import { muirMoiraStorybookUnwrap } from './csf-nodes.ts';
+import { muirMoiraStorybookChildNodes } from './node-tree.ts';
 import {
-  muirMoiraStorybookIsMember,
-  muirMoiraStorybookUnwrap,
-} from './csf-nodes.ts';
-import {
-  muirMoiraStorybookIsRecord,
-  muirMoiraStorybookIsStringArray,
-} from './is-record.ts';
-import {
-  muirMoiraStorybookField,
-  muirMoiraStorybookList,
-} from './node-field.ts';
-import {
-  muirMoiraStorybookChildNodes,
+  muirMoiraStorybookFieldsOf,
+  muirMoiraStorybookIsArrayPattern,
+  muirMoiraStorybookIsAssignmentExpression,
+  muirMoiraStorybookIsAssignmentPattern,
+  muirMoiraStorybookIsCatchClause,
+  muirMoiraStorybookIsClassDeclaration,
+  muirMoiraStorybookIsClassExpression,
+  muirMoiraStorybookIsComputed,
+  muirMoiraStorybookIsForInOf,
   muirMoiraStorybookIsFunction,
-} from './node-tree.ts';
+  muirMoiraStorybookIsIdentifier,
+  muirMoiraStorybookIsImportDeclaration,
+  muirMoiraStorybookIsMember,
+  muirMoiraStorybookIsNode,
+  muirMoiraStorybookIsObjectPattern,
+  muirMoiraStorybookIsObjectProperty,
+  muirMoiraStorybookIsParameterProperty,
+  muirMoiraStorybookIsRestElement,
+  muirMoiraStorybookIsSwitchStatement,
+  muirMoiraStorybookIsTsModule,
+  muirMoiraStorybookIsUpdateExpression,
+  muirMoiraStorybookIsVariableDeclaration,
+  muirMoiraStorybookIsVariableDeclarator,
+  muirMoiraStorybookNodesIn,
+  type MuirMoiraStorybookFunction,
+  type MuirMoiraStorybookIdentifier,
+  type MuirMoiraStorybookNode,
+} from './node-views.ts';
+
+type Node = MuirMoiraStorybookNode;
 
 type BindingKind =
   | 'var'
@@ -26,14 +43,14 @@ type BindingKind =
 
 export interface MuirMoiraStorybookBinding {
   readonly kind: BindingKind;
-  readonly identifier: unknown;
+  readonly identifier: MuirMoiraStorybookIdentifier;
   /** The node that declares it: a variable declarator, an import specifier, a function, a class, a catch clause, or a parameter as the function lists it. */
-  readonly declaration: unknown;
+  readonly declaration: MuirMoiraStorybookNode;
   /**
    * The nodes that give the binding another value after its declaration: each assignment, update or loop head that
    * writes the name, and each second declaration of the name in its scope, such as a later `var` declarator.
    */
-  readonly writes: readonly unknown[];
+  readonly writes: readonly MuirMoiraStorybookNode[];
 }
 
 export interface MuirMoiraStorybookFileScope {
@@ -42,9 +59,11 @@ export interface MuirMoiraStorybookFileScope {
     identifier: unknown,
   ) => MuirMoiraStorybookBinding | undefined;
   /** The identifiers in `node` that read or write a binding, in source order. */
-  readonly referencesIn: (node: unknown) => readonly unknown[];
+  readonly referencesIn: (
+    node: unknown,
+  ) => readonly MuirMoiraStorybookIdentifier[];
   /** The members a write targets, such as `a.b` in `a.b = c`, `[a.b] = c` or `for (a.b of c)`. */
-  readonly writtenMembers: readonly unknown[];
+  readonly writtenMembers: readonly MuirMoiraStorybookNode[];
 }
 
 type DeclaredBinding = Omit<MuirMoiraStorybookBinding, 'writes'>;
@@ -61,7 +80,7 @@ interface Declaration {
   readonly kind: BindingKind;
   readonly scope: Scope;
   readonly readScope: Scope;
-  readonly node: unknown;
+  readonly node: Node;
 }
 
 /** The nodes that open a block scope over all they hold. A function's own body block is its body scope, below the scope of its parameters and `var`s; a class static block also holds its `var`s. */
@@ -115,21 +134,17 @@ const typeDeclarations: readonly unknown[] = [
 ];
 
 /** The children of `node` that may read or write a binding: not its types or labels. */
-function readChildren(node: unknown): readonly unknown[] {
-  const type = muirMoiraStorybookField(node, 'type');
-  const skipped = [
-    typeKeys,
-    nameKeys.get(type),
-    muirMoiraStorybookField(node, 'computed') === true
+function readChildren(node: Node): readonly Node[] {
+  const skippedKeys: readonly string[] = [
+    ...typeKeys,
+    ...(nameKeys.get(node.type) ?? []),
+    ...((muirMoiraStorybookIsComputed(node)
       ? undefined
-      : keyNames.get(type),
-  ]
-    .filter(muirMoiraStorybookIsStringArray)
-    .flat()
-    .map((key) => muirMoiraStorybookField(node, key))
-    .flatMap((value) =>
-      Array.isArray(value) ? muirMoiraStorybookList(value) : [value],
-    );
+      : keyNames.get(node.type)) ?? []),
+  ];
+  const skipped = muirMoiraStorybookFieldsOf(node)
+    .filter(([key]) => skippedKeys.includes(key))
+    .flatMap(([, value]) => muirMoiraStorybookNodesIn(value));
 
   return muirMoiraStorybookChildNodes(node).filter(
     (child) => !skipped.includes(child),
@@ -139,34 +154,40 @@ function readChildren(node: unknown): readonly unknown[] {
 /** The function a binding names: `function <name>() {}`, or `<let | const | var> <name> = <function>`, through any parentheses, cast or non-null assertion around the function. */
 function declaredFunction(
   binding: MuirMoiraStorybookBinding | undefined,
-): unknown {
+): Node | undefined {
   if (binding?.kind === 'function') {
     return binding.declaration;
   }
 
   const declaration = binding?.declaration;
-  const init = muirMoiraStorybookUnwrap(
-    muirMoiraStorybookField(declaration, 'init'),
-  );
 
-  return muirMoiraStorybookField(declaration, 'id') === binding?.identifier &&
-    muirMoiraStorybookIsFunction(init)
-    ? init
+  return muirMoiraStorybookIsVariableDeclarator(declaration) &&
+    declaration.id === binding?.identifier
+    ? muirMoiraStorybookUnwrap(declaration.init)
+    : undefined;
+}
+
+/** The value a write gives its target: an assignment's or loop head's right side, or a second declarator's init. */
+function writtenValueOf(write: Node): Node | null | undefined {
+  if (muirMoiraStorybookIsVariableDeclarator(write)) {
+    return write.init;
+  }
+
+  return muirMoiraStorybookIsAssignmentExpression(write) ||
+    muirMoiraStorybookIsForInOf(write)
+    ? write.right
     : undefined;
 }
 
 /** The functions a binding may name: the one it is declared with, and each one a write of any assignment operator or a later `var` declaration of the same name gives it, through any parentheses, cast or non-null assertion; none for `undefined`. */
 export function muirMoiraStorybookFunctionsOf(
   binding: MuirMoiraStorybookBinding | undefined,
-): readonly unknown[] {
+): readonly MuirMoiraStorybookFunction[] {
   return [
     declaredFunction(binding),
     // Stryker disable next-line ArrayDeclaration: the isFunction filter below drops anything the fallback holds
     ...(binding?.writes ?? []).map((write) =>
-      muirMoiraStorybookUnwrap(
-        muirMoiraStorybookField(write, 'right') ??
-          muirMoiraStorybookField(write, 'init'),
-      ),
+      muirMoiraStorybookUnwrap(writtenValueOf(write)),
     ),
   ].filter(muirMoiraStorybookIsFunction);
 }
@@ -176,11 +197,11 @@ export function muirMoiraStorybookFileScope(
   program: unknown,
 ): MuirMoiraStorybookFileScope {
   const resolved = new WeakMap<object, DeclaredBinding>();
-  const references: (readonly [object, Scope])[] = [];
-  const writes: (readonly [object, unknown])[] = [];
-  const writtenMembers: unknown[] = [];
-  const written = new Map<DeclaredBinding, unknown[]>();
-  const addWrite = (binding: DeclaredBinding, writer: unknown): void => {
+  const references: (readonly [MuirMoiraStorybookIdentifier, Scope])[] = [];
+  const writes: (readonly [MuirMoiraStorybookIdentifier, Node])[] = [];
+  const writtenMembers: Node[] = [];
+  const written = new Map<DeclaredBinding, Node[]>();
+  const addWrite = (binding: DeclaredBinding, writer: Node): void => {
     const writers = written.get(binding);
 
     if (writers === undefined) {
@@ -199,14 +220,15 @@ export function muirMoiraStorybookFileScope(
       ? scope
       : varScope(scope.parent);
   /** Binds `identifier`, or, when its scope already binds the name, as a second `var` or a `var` over a parameter does, writes the existing binding. */
-  const declare = (identifier: unknown, declaration: Declaration): void => {
-    const name = muirMoiraStorybookField(identifier, 'name');
-
-    if (typeof name !== 'string' || !muirMoiraStorybookIsRecord(identifier)) {
+  const declare = (
+    identifier: Node | null | undefined,
+    declaration: Declaration,
+  ): void => {
+    if (!muirMoiraStorybookIsIdentifier(identifier)) {
       return;
     }
 
-    const existing = declaration.scope.bindings.get(name);
+    const existing = declaration.scope.bindings.get(identifier.name);
     const binding = existing ?? {
       kind: declaration.kind,
       identifier,
@@ -217,48 +239,38 @@ export function muirMoiraStorybookFileScope(
       addWrite(existing, declaration.node);
     }
 
-    declaration.scope.bindings.set(name, binding);
+    declaration.scope.bindings.set(identifier.name, binding);
     resolved.set(identifier, binding);
   };
   /** Gives `onName` each identifier that `pattern` declares or writes, type wrappers aside, and reads its defaults, computed keys and member targets in `scope`. */
   const eachName = (
-    pattern: unknown,
+    pattern: Node | null | undefined,
     scope: Scope,
-    onName: (identifier: object) => void,
+    onName: (identifier: MuirMoiraStorybookIdentifier) => void,
   ): void => {
     const node = muirMoiraStorybookUnwrap(pattern);
-    const type = muirMoiraStorybookField(node, 'type');
 
-    if (type === 'Identifier' && muirMoiraStorybookIsRecord(node)) {
+    if (muirMoiraStorybookIsIdentifier(node)) {
       onName(node);
-    } else if (type === 'ObjectPattern') {
-      muirMoiraStorybookList(
-        muirMoiraStorybookField(node, 'properties'),
-      ).forEach((property) => {
-        if (muirMoiraStorybookField(property, 'computed') === true) {
-          visit(muirMoiraStorybookField(property, 'key'), scope);
-        }
+    } else if (muirMoiraStorybookIsObjectPattern(node)) {
+      node.properties.forEach((property) => {
+        if (muirMoiraStorybookIsRestElement(property)) {
+          eachName(property.argument, scope, onName);
+        } else if (muirMoiraStorybookIsObjectProperty(property)) {
+          if (muirMoiraStorybookIsComputed(property)) {
+            visit(property.key, scope);
+          }
 
-        eachName(
-          muirMoiraStorybookField(
-            property,
-            muirMoiraStorybookField(property, 'type') === 'RestElement'
-              ? 'argument'
-              : 'value',
-          ),
-          scope,
-          onName,
-        );
+          eachName(property.value, scope, onName);
+        }
       });
-    } else if (type === 'ArrayPattern') {
-      muirMoiraStorybookList(muirMoiraStorybookField(node, 'elements')).forEach(
-        (element) => eachName(element, scope, onName),
-      );
-    } else if (type === 'AssignmentPattern') {
-      eachName(muirMoiraStorybookField(node, 'left'), scope, onName);
-      visit(muirMoiraStorybookField(node, 'right'), scope);
-    } else if (type === 'RestElement') {
-      eachName(muirMoiraStorybookField(node, 'argument'), scope, onName);
+    } else if (muirMoiraStorybookIsArrayPattern(node)) {
+      node.elements.forEach((element) => eachName(element, scope, onName));
+    } else if (muirMoiraStorybookIsAssignmentPattern(node)) {
+      eachName(node.left, scope, onName);
+      visit(node.right, scope);
+    } else if (muirMoiraStorybookIsRestElement(node)) {
+      eachName(node.argument, scope, onName);
     } else {
       if (muirMoiraStorybookIsMember(node)) {
         writtenMembers.push(node);
@@ -267,74 +279,78 @@ export function muirMoiraStorybookFileScope(
       visit(node, scope);
     }
   };
-  const declarePattern = (pattern: unknown, declaration: Declaration): void =>
+  const declarePattern = (
+    pattern: Node | null | undefined,
+    declaration: Declaration,
+  ): void =>
     eachName(pattern, declaration.readScope, (identifier) =>
       declare(identifier, declaration),
     );
   /** Reads the names `target` writes by `writer`, such as the left side of an assignment. */
-  const write = (target: unknown, writer: unknown, scope: Scope): void =>
+  const write = (target: Node, writer: Node, scope: Scope): void =>
     eachName(target, scope, (identifier) => {
       writes.push([identifier, writer]);
       references.push([identifier, scope]);
     });
-  const visit = (node: unknown, scope: Scope): void => {
-    const type = muirMoiraStorybookField(node, 'type');
+  const visit = (node: Node | null | undefined, scope: Scope): void => {
+    if (!muirMoiraStorybookIsNode(node)) {
+      return;
+    }
 
-    if (type === 'Identifier' && muirMoiraStorybookIsRecord(node)) {
+    if (muirMoiraStorybookIsIdentifier(node)) {
       references.push([node, scope]);
 
       return;
     }
 
-    if (typeDeclarations.includes(type)) {
+    if (typeDeclarations.includes(node.type)) {
       return;
     }
 
-    if (type === 'TSModuleDeclaration') {
-      if (muirMoiraStorybookField(node, 'declare') !== true) {
-        visit(muirMoiraStorybookField(node, 'body'), scopeIn(scope, true));
+    if (muirMoiraStorybookIsTsModule(node)) {
+      if (node.declare !== true) {
+        visit(node.body, scopeIn(scope, true));
       }
 
       return;
     }
 
     if (muirMoiraStorybookIsFunction(node)) {
-      const own = type === 'FunctionDeclaration' ? scope : scopeIn(scope);
+      const own = node.type === 'FunctionDeclaration' ? scope : scopeIn(scope);
       const params = scopeIn(own, true);
 
-      if (muirMoiraStorybookField(node, 'computed') === true) {
-        visit(muirMoiraStorybookField(node, 'key'), scope);
+      if (muirMoiraStorybookIsComputed(node)) {
+        visit(node.key, scope);
       }
 
-      declare(muirMoiraStorybookField(node, 'id'), {
+      declare(node.id, {
         kind: 'function',
         scope: own,
         readScope: own,
         node,
       });
 
-      muirMoiraStorybookList(muirMoiraStorybookField(node, 'params')).forEach(
-        (param) =>
-          declarePattern(
-            muirMoiraStorybookField(param, 'type') === 'TSParameterProperty'
-              ? muirMoiraStorybookField(param, 'parameter')
-              : param,
-            {
-              kind: 'param',
-              scope: params,
-              readScope: params,
-              node: param,
-            },
-          ),
+      node.params.forEach((param) =>
+        declarePattern(
+          muirMoiraStorybookIsParameterProperty(param)
+            ? param.parameter
+            : param,
+          {
+            kind: 'param',
+            scope: params,
+            readScope: params,
+            node: param,
+          },
+        ),
       );
 
-      visit(muirMoiraStorybookField(node, 'body'), params);
+      visit(node.body, params);
 
       return;
     }
 
-    if (type === 'ClassDeclaration') {
-      declare(muirMoiraStorybookField(node, 'id'), {
+    if (muirMoiraStorybookIsClassDeclaration(node)) {
+      declare(node.id, {
         kind: 'class',
         scope,
         readScope: scope,
@@ -342,10 +358,10 @@ export function muirMoiraStorybookFileScope(
       });
     }
 
-    if (type === 'ClassExpression') {
+    if (muirMoiraStorybookIsClassExpression(node)) {
       const inner = scopeIn(scope);
 
-      declare(muirMoiraStorybookField(node, 'id'), {
+      declare(node.id, {
         kind: 'class',
         scope: inner,
         readScope: inner,
@@ -356,11 +372,9 @@ export function muirMoiraStorybookFileScope(
       return;
     }
 
-    if (type === 'ImportDeclaration') {
-      muirMoiraStorybookList(
-        muirMoiraStorybookField(node, 'specifiers'),
-      ).forEach((specifier) =>
-        declare(muirMoiraStorybookField(specifier, 'local'), {
+    if (muirMoiraStorybookIsImportDeclaration(node)) {
+      (node.specifiers ?? []).forEach((specifier) =>
+        declare(specifier.local, {
           kind: 'import',
           scope,
           readScope: scope,
@@ -371,81 +385,75 @@ export function muirMoiraStorybookFileScope(
       return;
     }
 
-    if (blockScopes.includes(type)) {
-      const inner = scopeIn(scope, type === 'StaticBlock');
+    if (blockScopes.includes(node.type)) {
+      const inner = scopeIn(scope, node.type === 'StaticBlock');
 
       readChildren(node).forEach((child) => visit(child, inner));
 
       return;
     }
 
-    if (type === 'CatchClause') {
+    if (muirMoiraStorybookIsCatchClause(node)) {
       const inner = scopeIn(scope);
 
-      declarePattern(muirMoiraStorybookField(node, 'param'), {
+      declarePattern(node.param, {
         kind: 'let',
         scope: inner,
         readScope: inner,
         node,
       });
-      muirMoiraStorybookList(
-        muirMoiraStorybookField(node, 'body', 'body'),
-      ).forEach((child) => visit(child, inner));
+      node.body.body.forEach((child) => visit(child, inner));
 
       return;
     }
 
-    if (type === 'SwitchStatement') {
+    if (muirMoiraStorybookIsSwitchStatement(node)) {
       const cases = scopeIn(scope);
 
-      visit(muirMoiraStorybookField(node, 'discriminant'), scope);
-      muirMoiraStorybookList(muirMoiraStorybookField(node, 'cases')).forEach(
-        (child) => visit(child, cases),
-      );
+      visit(node.discriminant, scope);
+      node.cases.forEach((child) => visit(child, cases));
 
       return;
     }
 
-    if (type === 'VariableDeclaration') {
-      const declared = muirMoiraStorybookField(node, 'kind');
+    if (muirMoiraStorybookIsVariableDeclaration(node)) {
+      const declared = node.kind;
       const kind =
         declared === 'var' || declared === 'let' ? declared : 'const';
 
-      muirMoiraStorybookList(
-        muirMoiraStorybookField(node, 'declarations'),
-      ).forEach((declarator) => {
-        declarePattern(muirMoiraStorybookField(declarator, 'id'), {
+      node.declarations.forEach((declarator) => {
+        declarePattern(declarator.id, {
           kind,
           scope: kind === 'var' ? varScope(scope) : scope,
           readScope: scope,
           node: declarator,
         });
-        visit(muirMoiraStorybookField(declarator, 'init'), scope);
+        visit(declarator.init, scope);
       });
 
       return;
     }
 
-    if (type === 'AssignmentExpression') {
-      write(muirMoiraStorybookField(node, 'left'), node, scope);
-      visit(muirMoiraStorybookField(node, 'right'), scope);
+    if (muirMoiraStorybookIsAssignmentExpression(node)) {
+      write(node.left, node, scope);
+      visit(node.right, scope);
 
       return;
     }
 
-    if (type === 'ForOfStatement' || type === 'ForInStatement') {
+    if (muirMoiraStorybookIsForInOf(node)) {
       const head = scopeIn(scope);
 
       // A declaring head is no pattern, so eachName visits it as a declaration rather than writing it.
-      write(muirMoiraStorybookField(node, 'left'), node, head);
-      visit(muirMoiraStorybookField(node, 'right'), head);
-      visit(muirMoiraStorybookField(node, 'body'), head);
+      write(node.left, node, head);
+      visit(node.right, head);
+      visit(node.body, head);
 
       return;
     }
 
-    if (type === 'UpdateExpression') {
-      write(muirMoiraStorybookField(node, 'argument'), node, scope);
+    if (muirMoiraStorybookIsUpdateExpression(node)) {
+      write(node.argument, node, scope);
 
       return;
     }
@@ -453,9 +461,12 @@ export function muirMoiraStorybookFileScope(
     readChildren(node).forEach((child) => visit(child, scope));
   };
 
-  visit(program, scopeIn(undefined));
+  visit(
+    muirMoiraStorybookIsNode(program) ? program : undefined,
+    scopeIn(undefined),
+  );
   references.forEach(([identifier, scope]) => {
-    const binding = lookUp(scope, muirMoiraStorybookField(identifier, 'name'));
+    const binding = lookUp(scope, identifier.name);
 
     if (binding !== undefined) {
       resolved.set(identifier, binding);
@@ -473,7 +484,7 @@ export function muirMoiraStorybookFileScope(
   const bindingOf = (
     identifier: unknown,
   ): MuirMoiraStorybookBinding | undefined => {
-    const declared = muirMoiraStorybookIsRecord(identifier)
+    const declared = muirMoiraStorybookIsNode(identifier)
       ? resolved.get(identifier)
       : undefined;
 
@@ -491,8 +502,10 @@ export function muirMoiraStorybookFileScope(
     return binding;
   };
   const read = new Set(references.map(([identifier]) => identifier));
-  const referencesIn = (node: unknown): readonly unknown[] =>
-    muirMoiraStorybookIsRecord(node) && read.has(node)
+  const referencesIn = (
+    node: unknown,
+  ): readonly MuirMoiraStorybookIdentifier[] =>
+    muirMoiraStorybookIsIdentifier(node) && read.has(node)
       ? [node]
       : muirMoiraStorybookChildNodes(node).flatMap(referencesIn);
 
@@ -501,9 +514,9 @@ export function muirMoiraStorybookFileScope(
 
 function lookUp(
   scope: Scope | undefined,
-  name: unknown,
+  name: string,
 ): DeclaredBinding | undefined {
-  if (scope === undefined || typeof name !== 'string') {
+  if (scope === undefined) {
     return undefined;
   }
 

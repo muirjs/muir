@@ -1,7 +1,5 @@
 import type { MuirMoiraStorybookCsfShapes } from './csf.ts';
 import {
-  muirMoiraStorybookIsCall,
-  muirMoiraStorybookIsMember,
   muirMoiraStorybookPrimitiveLiteralOf,
   muirMoiraStorybookUnwrap,
 } from './csf-nodes.ts';
@@ -13,18 +11,30 @@ import {
   muirMoiraStorybookTargetOf,
 } from './following-checks.ts';
 import {
-  muirMoiraStorybookField,
-  muirMoiraStorybookList,
-} from './node-field.ts';
-import {
   muirMoiraStorybookAwaited,
   muirMoiraStorybookDescendants,
   muirMoiraStorybookIndexTree,
-  muirMoiraStorybookIsFunction,
-  muirMoiraStorybookIsNode,
   muirMoiraStorybookMemberName,
   type MuirMoiraStorybookTreeIndex,
 } from './node-tree.ts';
+import {
+  muirMoiraStorybookIsArrayExpression,
+  muirMoiraStorybookIsCall,
+  muirMoiraStorybookIsComputed,
+  muirMoiraStorybookIsExpressionStatement,
+  muirMoiraStorybookIsFunction,
+  muirMoiraStorybookIsIdentifier,
+  muirMoiraStorybookIsMember,
+  muirMoiraStorybookIsNode,
+  muirMoiraStorybookIsObjectMethod,
+  muirMoiraStorybookIsObjectProperty,
+  muirMoiraStorybookIsPlainCall,
+  muirMoiraStorybookIsVariableDeclarator,
+  muirMoiraStorybookKeyNodeOf,
+  muirMoiraStorybookNameOf,
+  type MuirMoiraStorybookCall,
+  type MuirMoiraStorybookNode,
+} from './node-views.ts';
 import {
   type MuirMoiraStorybookFileScope,
   muirMoiraStorybookFileScope,
@@ -43,6 +53,8 @@ export type {
 } from './following-checks.ts';
 export type { MuirMoiraStorybookUserEventOrigin } from './user-event-origin.ts';
 
+type Node = MuirMoiraStorybookNode;
+
 type Kind =
   | {
       readonly kind: 'userEvent';
@@ -55,12 +67,12 @@ type Kind =
 
 export type MuirMoiraStorybookInteraction = {
   /** The statement: an expression statement, or the expression body of an arrow. Its identity is the join key. */
-  readonly node: unknown;
+  readonly node: MuirMoiraStorybookNode;
   /** The call, without `await`, optional chaining or type wrappers. */
-  readonly call: unknown;
-  readonly args: readonly unknown[];
+  readonly call: MuirMoiraStorybookCall;
+  readonly args: readonly MuirMoiraStorybookNode[];
   /** The first argument without `await` or type wrappers, or, for a name the file binds once by `const`, that const's init without `await`. */
-  readonly targetValue: unknown;
+  readonly targetValue: MuirMoiraStorybookNode | undefined;
   /** Stands in a `beforeEach` or `afterEach` function. */
   readonly inHook: boolean;
   readonly following: MuirMoiraStorybookFollowingChecks;
@@ -91,32 +103,32 @@ const rawDomArguments: ReadonlyMap<string, number> = new Map([
 const composedPlayMethods: ReadonlySet<string> = new Set(['play', 'run']);
 
 /** An identifier, or a member chain that starts at one, computed or optional members and type wrappers included, such as `Stories.Other`, `Stories['Other']` or `Stories?.Other`. */
-function startsAtIdentifier(node: unknown): boolean {
+function startsAtIdentifier(node: Node | undefined): boolean {
   const inner = muirMoiraStorybookUnwrap(node);
 
   return (
-    muirMoiraStorybookField(inner, 'type') === 'Identifier' ||
-    (muirMoiraStorybookIsMember(inner) &&
-      startsAtIdentifier(muirMoiraStorybookField(inner, 'object')))
+    muirMoiraStorybookIsIdentifier(inner) ||
+    (muirMoiraStorybookIsMember(inner) && startsAtIdentifier(inner.object))
   );
 }
 
 /** `<Story>.play`, where `<Story>` starts at an identifier, such as `Other`, `Stories.Other` or `Stories?.Other`. */
-function isStoryPlay(argument: unknown): boolean {
+function isStoryPlay(argument: Node | undefined): boolean {
   const node = muirMoiraStorybookUnwrap(argument);
 
   return (
     muirMoiraStorybookIsMember(node) &&
-    startsAtIdentifier(muirMoiraStorybookField(node, 'object')) &&
+    startsAtIdentifier(node.object) &&
     muirMoiraStorybookMemberName(node) === 'play'
   );
 }
 
 /** `node` when it is a call, else the nearest call around it. */
-function callAround(tree: MuirMoiraStorybookTreeIndex, node: unknown): unknown {
-  return [node, ...tree.ancestors(node)].find(
-    (each) => muirMoiraStorybookField(each, 'type') === 'CallExpression',
-  );
+function callAround(
+  tree: MuirMoiraStorybookTreeIndex,
+  node: Node | undefined,
+): Node | undefined {
+  return [node, ...tree.ancestors(node)].find(muirMoiraStorybookIsPlainCall);
 }
 
 /**
@@ -128,48 +140,39 @@ function callAround(tree: MuirMoiraStorybookTreeIndex, node: unknown): unknown {
 function hooksOf(
   program: unknown,
   scope: MuirMoiraStorybookFileScope,
-): ReadonlySet<unknown> {
+): ReadonlySet<Node> {
   return new Set(
-    muirMoiraStorybookDescendants(program).flatMap(
-      (node): readonly unknown[] => {
-        if (
-          !hooks.has(
-            muirMoiraStorybookField(node, 'key', 'name') ??
-              muirMoiraStorybookPrimitiveLiteralOf(
-                muirMoiraStorybookField(node, 'key'),
-              )?.value,
-          )
-        ) {
-          // Stryker disable next-line ArrayDeclaration: the hook set is searched for function nodes, and a string is none
-          return [];
-        }
+    muirMoiraStorybookDescendants(program).flatMap((node): readonly Node[] => {
+      const key = muirMoiraStorybookKeyNodeOf(node);
 
-        if (muirMoiraStorybookField(node, 'type') === 'ObjectMethod') {
-          return [node];
-        }
+      if (
+        !hooks.has(
+          muirMoiraStorybookNameOf(key) ??
+            muirMoiraStorybookPrimitiveLiteralOf(key)?.value,
+        )
+      ) {
+        return [];
+      }
 
-        if (muirMoiraStorybookField(node, 'type') !== 'ObjectProperty') {
-          // Stryker disable next-line ArrayDeclaration: the hook set is searched for function nodes, and a string is none
-          return [];
-        }
+      if (muirMoiraStorybookIsObjectMethod(node)) {
+        return [node];
+      }
 
-        const value = muirMoiraStorybookUnwrap(
-          muirMoiraStorybookField(node, 'value'),
-        );
-        const values =
-          muirMoiraStorybookField(value, 'type') === 'ArrayExpression'
-            ? muirMoiraStorybookList(
-                muirMoiraStorybookField(value, 'elements'),
-              ).map(muirMoiraStorybookUnwrap)
-            : [value];
+      if (!muirMoiraStorybookIsObjectProperty(node)) {
+        return [];
+      }
 
-        return values.flatMap((each) =>
-          muirMoiraStorybookIsFunction(each)
-            ? [each]
-            : muirMoiraStorybookFunctionsOf(scope.bindingOf(each)),
-        );
-      },
-    ),
+      const value = muirMoiraStorybookUnwrap(node.value);
+      const values = muirMoiraStorybookIsArrayExpression(value)
+        ? value.elements.map(muirMoiraStorybookUnwrap)
+        : [value];
+
+      return values.flatMap((each) =>
+        muirMoiraStorybookIsFunction(each)
+          ? [each]
+          : muirMoiraStorybookFunctionsOf(scope.bindingOf(each)),
+      );
+    }),
   );
 }
 
@@ -180,37 +183,33 @@ export function muirMoiraStorybookInteractionsOf(
 ): MuirMoiraStorybookStoryInteractions {
   const tree = muirMoiraStorybookIndexTree(program);
   const scope = muirMoiraStorybookFileScope(program);
-  const isInTestCode = (node: unknown): boolean =>
+  const isInTestCode = (node: Node): boolean =>
     [node, ...tree.ancestors(node)].some((each) => shapes.testCode.has(each));
   const hookFunctions = hooksOf(program, scope);
-  const isInHook = (node: unknown): boolean =>
+  const isInHook = (node: Node): boolean =>
     [node, ...tree.ancestors(node)].some((each) => hookFunctions.has(each));
-  const isUnderComputedKey = (node: unknown): boolean =>
-    muirMoiraStorybookField(node, 'computed') === true ||
-    muirMoiraStorybookField(tree.parentOf(node), 'computed') === true;
+  const isUnderComputedKey = (node: Node): boolean =>
+    muirMoiraStorybookIsComputed(node) ||
+    muirMoiraStorybookIsComputed(tree.parentOf(node));
   const originOf = muirMoiraStorybookUserEventOrigins(
     program,
     tree,
     scope,
     new Set(
-      [...shapes.testCode].filter(
-        (node) => muirMoiraStorybookIsNode(node) && !isUnderComputedKey(node),
-      ),
+      [...shapes.testCode]
+        .filter(muirMoiraStorybookIsNode)
+        .filter((node) => !isUnderComputedKey(node)),
     ),
   );
-  const kindOf = (call: unknown): Kind | undefined => {
-    if (!muirMoiraStorybookIsCall(call)) {
-      return undefined;
-    }
-
-    const callee = muirMoiraStorybookUnwrap(
-      muirMoiraStorybookField(call, 'callee'),
-    );
+  const kindOf = (call: MuirMoiraStorybookCall): Kind | undefined => {
+    const callee = muirMoiraStorybookUnwrap(call.callee);
     const method = muirMoiraStorybookMemberName(callee);
-    const receiver = muirMoiraStorybookField(callee, 'object');
+    const receiver = muirMoiraStorybookIsMember(callee)
+      ? callee.object
+      : undefined;
     const actsOnPage =
       method === undefined
-        ? muirMoiraStorybookField(callee, 'computed') === true
+        ? muirMoiraStorybookIsComputed(callee)
         : muirMoiraStorybookUserEventMethods.has(method);
     const origin = actsOnPage ? originOf(receiver) : undefined;
 
@@ -222,14 +221,12 @@ export function muirMoiraStorybookInteractionsOf(
       ? muirMoiraStorybookUnwrap(receiver)
       : callee;
 
-    if (muirMoiraStorybookField(fireEvent, 'name') === 'fireEvent') {
+    if (muirMoiraStorybookNameOf(fireEvent) === 'fireEvent') {
       return { kind: 'fireEvent', method };
     }
 
     if (muirMoiraStorybookIsStepCall(call)) {
-      return isStoryPlay(
-        muirMoiraStorybookList(muirMoiraStorybookField(call, 'arguments'))[1],
-      )
+      return isStoryPlay(call.arguments[1])
         ? { kind: 'composedPlay', method: 'step' }
         : undefined;
     }
@@ -244,51 +241,62 @@ export function muirMoiraStorybookInteractionsOf(
         : undefined;
     }
 
-    return rawDomArguments.get(method) ===
-      muirMoiraStorybookList(muirMoiraStorybookField(call, 'arguments')).length
+    return rawDomArguments.get(method) === call.arguments.length
       ? { kind: 'rawDom', method }
       : undefined;
   };
   /** `node`, or, for a name the file binds once by `const`, that const's init without `await`. */
-  const valueOf = (node: unknown): unknown => {
+  const valueOf = (node: Node | undefined): Node | undefined => {
     const binding = scope.bindingOf(node);
     const declaration = binding?.declaration;
 
     return binding?.kind === 'const' &&
-      muirMoiraStorybookField(declaration, 'id') === binding.identifier
-      ? muirMoiraStorybookAwaited(muirMoiraStorybookField(declaration, 'init'))
+      muirMoiraStorybookIsVariableDeclarator(declaration) &&
+      declaration.id === binding.identifier
+      ? muirMoiraStorybookAwaited(declaration.init)
       : node;
   };
   /** The expression `node` stands for as a statement: an expression statement's expression, or `node` itself when it is its parent's `body`, which among expressions only an arrow's expression body is; `undefined` otherwise. */
-  const statementExpressionOf = (node: unknown): unknown =>
-    muirMoiraStorybookField(node, 'type') === 'ExpressionStatement'
-      ? muirMoiraStorybookField(node, 'expression')
-      : muirMoiraStorybookField(tree.parentOf(node), 'body') === node
-        ? node
-        : undefined;
+  const statementExpressionOf = (node: Node): Node | undefined => {
+    if (muirMoiraStorybookIsExpressionStatement(node)) {
+      return node.expression;
+    }
+
+    const parent = tree.parentOf(node);
+
+    return muirMoiraStorybookIsFunction(parent) && parent.body === node
+      ? node
+      : undefined;
+  };
   const found = muirMoiraStorybookDescendants(program).flatMap((node) => {
     const call = muirMoiraStorybookAwaited(statementExpressionOf(node));
-    const kind = kindOf(call);
-    const args = muirMoiraStorybookList(
-      muirMoiraStorybookField(call, 'arguments'),
-    );
 
-    return kind === undefined
-      ? []
-      : [
-          {
-            read: {
-              node,
-              call,
-              args,
-              targetValue: valueOf(muirMoiraStorybookTargetOf({ node, args })),
-              inHook: isInHook(node),
-            },
-            kind,
-          },
-        ];
+    if (!muirMoiraStorybookIsCall(call)) {
+      return [];
+    }
+
+    const kind = kindOf(call);
+
+    if (kind === undefined) {
+      return [];
+    }
+
+    const args = call.arguments;
+
+    return [
+      {
+        read: {
+          node,
+          call,
+          args,
+          targetValue: valueOf(muirMoiraStorybookTargetOf({ node, args })),
+          inHook: isInHook(node),
+        },
+        kind,
+      },
+    ];
   });
-  const reads: ReadonlyMap<unknown, MuirMoiraStorybookStatementRead> = new Map(
+  const reads: ReadonlyMap<Node, MuirMoiraStorybookStatementRead> = new Map(
     found.map(({ read }) => [read.node, read]),
   );
   const followingChecksOf = muirMoiraStorybookFollowingChecksReader(

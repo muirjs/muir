@@ -8,10 +8,7 @@ import {
   muirMoiraStorybookCsfFile,
   muirMoiraStorybookTopLevelBindings,
 } from '../src/csf.ts';
-import {
-  muirMoiraStorybookField,
-  muirMoiraStorybookList,
-} from '../src/node-field.ts';
+import { muirMoiraStorybookBodyOf } from '../src/node-views.ts';
 import { muirMoiraStorybookParseProgram } from '../src/parse.ts';
 import {
   muirMoiraStorybookClassifyStubs,
@@ -335,11 +332,8 @@ export const B = meta.story({});
 ];
 
 function packageChildren(code: string): readonly (readonly [string, number])[] {
-  const body = muirMoiraStorybookList(
-    muirMoiraStorybookField(
-      muirMoiraStorybookParseProgram(code, fileName),
-      'body',
-    ),
+  const body = muirMoiraStorybookBodyOf(
+    muirMoiraStorybookParseProgram(code, fileName),
   );
   return muirMoiraStorybookCsfFile(
     body,

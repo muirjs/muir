@@ -191,6 +191,20 @@ const followingCases: readonly FollowingCase[] = [
     ],
   },
   {
+    title:
+      'a .not on a member whose computed key holds a check leaves the check positive',
+    source: inPlay(
+      'await userEvent.click(open);',
+      'results[expect(args.onClose).toHaveBeenCalled()].not;',
+    ),
+    expect: [
+      {
+        checks: ['expect'],
+        end: 'none',
+      },
+    ],
+  },
+  {
     title: 'a .not in an argument of a check leaves it positive',
     source: inPlay(
       'await userEvent.click(open);',

@@ -1,31 +1,46 @@
-import {
-  muirMoiraStorybookIsCall,
-  muirMoiraStorybookIsMember,
-  muirMoiraStorybookUnwrap,
-} from './csf-nodes.ts';
-import {
-  muirMoiraStorybookField,
-  muirMoiraStorybookList,
-} from './node-field.ts';
+import { muirMoiraStorybookUnwrap } from './csf-nodes.ts';
 import {
   muirMoiraStorybookAwaited,
   muirMoiraStorybookChildNodes,
   muirMoiraStorybookDescendants,
   muirMoiraStorybookEquivalenceTokens,
   muirMoiraStorybookEquivalent,
-  muirMoiraStorybookIsFunction,
-  muirMoiraStorybookIsNode,
   muirMoiraStorybookMemberName,
   type MuirMoiraStorybookTreeIndex,
 } from './node-tree.ts';
+import {
+  muirMoiraStorybookCalleeMember,
+  muirMoiraStorybookExpressionOf,
+  muirMoiraStorybookIsAwaitExpression,
+  muirMoiraStorybookIsBranching,
+  muirMoiraStorybookIsCall,
+  muirMoiraStorybookIsCallOrNew,
+  muirMoiraStorybookIsClassDeclaration,
+  muirMoiraStorybookIsClassExpression,
+  muirMoiraStorybookIsExpressionStatement,
+  muirMoiraStorybookIsFunction,
+  muirMoiraStorybookIsIdentifier,
+  muirMoiraStorybookIsMember,
+  muirMoiraStorybookIsObjectLiteral,
+  muirMoiraStorybookIsObjectProperty,
+  muirMoiraStorybookIsPlainCall,
+  muirMoiraStorybookIsVariableDeclarator,
+  muirMoiraStorybookNameOf,
+  muirMoiraStorybookIsNode,
+  type MuirMoiraStorybookCall,
+  type MuirMoiraStorybookFunction,
+  type MuirMoiraStorybookNode,
+} from './node-views.ts';
 import {
   type MuirMoiraStorybookBinding,
   type MuirMoiraStorybookFileScope,
   muirMoiraStorybookFunctionsOf,
 } from './scope.ts';
 
+type Node = MuirMoiraStorybookNode;
+
 export interface MuirMoiraStorybookCheck {
-  readonly node: unknown;
+  readonly node: MuirMoiraStorybookNode;
   /** `expect`: `expect(...)`, or `expect.soft`, `expect.element` or `expect.poll`; `query`: a failing query, `find(All)?By*` or `get(All)?By*`, which throws when it finds nothing. */
   readonly kind: 'expect' | 'query';
   /** `.not` in the member chain after an expect call; a query is never negative. */
@@ -37,7 +52,7 @@ export type MuirMoiraStorybookWindowEnd =
   | {
       readonly by: 'interaction';
       /** The ending interaction's statement; `at(node)` gives its interaction. */
-      readonly node: unknown;
+      readonly node: MuirMoiraStorybookNode;
       /** It stands in this interaction's own statement list. */
       readonly sameList: boolean;
       /** It is the very next statement of this interaction's own statement list. */
@@ -54,7 +69,7 @@ export interface MuirMoiraStorybookFollowingChecks {
   readonly checks: readonly MuirMoiraStorybookCheck[];
   readonly end: MuirMoiraStorybookWindowEnd;
   /** The statement that may be copied before the interaction, or `undefined`. */
-  readonly copy: unknown;
+  readonly copy: MuirMoiraStorybookNode | undefined;
 }
 
 /** `findBy*`, `findAllBy*`, `getBy*` and `getAllBy*`, on any receiver or none; `queryBy*` finds nothing quietly. */
@@ -68,54 +83,57 @@ const expectMembers: ReadonlySet<unknown> = new Set([
 ]);
 
 /** `expect`, or `expect.soft`, `expect.element` or `expect.poll`. */
-function isExpectCallee(callee: unknown): boolean {
+function isExpectCallee(callee: Node): boolean {
   return (
-    muirMoiraStorybookField(callee, 'name') === 'expect' ||
-    (muirMoiraStorybookField(callee, 'object', 'name') === 'expect' &&
+    muirMoiraStorybookNameOf(callee) === 'expect' ||
+    (muirMoiraStorybookIsMember(callee) &&
+      muirMoiraStorybookNameOf(callee.object) === 'expect' &&
       expectMembers.has(muirMoiraStorybookMemberName(callee)))
   );
 }
 
+/** The node one step inward along a chain: a call's or `new`'s callee, or a member's object. */
+function chainInnerOf(node: Node): Node | undefined {
+  if (muirMoiraStorybookIsCallOrNew(node)) {
+    return node.callee;
+  }
+
+  return muirMoiraStorybookIsMember(node) ? node.object : undefined;
+}
+
 /** Whether the chain going inward from `node`, through call callees and member objects, reaches an expect call. */
-function startsAtExpect(node: unknown): boolean {
+function startsAtExpect(node: Node | undefined): boolean {
   return (
-    muirMoiraStorybookIsNode(node) &&
-    (isExpectCall(node) ||
-      startsAtExpect(
-        muirMoiraStorybookField(node, 'callee') ??
-          muirMoiraStorybookField(node, 'object'),
-      ))
+    node !== undefined &&
+    (isExpectCall(node) || startsAtExpect(chainInnerOf(node)))
   );
 }
 
-function isExpectCall(node: unknown): boolean {
-  return (
-    muirMoiraStorybookField(node, 'type') === 'CallExpression' &&
-    isExpectCallee(muirMoiraStorybookField(node, 'callee'))
-  );
+function isExpectCall(node: Node): boolean {
+  return muirMoiraStorybookIsPlainCall(node) && isExpectCallee(node.callee);
 }
 
 /** `.not` in the chain going outward from `node`, through member objects and call callees. */
-function isNegated(node: unknown, tree: MuirMoiraStorybookTreeIndex): boolean {
+function isNegated(node: Node, tree: MuirMoiraStorybookTreeIndex): boolean {
   const parent = tree.parentOf(node);
 
   return (
-    (muirMoiraStorybookField(parent, 'object') === node ||
-      muirMoiraStorybookField(parent, 'callee') === node) &&
+    parent !== undefined &&
+    chainInnerOf(parent) === node &&
     (muirMoiraStorybookMemberName(parent) === 'not' || isNegated(parent, tree))
   );
 }
 
 /** The check that `node` is, when it is a check call. */
 function checkOf(
-  node: unknown,
+  node: Node,
   tree: MuirMoiraStorybookTreeIndex,
 ): MuirMoiraStorybookCheck | undefined {
-  if (muirMoiraStorybookField(node, 'type') !== 'CallExpression') {
+  if (!muirMoiraStorybookIsPlainCall(node)) {
     return undefined;
   }
 
-  const callee = muirMoiraStorybookField(node, 'callee');
+  const callee = node.callee;
 
   if (isExpectCallee(callee)) {
     return {
@@ -126,27 +144,25 @@ function checkOf(
   }
 
   const name =
-    muirMoiraStorybookMemberName(callee) ??
-    muirMoiraStorybookField(callee, 'name');
+    muirMoiraStorybookMemberName(callee) ?? muirMoiraStorybookNameOf(callee);
 
-  return typeof name === 'string' && failingQuery.test(name)
+  return name !== undefined && failingQuery.test(name)
     ? { node, kind: 'query', negative: false }
     : undefined;
 }
 
 /** An argument of a call that `isCall` accepts. */
 function isCallbackOf(
-  node: unknown,
+  node: Node,
   tree: MuirMoiraStorybookTreeIndex,
-  isCall: (call: unknown) => boolean,
+  isCall: (call: MuirMoiraStorybookCall) => boolean,
 ): boolean {
   const call = tree.parentOf(node);
 
   return (
+    muirMoiraStorybookIsCallOrNew(call) &&
     isCall(call) &&
-    muirMoiraStorybookList(muirMoiraStorybookField(call, 'arguments')).includes(
-      node,
-    )
+    call.arguments.includes(node)
   );
 }
 
@@ -156,18 +172,16 @@ function isCallbackOf(
  * `outsideBranches`, what `isBranch` holds is left out, as it may not run.
  */
 function nodesRunBy(
-  node: unknown,
+  node: Node,
   tree: MuirMoiraStorybookTreeIndex,
   scope: MuirMoiraStorybookFileScope,
   outsideBranches = false,
-): readonly unknown[] {
-  // Stryker disable next-line ArrayDeclaration: a string among the nodes that run changes no result, as checkOf and statementAt find nothing in a string
-  const found: unknown[] = [];
-  const called = new Set<unknown>();
+): readonly Node[] {
+  const found: Node[] = [];
+  const called = new Set<Node>();
   const pending = [node];
 
-  while (pending.length > 0) {
-    const each = pending.pop();
+  for (let each = pending.pop(); each !== undefined; each = pending.pop()) {
     const runs = runsWhereItStands(each, tree);
 
     if (
@@ -196,20 +210,11 @@ function nodesRunBy(
   return found;
 }
 
-const branchingTypes: ReadonlySet<unknown> = new Set([
-  'IfStatement',
-  'SwitchCase',
-  'CatchClause',
-]);
-
 /** What an `if`, a `switch` case or a `catch` runs, apart from its test. */
-function isBranch(node: unknown, tree: MuirMoiraStorybookTreeIndex): boolean {
+function isBranch(node: Node, tree: MuirMoiraStorybookTreeIndex): boolean {
   const parent = tree.parentOf(node);
 
-  return (
-    branchingTypes.has(muirMoiraStorybookField(parent, 'type')) &&
-    muirMoiraStorybookField(parent, 'test') !== node
-  );
+  return muirMoiraStorybookIsBranching(parent) && parent.test !== node;
 }
 
 /**
@@ -217,47 +222,42 @@ function isBranch(node: unknown, tree: MuirMoiraStorybookTreeIndex): boolean {
  * parentheses around it. Only a call or `new` has arguments.
  */
 function runsWhereItStands(
-  node: unknown,
+  node: Node,
   tree: MuirMoiraStorybookTreeIndex,
 ): boolean {
   const outer = outermostWrapper(node, tree);
   const parent = tree.parentOf(outer);
 
   return (
-    muirMoiraStorybookField(parent, 'callee') === outer ||
-    muirMoiraStorybookList(
-      muirMoiraStorybookField(parent, 'arguments'),
-    ).includes(outer)
+    muirMoiraStorybookIsCallOrNew(parent) &&
+    (parent.callee === outer || parent.arguments.includes(outer))
   );
 }
 
 /** `node`, or the outermost cast, non-null assertion or parentheses around it. */
-function outermostWrapper(
-  node: unknown,
-  tree: MuirMoiraStorybookTreeIndex,
-): unknown {
+function outermostWrapper(node: Node, tree: MuirMoiraStorybookTreeIndex): Node {
   const parent = tree.parentOf(node);
 
-  return muirMoiraStorybookUnwrap(parent) === muirMoiraStorybookUnwrap(node)
+  return parent !== undefined &&
+    muirMoiraStorybookUnwrap(parent) === muirMoiraStorybookUnwrap(node)
     ? outermostWrapper(parent, tree)
     : node;
 }
 
 /** The statements after `node` in its list, then after each enclosing statement in its own, up to the function around it unless that function is given to `step(...)`. */
 function laterStatements(
-  node: unknown,
+  node: Node | undefined,
   tree: MuirMoiraStorybookTreeIndex,
-): readonly unknown[] {
+): readonly Node[] {
   if (
-    !muirMoiraStorybookIsNode(node) ||
+    node === undefined ||
     (muirMoiraStorybookIsFunction(node) &&
       !isCallbackOf(node, tree, muirMoiraStorybookIsStepCall))
   ) {
-    // Stryker disable next-line ArrayDeclaration: a string among the later statements changes no result, as nodesRunBy, checkOf and statementAt find nothing in a string
     return [];
   }
 
-  const statements = muirMoiraStorybookList(tree.listOf(node));
+  const statements = tree.listOf(node) ?? [];
 
   return [
     ...statements.slice(statements.indexOf(node) + 1),
@@ -267,49 +267,54 @@ function laterStatements(
 
 /** An interaction's statement and the arguments of its call. */
 export interface MuirMoiraStorybookStatementRead {
-  readonly node: unknown;
-  readonly args: readonly unknown[];
+  readonly node: MuirMoiraStorybookNode;
+  readonly args: readonly MuirMoiraStorybookNode[];
 }
 
 /** The target of an interaction: its first argument without `await` or type wrappers. */
 export function muirMoiraStorybookTargetOf(
   read: MuirMoiraStorybookStatementRead,
-): unknown {
+): MuirMoiraStorybookNode | undefined {
   return muirMoiraStorybookAwaited(read.args[0]);
 }
 
 /** The nodes of one function that are `equivalent` to the statement it is given. */
-type EquivalentStatements = (statement: unknown) => readonly unknown[];
+type EquivalentStatements = (statement: Node) => readonly Node[];
 
 /** Gives the checks that follow the interaction at a read: in the statements after it, up to the first that is or holds an interaction. `statementAt` gives the interaction whose statement is a node. */
 export function muirMoiraStorybookFollowingChecksReader(
   tree: MuirMoiraStorybookTreeIndex,
   scope: MuirMoiraStorybookFileScope,
-  statementAt: (node: unknown) => MuirMoiraStorybookStatementRead | undefined,
+  statementAt: (
+    node: MuirMoiraStorybookNode,
+  ) => MuirMoiraStorybookStatementRead | undefined,
 ): (
   read: MuirMoiraStorybookStatementRead,
 ) => MuirMoiraStorybookFollowingChecks {
-  const equivalentStatementsIn = readOnce((outermost): EquivalentStatements => {
-    const tokenOf = muirMoiraStorybookEquivalenceTokens([outermost]);
-    const statements = Map.groupBy(
-      muirMoiraStorybookDescendants(outermost),
-      tokenOf,
-    );
+  const equivalentStatementsIn = readOnce(
+    (outermost: Node | undefined): EquivalentStatements => {
+      const tokenOf = muirMoiraStorybookEquivalenceTokens([outermost]);
+      const statements = Map.groupBy(
+        muirMoiraStorybookDescendants(outermost),
+        tokenOf,
+      );
 
-    return (statement) =>
-      muirMoiraStorybookList(statements.get(tokenOf(statement)));
-  });
-  const isInteractionStatement = (node: unknown): boolean =>
+      return (statement) => statements.get(tokenOf(statement)) ?? [];
+    },
+  );
+  const isInteractionStatement = (node: Node): boolean =>
     statementAt(node) !== undefined;
   /** Interactions in one `switch` or `else if` chain share the statements after it, so each statement is read once. */
-  const runBy = readOnce((statement) => nodesRunBy(statement, tree, scope));
-  const holdsAnInteraction = readOnce((statement) =>
+  const runBy = readOnce((statement: Node) =>
+    nodesRunBy(statement, tree, scope),
+  );
+  const holdsAnInteraction = readOnce((statement: Node) =>
     runBy(statement).some(isInteractionStatement),
   );
-  const holdsAnInteractionOutsideBranches = readOnce((statement) =>
+  const holdsAnInteractionOutsideBranches = readOnce((statement: Node) =>
     nodesRunBy(statement, tree, scope, true).some(isInteractionStatement),
   );
-  const checksIn = readOnce((statement) =>
+  const checksIn = readOnce((statement: Node) =>
     runBy(statement).flatMap((node) => {
       const check = checkOf(node, tree);
 
@@ -348,10 +353,10 @@ export function muirMoiraStorybookFollowingChecksReader(
 }
 
 /** `read`, which gives the same value for a node each time, kept for each node it is given. */
-function readOnce<T extends NonNullable<unknown>>(
-  read: (node: unknown) => T,
-): (node: unknown) => T {
-  const known = new Map<unknown, T>();
+function readOnce<TNode, T extends NonNullable<unknown>>(
+  read: (node: TNode) => T,
+): (node: TNode) => T {
+  const known = new Map<TNode, T>();
 
   return (node) => {
     const found = known.get(node);
@@ -370,13 +375,14 @@ function readOnce<T extends NonNullable<unknown>>(
 
 /** `statement`, the window statement that holds the first expect check, when it may be copied before the interaction at `read`: one that `checksWhenRun`, in the interaction's own list. */
 function copyOf(
-  statement: unknown,
+  statement: Node | undefined,
   read: MuirMoiraStorybookStatementRead,
   tree: MuirMoiraStorybookTreeIndex,
   scope: MuirMoiraStorybookFileScope,
   equivalentStatements: EquivalentStatements,
-): unknown {
-  return tree.listOf(statement) === tree.listOf(read.node) &&
+): Node | undefined {
+  return statement !== undefined &&
+    tree.listOf(statement) === tree.listOf(read.node) &&
     checksWhenRun(statement) &&
     !readsNameSetBetween(read.node, statement, tree, scope) &&
     !standsEarlier(statement, read.node, equivalentStatements)
@@ -386,24 +392,23 @@ function copyOf(
 
 /** Whether a statement equivalent to `statement`, in the outermost function around `interactionStatement`, ends by the start of `interactionStatement`; a node without positions stands nowhere. */
 function standsEarlier(
-  statement: unknown,
-  interactionStatement: unknown,
+  statement: Node,
+  interactionStatement: Node,
   equivalentStatements: EquivalentStatements,
 ): boolean {
-  const start = muirMoiraStorybookField(interactionStatement, 'start');
+  const start = interactionStatement.start;
 
-  return equivalentStatements(statement).some((node) => {
-    const end = muirMoiraStorybookField(node, 'end');
-
-    return typeof end === 'number' && typeof start === 'number' && end <= start;
-  });
+  return equivalentStatements(statement).some(
+    ({ end }) =>
+      typeof end === 'number' && typeof start === 'number' && end <= start,
+  );
 }
 
 /** The outermost function around `node`, or `undefined` outside any. */
 function outermostFunction(
-  node: unknown,
+  node: Node,
   tree: MuirMoiraStorybookTreeIndex,
-): unknown {
+): MuirMoiraStorybookFunction | undefined {
   return tree.ancestors(node).filter(muirMoiraStorybookIsFunction).at(-1);
 }
 
@@ -415,27 +420,26 @@ function outermostFunction(
  * only, as hoisting declares it before the interaction; a node without positions counts as not between.
  */
 function readsNameSetBetween(
-  interactionStatement: unknown,
-  statement: unknown,
+  interactionStatement: Node,
+  statement: Node,
   tree: MuirMoiraStorybookTreeIndex,
   scope: MuirMoiraStorybookFileScope,
 ): boolean {
-  const statements = muirMoiraStorybookList(tree.listOf(statement));
+  const statements = tree.listOf(statement) ?? [];
   const betweenStatements = statements.slice(
     statements.indexOf(interactionStatement),
     statements.indexOf(statement),
   );
-  const between = new Set([
+  const between = new Set<Node>([
     ...betweenStatements,
     ...betweenStatements
       .flatMap((each) => bindingsReadThroughFunctions(each, scope, tree))
       .flatMap((binding) => functionsNamed(binding, scope)),
   ]);
-  const isBetween = (node: unknown): boolean =>
-    typeof muirMoiraStorybookField(node, 'start') === 'number' &&
-    typeof muirMoiraStorybookField(interactionStatement, 'start') ===
-      'number' &&
-    typeof muirMoiraStorybookField(statement, 'start') === 'number' &&
+  const isBetween = (node: Node): boolean =>
+    typeof node.start === 'number' &&
+    typeof interactionStatement.start === 'number' &&
+    typeof statement.start === 'number' &&
     [node, ...tree.ancestors(node)].some((each) => between.has(each));
 
   return bindingsReadThroughFunctions(statement, scope, tree).some((binding) =>
@@ -468,10 +472,12 @@ function aliasChain(
 }
 
 /** The value `binding` is declared with, through any casts and parentheses around it. */
-function initOf(binding: MuirMoiraStorybookBinding): unknown {
-  return muirMoiraStorybookUnwrap(
-    muirMoiraStorybookField(binding.declaration, 'init'),
-  );
+function initOf(binding: MuirMoiraStorybookBinding): Node | undefined {
+  const { declaration } = binding;
+
+  return muirMoiraStorybookIsVariableDeclarator(declaration)
+    ? muirMoiraStorybookUnwrap(declaration.init)
+    : undefined;
 }
 
 /**
@@ -482,7 +488,7 @@ function initOf(binding: MuirMoiraStorybookBinding): unknown {
 function functionsRun(
   binding: MuirMoiraStorybookBinding | undefined,
   scope: MuirMoiraStorybookFileScope,
-): readonly unknown[] {
+): readonly MuirMoiraStorybookFunction[] {
   const chain = aliasChain(binding, scope);
 
   return chain.some(isDestructured)
@@ -490,14 +496,22 @@ function functionsRun(
     : chain.flatMap(muirMoiraStorybookFunctionsOf);
 }
 
+/** The name a declarator, a function or a class declares under `id`; `undefined` for any other declaration. */
+function idOf(declaration: Node): Node | null | undefined {
+  return muirMoiraStorybookIsVariableDeclarator(declaration) ||
+    muirMoiraStorybookIsFunction(declaration) ||
+    muirMoiraStorybookIsClassDeclaration(declaration) ||
+    muirMoiraStorybookIsClassExpression(declaration)
+    ? declaration.id
+    : undefined;
+}
+
 /**
  * A binding whose declaration's `id` is not its identifier: a destructured variable, such as `count` in
  * `const { count } = counter`, and also a parameter, a catch parameter or an import, which have no value to follow.
  */
 function isDestructured(binding: MuirMoiraStorybookBinding): boolean {
-  return (
-    muirMoiraStorybookField(binding.declaration, 'id') !== binding.identifier
-  );
+  return idOf(binding.declaration) !== binding.identifier;
 }
 
 /**
@@ -508,34 +522,41 @@ function isDestructured(binding: MuirMoiraStorybookBinding): boolean {
 function functionsNamed(
   binding: MuirMoiraStorybookBinding | undefined,
   scope: MuirMoiraStorybookFileScope,
-): readonly unknown[] {
-  return aliasChain(binding, scope).flatMap((each) => [
-    ...muirMoiraStorybookFunctionsOf(each),
-    ...muirMoiraStorybookList(
-      muirMoiraStorybookField(initOf(each), 'properties'),
-    ).flatMap((property) =>
-      [property, muirMoiraStorybookField(property, 'value')].filter(
-        muirMoiraStorybookIsFunction,
+): readonly MuirMoiraStorybookFunction[] {
+  return aliasChain(binding, scope).flatMap((each) => {
+    const init = initOf(each);
+
+    return [
+      ...muirMoiraStorybookFunctionsOf(each),
+      ...(muirMoiraStorybookIsObjectLiteral(init)
+        ? init.properties
+        : []
+      ).flatMap((property) =>
+        [
+          property,
+          muirMoiraStorybookIsObjectProperty(property)
+            ? property.value
+            : undefined,
+        ].filter(muirMoiraStorybookIsFunction),
       ),
-    ),
-  ]);
+    ];
+  });
 }
 
 function bindingsReadThroughFunctions(
-  statement: unknown,
+  statement: Node,
   scope: MuirMoiraStorybookFileScope,
   tree: MuirMoiraStorybookTreeIndex,
 ): readonly MuirMoiraStorybookBinding[] {
   const found: MuirMoiraStorybookBinding[] = [];
-  const followed = new Set<unknown>();
+  const followed = new Set<Node>();
   const pending = [statement];
   const isDeclaredIn = (
     binding: MuirMoiraStorybookBinding,
-    node: unknown,
+    node: Node,
   ): boolean => tree.ancestors(binding.identifier).includes(node);
 
-  while (pending.length > 0) {
-    const node = pending.pop();
+  for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
     const read = scope
       .referencesIn(node)
       .map(scope.bindingOf)
@@ -556,48 +577,45 @@ function bindingsReadThroughFunctions(
 }
 
 /** An expression statement that is a check, or one that `waitsOnFirstArgument` whose first argument holds an expect check. */
-function checksWhenRun(statement: unknown): boolean {
+function checksWhenRun(statement: Node): boolean {
   const expression = muirMoiraStorybookAwaited(
-    muirMoiraStorybookField(statement, 'expression'),
+    muirMoiraStorybookExpressionOf(statement),
   );
 
   return (
-    muirMoiraStorybookField(statement, 'type') === 'ExpressionStatement' &&
+    muirMoiraStorybookIsExpressionStatement(statement) &&
     (startsAtExpect(expression) ||
       (waitsOnFirstArgument(statement) &&
         muirMoiraStorybookDescendants(
-          muirMoiraStorybookList(
-            muirMoiraStorybookField(expression, 'arguments'),
-          )[0],
+          muirMoiraStorybookIsCallOrNew(expression)
+            ? expression.arguments[0]
+            : undefined,
         ).some(isExpectCall)))
   );
 }
 
 /** A `waitFor(...)` statement, awaited or not, or an awaited `<x>.then(...)` statement. */
-function waitsOnFirstArgument(statement: unknown): boolean {
+function waitsOnFirstArgument(statement: Node): boolean {
   const expression = muirMoiraStorybookUnwrap(
-    muirMoiraStorybookField(statement, 'expression'),
+    muirMoiraStorybookExpressionOf(statement),
   );
 
   return (
     muirMoiraStorybookWaitCall(statement) === 'waitFor' ||
-    (muirMoiraStorybookField(expression, 'type') === 'AwaitExpression' &&
+    (muirMoiraStorybookIsAwaitExpression(expression) &&
       muirMoiraStorybookMemberName(
-        muirMoiraStorybookField(
-          muirMoiraStorybookAwaited(expression),
-          'callee',
-        ),
+        muirMoiraStorybookCalleeMember(muirMoiraStorybookAwaited(expression)),
       ) === 'then')
   );
 }
 
 /** What ends the window of `read` at `cut`, the first later statement that is or holds an interaction, if any. */
 function endAt(
-  cut: unknown,
+  cut: Node | undefined,
   read: MuirMoiraStorybookStatementRead,
   tree: MuirMoiraStorybookTreeIndex,
-  statementAt: (node: unknown) => MuirMoiraStorybookStatementRead | undefined,
-  holdsAnInteractionOutsideBranches: (node: unknown) => boolean,
+  statementAt: (node: Node) => MuirMoiraStorybookStatementRead | undefined,
+  holdsAnInteractionOutsideBranches: (node: Node) => boolean,
 ): MuirMoiraStorybookWindowEnd {
   if (cut === undefined) {
     return { by: 'none' };
@@ -607,13 +625,13 @@ function endAt(
 
   if (ending === undefined) {
     return muirMoiraStorybookIsStepCall(
-      muirMoiraStorybookAwaited(muirMoiraStorybookField(cut, 'expression')),
+      muirMoiraStorybookAwaited(muirMoiraStorybookExpressionOf(cut)),
     ) && holdsAnInteractionOutsideBranches(cut)
       ? { by: 'step' }
       : { by: 'maybe' };
   }
 
-  const statements = muirMoiraStorybookList(tree.listOf(read.node));
+  const statements = tree.listOf(read.node) ?? [];
 
   return {
     by: 'interaction',
@@ -639,25 +657,30 @@ export function muirMoiraStorybookWaitCall(
   node: unknown,
 ): 'waitFor' | 'removal' | undefined {
   const call = muirMoiraStorybookAwaited(
-    muirMoiraStorybookField(node, 'type') === 'ExpressionStatement'
-      ? muirMoiraStorybookField(node, 'expression')
-      : node,
+    muirMoiraStorybookIsExpressionStatement(node)
+      ? node.expression
+      : muirMoiraStorybookIsNode(node)
+        ? node
+        : undefined,
   );
 
-  return muirMoiraStorybookField(call, 'type') === 'CallExpression'
-    ? waitCalls.get(muirMoiraStorybookField(call, 'callee', 'name'))
+  return muirMoiraStorybookIsPlainCall(call)
+    ? waitCalls.get(muirMoiraStorybookNameOf(call.callee))
     : undefined;
 }
 
 /** `step(...)`, or `<context>.step(...)` or `<context>?.step(...)` on a play context that is not destructured. */
 export function muirMoiraStorybookIsStepCall(node: unknown): boolean {
-  const callee = muirMoiraStorybookField(node, 'callee');
+  if (!muirMoiraStorybookIsCall(node)) {
+    return false;
+  }
+
+  const { callee } = node;
 
   return (
-    muirMoiraStorybookIsCall(node) &&
-    (muirMoiraStorybookField(callee, 'name') === 'step' ||
-      (muirMoiraStorybookIsMember(callee) &&
-        muirMoiraStorybookField(callee, 'object', 'type') === 'Identifier' &&
-        muirMoiraStorybookMemberName(callee) === 'step'))
+    muirMoiraStorybookNameOf(callee) === 'step' ||
+    (muirMoiraStorybookIsMember(callee) &&
+      muirMoiraStorybookIsIdentifier(callee.object) &&
+      muirMoiraStorybookMemberName(callee) === 'step')
   );
 }

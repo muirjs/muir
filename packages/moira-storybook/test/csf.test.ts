@@ -9,10 +9,12 @@ import {
   muirMoiraStorybookMayImportItself,
   muirMoiraStorybookTopLevelBindings,
 } from '../src/csf.ts';
+import { muirMoiraStorybookField } from '../src/node-field.ts';
 import {
-  muirMoiraStorybookField,
-  muirMoiraStorybookList,
-} from '../src/node-field.ts';
+  muirMoiraStorybookExpressionOf,
+  muirMoiraStorybookIsCall,
+  type MuirMoiraStorybookNode,
+} from '../src/node-views.ts';
 import { muirMoiraStorybookSitesOf } from '../src/sites.ts';
 import { bodyOf, programOf, programsOf } from './support/parse-module.ts';
 
@@ -25,12 +27,12 @@ function fileOf(...lines: readonly string[]) {
   );
 }
 
-function testFunctionOf(statement: unknown): unknown {
-  const [, testFunction] = muirMoiraStorybookList(
-    muirMoiraStorybookField(statement, 'expression', 'arguments'),
-  );
+function testFunctionOf(
+  statement: MuirMoiraStorybookNode | undefined,
+): MuirMoiraStorybookNode | undefined {
+  const call = muirMoiraStorybookExpressionOf(statement);
 
-  return testFunction;
+  return muirMoiraStorybookIsCall(call) ? call.arguments[1] : undefined;
 }
 
 function writtenNames(...lines: readonly string[]): readonly unknown[] {
@@ -484,12 +486,10 @@ describe('csfShapes', () => {
     });
 
     it('counts the test function of a call with options as test code, but not its statement', () => {
-      const testFunction = muirMoiraStorybookField(
-        withOptions,
-        'expression',
-        'arguments',
-        '2',
-      );
+      const call = muirMoiraStorybookExpressionOf(withOptions);
+      const testFunction = muirMoiraStorybookIsCall(call)
+        ? call.arguments[2]
+        : undefined;
 
       assert.equal(shapes.testCode.has(testFunction), true);
       assert.equal(shapes.testCode.has(withOptions), false);

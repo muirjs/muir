@@ -300,7 +300,7 @@ jobs:
             root: packages/moira-storybook
             config: src
             shard: a
-            mutate: packages/moira-storybook/src/csf.ts:1-174
+            mutate: packages/moira-storybook/src/csf.ts:1-189
             mutated: '!packages/moira-storybook/src/**/*.ts'
             timeout: 15
           - project: '@muirjs/moira-storybook'
@@ -308,7 +308,7 @@ jobs:
             root: packages/moira-storybook
             config: src
             shard: b
-            mutate: packages/moira-storybook/src/csf.ts:175-448
+            mutate: packages/moira-storybook/src/csf.ts:190-442
             mutated: '!packages/moira-storybook/src/**/*.ts'
             timeout: 15
           - project: '@muirjs/moira-storybook'
@@ -316,7 +316,7 @@ jobs:
             root: packages/moira-storybook
             config: src
             shard: c
-            mutate: packages/moira-storybook/src/csf.ts:449-613
+            mutate: packages/moira-storybook/src/csf.ts:443-612
             mutated: '!packages/moira-storybook/src/**/*.ts'
             timeout: 15
           - project: '@muirjs/moira-storybook'
@@ -324,7 +324,7 @@ jobs:
             root: packages/moira-storybook
             config: src
             shard: d
-            mutate: packages/moira-storybook/src/csf.ts:614-99999
+            mutate: packages/moira-storybook/src/csf.ts:613-99999
             mutated: '!packages/moira-storybook/src/**/*.ts'
             timeout: 15
           - project: '@muirjs/moira-storybook'
@@ -358,7 +358,7 @@ jobs:
             root: packages/moira-storybook
             config: src
             shard: h
-            mutate: packages/moira-storybook/src/scope.ts:1-172,packages/moira-storybook/src/played-stories.ts
+            mutate: packages/moira-storybook/src/scope.ts:1-193,packages/moira-storybook/src/played-stories.ts
             mutated: '!packages/moira-storybook/src/**/*.ts'
             timeout: 15
           - project: '@muirjs/moira-storybook'
@@ -366,7 +366,7 @@ jobs:
             root: packages/moira-storybook
             config: src
             shard: i
-            mutate: packages/moira-storybook/src/scope.ts:173-99999,packages/moira-storybook/src/object-value.ts
+            mutate: packages/moira-storybook/src/scope.ts:194-99999,packages/moira-storybook/src/object-value.ts
             mutated: '!packages/moira-storybook/src/**/*.ts'
             timeout: 15
           - project: '@muirjs/moira-storybook'

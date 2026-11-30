@@ -1,12 +1,23 @@
+import { muirMoiraStorybookUnwrap } from './csf-nodes.ts';
 import {
+  muirMoiraStorybookBodyOf,
+  muirMoiraStorybookCalleeMember,
+  muirMoiraStorybookFieldsOf,
   muirMoiraStorybookIsCall,
-  muirMoiraStorybookUnwrap,
-} from './csf-nodes.ts';
-import { muirMoiraStorybookIsRecord } from './is-record.ts';
-import {
-  muirMoiraStorybookField,
-  muirMoiraStorybookList,
-} from './node-field.ts';
+  muirMoiraStorybookIsComputed,
+  muirMoiraStorybookIsMember,
+  muirMoiraStorybookIsModuleDeclaration,
+  muirMoiraStorybookIsNode,
+  muirMoiraStorybookModuleNameOf,
+  muirMoiraStorybookNameOf,
+  muirMoiraStorybookNodesIn,
+  muirMoiraStorybookSpecifiersOf,
+  muirMoiraStorybookStringOf,
+  muirMoiraStorybookTypeArgumentsOf,
+  type MuirMoiraStorybookNode,
+} from './node-views.ts';
+
+type Node = MuirMoiraStorybookNode;
 
 const stubMethods = [
   'mockReturnValue',
@@ -83,24 +94,19 @@ export function muirMoiraStorybookDefinitionTimeStubs(
 
 function storybookTestFnNames(program: unknown): ReadonlySet<string> {
   return new Set(
-    muirMoiraStorybookList(muirMoiraStorybookField(program, 'body'))
+    muirMoiraStorybookBodyOf(program)
       .filter(
         (statement) =>
-          muirMoiraStorybookField(statement, 'source', 'value') ===
-          'storybook/test',
+          muirMoiraStorybookIsModuleDeclaration(statement) &&
+          muirMoiraStorybookStringOf(statement.source) === 'storybook/test',
       )
-      .flatMap((statement) =>
-        muirMoiraStorybookList(
-          muirMoiraStorybookField(statement, 'specifiers'),
-        ),
-      )
+      .flatMap(muirMoiraStorybookSpecifiersOf)
       .filter(
         (specifier) =>
-          (muirMoiraStorybookField(specifier, 'imported', 'name') ??
-            muirMoiraStorybookField(specifier, 'imported', 'value')) === 'fn',
+          muirMoiraStorybookModuleNameOf(specifier.imported) === 'fn',
       )
-      .map((specifier) => muirMoiraStorybookField(specifier, 'local', 'name'))
-      .filter((local) => typeof local === 'string'),
+      .map((specifier) => muirMoiraStorybookNameOf(specifier.local))
+      .filter((local) => local !== undefined),
   );
 }
 
@@ -108,20 +114,13 @@ function collectStubs(
   node: unknown,
   spies: ReadonlySet<string>,
 ): readonly MuirMoiraStorybookDefinitionTimeStub[] {
-  const type = muirMoiraStorybookField(node, 'type');
-
-  if (
-    !muirMoiraStorybookIsRecord(node) ||
-    typeof type !== 'string' ||
-    functionType.test(type)
-  ) {
+  if (!muirMoiraStorybookIsNode(node) || functionType.test(node.type)) {
     return [];
   }
 
   const stub = definitionTimeStubAt(node, spies);
-  const children: readonly unknown[] = Object.values(node).flatMap(
-    (value: unknown) =>
-      Array.isArray(value) ? muirMoiraStorybookList(value) : [value],
+  const children = muirMoiraStorybookFieldsOf(node).flatMap(([, value]) =>
+    muirMoiraStorybookNodesIn(value),
   );
 
   return [
@@ -131,35 +130,39 @@ function collectStubs(
 }
 
 function definitionTimeStubAt(
-  node: unknown,
+  node: Node,
   spies: ReadonlySet<string>,
 ): MuirMoiraStorybookDefinitionTimeStub | undefined {
-  const start = muirMoiraStorybookField(node, 'start');
-  const end = muirMoiraStorybookField(node, 'end');
-  const line = muirMoiraStorybookField(node, 'loc', 'start', 'line');
-  const callsBelow = chainBelow(
-    muirMoiraStorybookField(node, 'callee', 'object'),
-  );
-  const spyCall = callsBelow.at(-1);
-  const spy = muirMoiraStorybookField(spyCall, 'callee', 'name');
-  const stub = muirMoiraStorybookStubMethodOf(
-    muirMoiraStorybookField(node, 'callee', 'property', 'name'),
-  );
-  const spyCallStart = muirMoiraStorybookField(spyCall, 'start');
-  const spyCallEnd = muirMoiraStorybookField(spyCall, 'end');
-  const methodStart = muirMoiraStorybookField(
-    node,
-    'callee',
-    'property',
-    'start',
-  );
-  const calleeEnd =
-    muirMoiraStorybookField(node, 'typeArguments', 'end') ??
-    muirMoiraStorybookField(node, 'typeParameters', 'end') ??
-    muirMoiraStorybookField(node, 'callee', 'end');
+  if (!muirMoiraStorybookIsCall(node)) {
+    return undefined;
+  }
+
+  const { callee, start, end } = node;
 
   if (
-    !muirMoiraStorybookIsCall(node) ||
+    !muirMoiraStorybookIsMember(callee) ||
+    muirMoiraStorybookIsComputed(callee)
+  ) {
+    return undefined;
+  }
+
+  const line = node.loc?.start.line;
+  const callsBelow = chainBelow(callee.object);
+  const spyCall = callsBelow.at(-1);
+  const stub = muirMoiraStorybookStubMethodOf(
+    muirMoiraStorybookNameOf(callee.property),
+  );
+  const methodStart = callee.property.start;
+  const calleeEnd = muirMoiraStorybookTypeArgumentsOf(node)?.end ?? callee.end;
+
+  if (!muirMoiraStorybookIsCall(spyCall)) {
+    return undefined;
+  }
+
+  const spy = muirMoiraStorybookNameOf(spyCall.callee);
+  const { start: spyCallStart, end: spyCallEnd } = spyCall;
+
+  if (
     typeof start !== 'number' ||
     typeof end !== 'number' ||
     typeof line !== 'number' ||
@@ -167,9 +170,7 @@ function definitionTimeStubAt(
     typeof spyCallEnd !== 'number' ||
     typeof methodStart !== 'number' ||
     typeof calleeEnd !== 'number' ||
-    muirMoiraStorybookField(node, 'callee', 'computed') === true ||
-    !muirMoiraStorybookIsCall(spyCall) ||
-    typeof spy !== 'string' ||
+    spy === undefined ||
     !spies.has(spy) ||
     stub === undefined
   ) {
@@ -188,12 +189,12 @@ function definitionTimeStubAt(
     firstOfChain: !callsBelow.some(
       (call) =>
         muirMoiraStorybookStubMethodOf(
-          muirMoiraStorybookField(call, 'callee', 'property', 'name'),
+          muirMoiraStorybookNameOf(
+            muirMoiraStorybookCalleeMember(call)?.property,
+          ),
         ) !== undefined,
     ),
-    spyCallHasArguments:
-      muirMoiraStorybookList(muirMoiraStorybookField(spyCall, 'arguments'))
-        .length > 0,
+    spyCallHasArguments: spyCall.arguments.length > 0,
   };
 }
 
@@ -238,16 +239,17 @@ export function muirMoiraStorybookMockTransformerRewrite(
 const passedThrough: ReadonlySet<unknown> = new Set(['mockName', 'mockClear']);
 
 /** The nodes a stub is chained on, read down from it with parentheses and casts unwrapped, nearest first: each stub or passed-through call, then the node that ends the chain, which is the spy call when the chain starts at one. */
-function chainBelow(written: unknown): readonly unknown[] {
+function chainBelow(written: Node): readonly (Node | undefined)[] {
   const node = muirMoiraStorybookUnwrap(written);
-  const name = muirMoiraStorybookField(node, 'callee', 'property', 'name');
-  const chainsOn =
-    muirMoiraStorybookIsCall(node) &&
-    muirMoiraStorybookField(node, 'callee', 'computed') !== true &&
-    (muirMoiraStorybookStubMethodOf(name) !== undefined ||
-      passedThrough.has(name));
+  const callee = muirMoiraStorybookIsCall(node) ? node.callee : undefined;
+  const name = muirMoiraStorybookIsMember(callee)
+    ? muirMoiraStorybookNameOf(callee.property)
+    : undefined;
 
-  return chainsOn
-    ? [node, ...chainBelow(muirMoiraStorybookField(node, 'callee', 'object'))]
+  return muirMoiraStorybookIsMember(callee) &&
+    !muirMoiraStorybookIsComputed(callee) &&
+    (muirMoiraStorybookStubMethodOf(name) !== undefined ||
+      passedThrough.has(name))
+    ? [node, ...chainBelow(callee.object)]
     : [node];
 }

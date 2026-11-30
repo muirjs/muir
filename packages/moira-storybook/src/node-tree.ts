@@ -1,15 +1,29 @@
 import { muirMoiraStorybookUnwrap } from './csf-nodes.ts';
 import { muirMoiraStorybookIsRecord } from './is-record.ts';
 import {
-  muirMoiraStorybookField,
-  muirMoiraStorybookList,
-} from './node-field.ts';
+  muirMoiraStorybookImportSourceOf,
+  muirMoiraStorybookIsAwaitExpression,
+  muirMoiraStorybookFieldsOf,
+  muirMoiraStorybookIsCallOrNew,
+  muirMoiraStorybookIsComputed,
+  muirMoiraStorybookIsMember,
+  muirMoiraStorybookIsModuleDeclaration,
+  muirMoiraStorybookIsNode,
+  muirMoiraStorybookNameOf,
+  muirMoiraStorybookNodesIn,
+  muirMoiraStorybookStatementsOf,
+  muirMoiraStorybookStringOf,
+  type MuirMoiraStorybookNode,
+} from './node-views.ts';
 
+/** Looks nodes up by identity, so it takes any value and finds nothing for one that is no node of the tree. */
 export interface MuirMoiraStorybookTreeIndex {
-  readonly parentOf: (node: unknown) => unknown;
+  readonly parentOf: (node: unknown) => MuirMoiraStorybookNode | undefined;
   /** The parent of `node`, its parent, and so on up to the Program. */
-  readonly ancestors: (node: unknown) => readonly unknown[];
-  readonly listOf: (node: unknown) => readonly unknown[] | undefined;
+  readonly ancestors: (node: unknown) => readonly MuirMoiraStorybookNode[];
+  readonly listOf: (
+    node: unknown,
+  ) => readonly MuirMoiraStorybookNode[] | undefined;
 }
 
 /** The keys of a Babel node that hold no child node: positions, comments and parser extras. */
@@ -24,60 +38,40 @@ const positionKeys: ReadonlySet<string> = new Set([
   'innerComments',
 ]);
 
-type Node = Readonly<Record<string, unknown>>;
-
-export function muirMoiraStorybookIsNode(value: unknown): value is Node {
-  return muirMoiraStorybookIsRecord(value) && typeof value['type'] === 'string';
-}
-
-const functionTypes: readonly unknown[] = [
-  'FunctionDeclaration',
-  'FunctionExpression',
-  'ArrowFunctionExpression',
-  'ObjectMethod',
-  'ClassMethod',
-  'ClassPrivateMethod',
-];
-
-export function muirMoiraStorybookIsFunction(node: unknown): boolean {
-  return functionTypes.includes(muirMoiraStorybookField(node, 'type'));
-}
-
 /** The child nodes of `node`, in source order for each key. */
-export function muirMoiraStorybookChildNodes(node: unknown): readonly Node[] {
+export function muirMoiraStorybookChildNodes(
+  node: unknown,
+): readonly MuirMoiraStorybookNode[] {
   return muirMoiraStorybookIsNode(node)
-    ? Object.entries(node)
+    ? muirMoiraStorybookFieldsOf(node)
         .filter(([key]) => !positionKeys.has(key))
-        .flatMap(([, value]) =>
-          Array.isArray(value) ? muirMoiraStorybookList(value) : [value],
-        )
-        .filter(muirMoiraStorybookIsNode)
+        .flatMap(([, value]) => muirMoiraStorybookNodesIn(value))
     : [];
 }
 
 /** `node` and every node below it, outer before inner and in source order for each key. */
 export function muirMoiraStorybookDescendants(
   node: unknown,
-): readonly unknown[] {
-  const found: unknown[] = [];
-  const visit = (each: unknown): void => {
+): readonly MuirMoiraStorybookNode[] {
+  const found: MuirMoiraStorybookNode[] = [];
+  const visit = (each: MuirMoiraStorybookNode): void => {
     found.push(each);
     muirMoiraStorybookChildNodes(each).forEach(visit);
   };
 
-  visit(node);
+  muirMoiraStorybookNodesIn(node).forEach(visit);
 
   return found;
 }
 
 /** The expression inside `await` and the type wrappers around either. */
-export function muirMoiraStorybookAwaited(expression: unknown): unknown {
+export function muirMoiraStorybookAwaited(
+  expression: MuirMoiraStorybookNode | null | undefined,
+): MuirMoiraStorybookNode | undefined {
   const inner = muirMoiraStorybookUnwrap(expression);
 
   return muirMoiraStorybookUnwrap(
-    muirMoiraStorybookField(inner, 'type') === 'AwaitExpression'
-      ? muirMoiraStorybookField(inner, 'argument')
-      : inner,
+    muirMoiraStorybookIsAwaitExpression(inner) ? inner.argument : inner,
   );
 }
 
@@ -85,20 +79,13 @@ export function muirMoiraStorybookAwaited(expression: unknown): unknown {
 export function muirMoiraStorybookMemberName(
   member: unknown,
 ): string | undefined {
-  const property = muirMoiraStorybookField(member, 'property');
-  const type = muirMoiraStorybookField(property, 'type');
-
-  if (muirMoiraStorybookField(member, 'computed') === true) {
-    return type === 'StringLiteral' ? stringIn(property, 'value') : undefined;
+  if (!muirMoiraStorybookIsMember(member)) {
+    return undefined;
   }
 
-  return type === 'Identifier' ? stringIn(property, 'name') : undefined;
-}
-
-function stringIn(node: unknown, key: string): string | undefined {
-  const value = muirMoiraStorybookField(node, key);
-
-  return typeof value === 'string' ? value : undefined;
+  return muirMoiraStorybookIsComputed(member)
+    ? muirMoiraStorybookStringOf(member.property)
+    : muirMoiraStorybookNameOf(member.property);
 }
 
 /** Babel's `isNodesEquivalent` over plain nodes: the same type and fields, whatever the positions, comments and `extra`. */
@@ -178,14 +165,10 @@ export function muirMoiraStorybookEquivalenceTokens(
     .flatMap(muirMoiraStorybookDescendants)
     .reverse()
     .forEach((node) => {
-      if (!muirMoiraStorybookIsNode(node)) {
-        return;
-      }
-
-      const fields = Object.keys(node)
-        .filter((key) => !positionKeys.has(key) && node[key] !== undefined)
-        .sort()
-        .map((key) => `${JSON.stringify(key)}:${tokenOf(node[key])}`);
+      const fields = muirMoiraStorybookFieldsOf(node)
+        .filter(([key, value]) => !positionKeys.has(key) && value !== undefined)
+        .toSorted(([first], [second]) => (first < second ? -1 : 1))
+        .map(([key, value]) => `${JSON.stringify(key)}:${tokenOf(value)}`);
 
       nodeTokens.set(node, intern(`{${fields.join()}}`));
     });
@@ -205,79 +188,54 @@ export function muirMoiraStorybookEveryRecordIn(
   ];
 }
 
-/** The specifier of `import(<specifier>)`, an `ImportExpression` as Babel 8 parses it, or a call with an `Import` callee as Babel 7 does by default. */
-export function muirMoiraStorybookImportSourceOf(node: unknown): unknown {
-  if (muirMoiraStorybookField(node, 'type') === 'ImportExpression') {
-    return muirMoiraStorybookField(node, 'source');
+/** The specifier of the module `node` loads: an `import` or `export ... from` declaration, an `import()` or a `require()`. */
+export function muirMoiraStorybookLoadedSpecifierOf(
+  node: unknown,
+): MuirMoiraStorybookNode | undefined {
+  if (!muirMoiraStorybookIsNode(node)) {
+    return undefined;
   }
 
-  return muirMoiraStorybookField(node, 'callee', 'type') === 'Import'
-    ? muirMoiraStorybookList(muirMoiraStorybookField(node, 'arguments'))[0]
-    : undefined;
-}
-
-const moduleDeclarations: ReadonlySet<unknown> = new Set([
-  'ImportDeclaration',
-  'ExportNamedDeclaration',
-  'ExportAllDeclaration',
-]);
-
-/** The specifier of the module `node` loads: an `import` or `export ... from` declaration, an `import()` or a `require()`. */
-export function muirMoiraStorybookLoadedSpecifierOf(node: unknown): unknown {
-  if (moduleDeclarations.has(muirMoiraStorybookField(node, 'type'))) {
+  if (muirMoiraStorybookIsModuleDeclaration(node)) {
     // An `export const` declaration has a null source: it loads nothing.
-    return muirMoiraStorybookField(node, 'source') ?? undefined;
+    return node.source ?? undefined;
   }
 
   return (
     muirMoiraStorybookImportSourceOf(node) ??
-    (muirMoiraStorybookField(node, 'callee', 'name') === 'require'
-      ? muirMoiraStorybookList(muirMoiraStorybookField(node, 'arguments'))[0]
+    (muirMoiraStorybookIsCallOrNew(node) &&
+    muirMoiraStorybookNameOf(node.callee) === 'require'
+      ? node.arguments[0]
       : undefined)
   );
 }
-
-/** The key that holds each statement-list node's statements. */
-const statementLists: ReadonlyMap<unknown, string> = new Map([
-  ['Program', 'body'],
-  ['BlockStatement', 'body'],
-  ['StaticBlock', 'body'],
-  ['TSModuleBlock', 'body'],
-  ['SwitchCase', 'consequent'],
-]);
 
 /** The parent of every node of `program`, and the statement list each statement stands in, copied when it is indexed so that a later change to the tree, such as a placed mutant, reads the file as written. */
 export function muirMoiraStorybookIndexTree(
   program: unknown,
 ): MuirMoiraStorybookTreeIndex {
-  const parents = new WeakMap<object, unknown>();
-  const lists = new WeakMap<object, readonly unknown[]>();
-  const visit = (node: unknown): void => {
-    const listKey = statementLists.get(muirMoiraStorybookField(node, 'type'));
-    const statements = muirMoiraStorybookList(
-      // Stryker disable next-line StringLiteral: no Babel node has a field named '' or the mutant's text, so both read no list
-      muirMoiraStorybookField(node, listKey ?? ''),
-    );
+  const parents = new WeakMap<object, MuirMoiraStorybookNode>();
+  const lists = new WeakMap<object, readonly MuirMoiraStorybookNode[]>();
+  const visit = (node: MuirMoiraStorybookNode): void => {
+    const statements = muirMoiraStorybookStatementsOf(node) ?? [];
     const snapshot = [...statements];
 
-    statements
-      .filter(muirMoiraStorybookIsRecord)
-      .forEach((statement) => lists.set(statement, snapshot));
+    statements.forEach((statement) => lists.set(statement, snapshot));
     muirMoiraStorybookChildNodes(node).forEach((child) => {
       parents.set(child, node);
       visit(child);
     });
   };
 
-  visit(program);
+  muirMoiraStorybookNodesIn(program).forEach(visit);
 
-  const parentOf = (node: unknown): unknown =>
+  const parentOf = (node: unknown): MuirMoiraStorybookNode | undefined =>
     muirMoiraStorybookIsRecord(node) ? parents.get(node) : undefined;
 
   return {
     parentOf,
     ancestors: (node) => {
-      const found: unknown[] = [];
+      const found: MuirMoiraStorybookNode[] = [];
 
       for (let at = parentOf(node); at !== undefined; at = parentOf(at)) {
         found.push(at);

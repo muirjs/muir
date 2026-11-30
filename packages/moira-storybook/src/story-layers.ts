@@ -6,19 +6,23 @@ import {
   muirMoiraStorybookStoryArgument,
   muirMoiraStorybookUnwrap,
 } from './csf-nodes.ts';
-import { muirMoiraStorybookField } from './node-field.ts';
+import {
+  muirMoiraStorybookIsMethodCall,
+  muirMoiraStorybookNameOf,
+  type MuirMoiraStorybookNode,
+} from './node-views.ts';
 import { muirMoiraStorybookUnknownValue } from './object-value.ts';
 
 export interface MuirMoiraStorybookExtendLevel {
   /** The story's initializer at this level: a `.story()` or `.extend()` call, or a CSF3 story object. */
-  readonly init: unknown;
-  readonly argument: unknown;
+  readonly init: MuirMoiraStorybookNode | undefined;
+  readonly argument: MuirMoiraStorybookNode | undefined;
   readonly owner: unknown;
   readonly bindings: MuirMoiraStorybookBindings;
 }
 
 export function muirMoiraStorybookExtendLevels(
-  init: unknown,
+  init: MuirMoiraStorybookNode | undefined,
   owner: unknown,
   unchangedBindings: MuirMoiraStorybookBindings,
 ): readonly [
@@ -32,12 +36,11 @@ export function muirMoiraStorybookExtendLevels(
     owner,
     bindings: unchangedBindings,
   };
-  const base = muirMoiraStorybookField(call, 'callee', 'object', 'name');
+  const base = muirMoiraStorybookIsMethodCall(call, 'extend')
+    ? muirMoiraStorybookNameOf(call.callee.object)
+    : undefined;
 
-  if (
-    muirMoiraStorybookField(call, 'callee', 'property', 'name') !== 'extend' ||
-    typeof base !== 'string'
-  ) {
+  if (base === undefined) {
     return [own];
   }
 

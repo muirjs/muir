@@ -1,4 +1,4 @@
-import { muirMoiraStorybookWithoutBinding } from './bindings.ts';
+import type { MuirMoiraStorybookBindings } from './bindings.ts';
 import {
   muirMoiraStorybookCsfFile,
   muirMoiraStorybookDefaultExport,
@@ -9,18 +9,25 @@ import {
   muirMoiraStorybookUnchangedBindings,
 } from './csf.ts';
 import {
-  muirMoiraStorybookKeyOf,
   muirMoiraStorybookStoryArgument,
   muirMoiraStorybookUnwrap,
 } from './csf-nodes.ts';
 import {
-  muirMoiraStorybookIsRecord,
-  muirMoiraStorybookIsStringArray,
-} from './is-record.ts';
+  muirMoiraStorybookBodyOf,
+  muirMoiraStorybookIsArrayExpression,
+  muirMoiraStorybookIsBooleanLiteral,
+  muirMoiraStorybookIsIdentifier,
+  muirMoiraStorybookIsPlainCall,
+  muirMoiraStorybookNameOf,
+  muirMoiraStorybookStringOf,
+  type MuirMoiraStorybookNode,
+} from './node-views.ts';
+import { muirMoiraStorybookUnknownValue } from './object-value.ts';
 import {
-  muirMoiraStorybookField,
-  muirMoiraStorybookList,
-} from './node-field.ts';
+  muirMoiraStorybookIsResolvedObject,
+  muirMoiraStorybookShownValue,
+  type MuirMoiraStorybookShownValue,
+} from './resolved-values.ts';
 import { muirMoiraStorybookStoryIndex } from './story-index.ts';
 import { muirMoiraStorybookInternalCsf } from './storybook-internals.ts';
 import {
@@ -78,7 +85,7 @@ export const muirMoiraStorybookUnreadableSettings: Readonly<
 export function muirMoiraStorybookReadPreviewTest(
   program: unknown,
 ): MuirMoiraStorybookResetSettings {
-  const body = muirMoiraStorybookList(muirMoiraStorybookField(program, 'body'));
+  const body = muirMoiraStorybookBodyOf(program);
   const bindings = muirMoiraStorybookTopLevelBindings(body);
   const exported = muirMoiraStorybookDefaultExport(body);
 
@@ -97,23 +104,22 @@ export function muirMoiraStorybookReadPreviewTest(
   );
 }
 
-function definePreviewArgument(node: unknown): unknown {
+function definePreviewArgument(
+  node: MuirMoiraStorybookNode,
+): MuirMoiraStorybookNode | undefined {
   const current = muirMoiraStorybookUnwrap(node);
 
-  return muirMoiraStorybookField(current, 'type') === 'CallExpression' &&
-    muirMoiraStorybookField(current, 'callee', 'name') === 'definePreview'
-    ? muirMoiraStorybookField(current, 'arguments', '0')
+  return muirMoiraStorybookIsPlainCall(current) &&
+    muirMoiraStorybookNameOf(current.callee) === 'definePreview'
+    ? current.arguments[0]
     : current;
 }
 
-function testSettings(parameters: unknown): MuirMoiraStorybookResetSettings {
+function testSettings(parameters: Value): MuirMoiraStorybookResetSettings {
   const test = member(parameters, 'test');
 
   // Storybook 10.6.5 combineParameters lets any value that is not a plain object replace an object instead of merging into it.
-  if (
-    test !== undefined &&
-    (!muirMoiraStorybookIsRecord(test) || Array.isArray(test))
-  ) {
+  if (typeof test === 'boolean' || isArrayValue(test)) {
     return muirMoiraStorybookUnreadableSettings;
   }
 
@@ -160,7 +166,7 @@ export function muirMoiraStorybookClassifyStubs(
   previewTest: MuirMoiraStorybookResetSettings,
   testTags: MuirMoiraStorybookTestTags,
 ): MuirMoiraStorybookStubClassification {
-  const body = muirMoiraStorybookList(muirMoiraStorybookField(program, 'body'));
+  const body = muirMoiraStorybookBodyOf(program);
   const topLevel = muirMoiraStorybookTopLevelBindings(body);
   const index = muirMoiraStorybookStoryIndex(code, fileName);
   const {
@@ -198,7 +204,7 @@ export function muirMoiraStorybookClassifyStubs(
               evaluate(assignment.value, bindings),
             ),
           extendsBase
-            ? unknownValue
+            ? muirMoiraStorybookUnknownValue
             : evaluate(muirMoiraStorybookStoryArgument(init), bindings),
         );
         const isSkipped =
@@ -210,7 +216,7 @@ export function muirMoiraStorybookClassifyStubs(
                 story,
                 children.map((child) => {
                   if (child === 'unmatched') {
-                    return unknownValue;
+                    return muirMoiraStorybookUnknownValue;
                   }
 
                   return child.options === undefined
@@ -259,9 +265,9 @@ export function muirMoiraStorybookClassifyStubs(
 /** Storybook 10.6.5 runs each `.test()` call on a factory story as a test of its own, so one of them can run when the story's own test is skipped, and with parameters of its own. */
 function storySkipped(
   testTags: MuirMoiraStorybookTestTags,
-  metaTags: unknown,
-  story: unknown,
-  testOptions: readonly unknown[],
+  metaTags: Value,
+  story: Value,
+  testOptions: readonly Value[],
 ): boolean | 'unknown' {
   const storyTags = tagList(member(story, 'tags'));
   const base = skipped(testTags, metaTags, storyTags);
@@ -287,7 +293,7 @@ function storySkipped(
 /** Storybook 10.6.5 test-utils.ts `testStory` checks skip tags on the tags prepareStory.ts composes at run time, which hold no play-fn. */
 function skipped(
   { previewTags, skip }: MuirMoiraStorybookTestTags,
-  metaTags: unknown,
+  metaTags: Value,
   story: readonly string[] | undefined,
 ): boolean | 'unknown' {
   if (skip.length === 0) {
@@ -314,7 +320,7 @@ function skipped(
 /** Storybook 10.6.5 csf-factories.ts `test` extends the story with these tags, which `extend` combines. */
 function childTags(
   storyTags: readonly string[],
-  optionTags: unknown,
+  optionTags: Value,
 ): readonly string[] | undefined {
   const own = tagList(optionTags);
 
@@ -328,13 +334,13 @@ function childTags(
       );
 }
 
-function tagList(value: unknown): readonly string[] | undefined {
+function tagList(value: Value): readonly string[] | undefined {
   if (value === undefined) {
     // Stryker disable next-line ArrayDeclaration: these tags reach only skipped(), which matches them against skip, and no skip list names Stryker's placeholder tag
     return [];
   }
 
-  return muirMoiraStorybookIsStringArray(value) ? value : undefined;
+  return isArrayValue(value) ? value.strings : undefined;
 }
 
 /** Storybook 10.6.5 vitest-plugin transformer.ts `isValidTest`. */
@@ -353,26 +359,6 @@ function isTestedByTags(
     (include.length === 0 || include.some((tag) => tags.includes(tag))) &&
     !exclude.some((tag) => tags.includes(tag))
   );
-}
-
-function written(
-  object: unknown,
-  path: readonly unknown[],
-  value: unknown,
-): unknown {
-  const [key, ...rest] = path;
-
-  if (path.length === 0) {
-    return value;
-  }
-
-  if (typeof key !== 'string') {
-    return unknownValue;
-  }
-
-  const base = muirMoiraStorybookIsRecord(object) ? object : {};
-
-  return { ...base, [key]: written(member(base, key), rest, value) };
 }
 
 function siteVerdict(
@@ -396,9 +382,12 @@ function erases(branch: MuirMoiraStorybookResetBranch): boolean {
   return branch === 'reset' || branch === 'restore';
 }
 
-function contains(node: unknown, position: number): boolean {
-  const start = muirMoiraStorybookField(node, 'start');
-  const end = muirMoiraStorybookField(node, 'end');
+function contains(
+  node: MuirMoiraStorybookNode | undefined,
+  position: number,
+): boolean {
+  const start = node?.start;
+  const end = node?.end;
 
   return (
     typeof start === 'number' &&
@@ -437,118 +426,148 @@ function branchOf(
   );
 }
 
-function evaluate(
-  node: unknown,
-  bindings: ReadonlyMap<string, unknown>,
-): unknown {
-  const current = muirMoiraStorybookUnwrap(node);
+/**
+ * What a key of the file's objects holds as far as the reset settings and tags read it: an object read key by key, a
+ * boolean, an array literal with its strings, `unknownValue` for a value only running the file gives, or `undefined`
+ * for none, such as a function.
+ */
+type Value =
+  | ObjectValue
+  | ArrayValue
+  | boolean
+  | typeof muirMoiraStorybookUnknownValue
+  | undefined;
 
-  switch (muirMoiraStorybookField(current, 'type')) {
-    case 'BooleanLiteral': {
-      return muirMoiraStorybookField(current, 'value');
-    }
-    case 'FunctionDeclaration':
-    case 'FunctionExpression':
-    case 'ArrowFunctionExpression': {
-      return undefined;
-    }
-    case 'CallExpression': {
-      return muirMoiraStorybookIsTemplateBind(current)
-        ? undefined
-        : unknownValue;
-    }
-    case 'Identifier': {
-      const name = muirMoiraStorybookField(current, 'name');
-
-      if (name === 'undefined') {
-        return undefined;
-      }
-
-      return typeof name === 'string' && bindings.has(name)
-        ? evaluate(
-            bindings.get(name),
-            muirMoiraStorybookWithoutBinding(bindings, name),
-          )
-        : unknownValue;
-    }
-    case 'ArrayExpression': {
-      return muirMoiraStorybookList(
-        muirMoiraStorybookField(current, 'elements'),
-      ).map((element) =>
-        muirMoiraStorybookField(element, 'type') === 'StringLiteral'
-          ? muirMoiraStorybookField(element, 'value')
-          : unknownValue,
-      );
-    }
-    case 'MemberExpression': {
-      const key = muirMoiraStorybookKeyOf(current);
-      const object = evaluate(
-        muirMoiraStorybookField(current, 'object'),
-        bindings,
-      );
-
-      return typeof key === 'string' && muirMoiraStorybookIsRecord(object)
-        ? member(object, key)
-        : unknownValue;
-    }
-    case 'ObjectExpression': {
-      return spread(
-        muirMoiraStorybookList(
-          muirMoiraStorybookField(current, 'properties'),
-        ).map((property) => objectPart(property, bindings)),
-      );
-    }
-    default: {
-      return unknownValue;
-    }
-  }
+interface ObjectValue {
+  readonly kind: 'object';
+  /** What the object gives `key`; `undefined` when nothing in it may set `key`, so a spread of it leaves the key as it was. */
+  readonly given: (key: string) => { readonly value: Value } | undefined;
 }
 
-function spread(parts: readonly unknown[]): unknown {
-  return parts.reduce<Readonly<Record<PropertyKey, unknown>>>(
-    (object, part) => {
-      if (!muirMoiraStorybookIsRecord(part)) {
-        return object;
-      }
-
-      return Object.hasOwn(part, unknownRest) ? part : { ...object, ...part };
-    },
-    {},
-  );
+interface ArrayValue {
+  readonly kind: 'array';
+  /** `undefined` when an element is no string literal. */
+  readonly strings: readonly string[] | undefined;
 }
 
-function objectPart(
-  property: unknown,
-  bindings: ReadonlyMap<string, unknown>,
-): unknown {
-  if (muirMoiraStorybookField(property, 'type') === 'SpreadElement') {
-    return evaluate(muirMoiraStorybookField(property, 'argument'), bindings);
+function isArrayValue(value: Value): value is ArrayValue {
+  return typeof value === 'object' && value.kind === 'array';
+}
+
+function given(
+  value: Value,
+  key: string,
+): { readonly value: Value } | undefined {
+  if (value === muirMoiraStorybookUnknownValue) {
+    return { value };
   }
 
-  if (muirMoiraStorybookField(property, 'computed') === true) {
-    return unknownValue;
+  return typeof value === 'object' && value.kind === 'object'
+    ? value.given(key)
+    : undefined;
+}
+
+function member(value: Value, key: string): Value {
+  return given(value, key)?.value;
+}
+
+/** `object` with `value` written at `path`, as the file's assignments write a story; a key only running the file gives makes it unknown. */
+function written(object: Value, path: readonly unknown[], value: Value): Value {
+  const [key, ...rest] = path;
+
+  if (path.length === 0) {
+    return value;
+  }
+
+  if (typeof key !== 'string') {
+    return muirMoiraStorybookUnknownValue;
   }
 
   return {
-    [String(
-      muirMoiraStorybookField(property, 'key', 'name') ??
-        muirMoiraStorybookField(property, 'key', 'value'),
-    )]: evaluate(muirMoiraStorybookField(property, 'value'), bindings),
+    kind: 'object',
+    given: (other) =>
+      other === key
+        ? { value: written(member(object, key), rest, value) }
+        : given(object, other),
   };
 }
 
-const unknownRest = Symbol('unknown rest');
+/** `{ ...parts[0], ...parts[1], ... }`, which leaves out a part that is no object. */
+function spread(parts: readonly Value[]): Value {
+  return {
+    kind: 'object',
+    given: (key) =>
+      parts
+        .toReversed()
+        .map((part) => given(part, key))
+        .find((found) => found !== undefined),
+  };
+}
 
-const unknownValue: Readonly<Record<symbol, true>> = { [unknownRest]: true };
+const functionValues: readonly string[] = [
+  'FunctionDeclaration',
+  'FunctionExpression',
+  'ArrowFunctionExpression',
+];
 
-function member(value: unknown, key: string): unknown {
-  if (
-    muirMoiraStorybookIsRecord(value) &&
-    !Object.hasOwn(value, key) &&
-    Object.hasOwn(value, unknownRest)
-  ) {
-    return unknownValue;
+/** The value `node` holds as the reset settings and tags read it, its objects, names and static members read as `shownValue` reads them. */
+function evaluate(
+  node: MuirMoiraStorybookNode | undefined,
+  bindings: MuirMoiraStorybookBindings,
+): Value {
+  return node === undefined
+    ? muirMoiraStorybookUnknownValue
+    : valueOf(muirMoiraStorybookShownValue(node, bindings));
+}
+
+function valueOf(shown: MuirMoiraStorybookShownValue): Value {
+  if (muirMoiraStorybookIsResolvedObject(shown)) {
+    return {
+      kind: 'object',
+      given: (key) => {
+        const found = shown.shownValueOf(key);
+
+        return found === undefined
+          ? undefined
+          : { value: valueOf(found.shown) };
+      },
+    };
   }
 
-  return muirMoiraStorybookField(value, key);
+  if (shown === undefined || shown === muirMoiraStorybookUnknownValue) {
+    return shown;
+  }
+
+  if (muirMoiraStorybookIsBooleanLiteral(shown)) {
+    return shown.value;
+  }
+
+  if (functionValues.includes(shown.type)) {
+    return undefined;
+  }
+
+  if (muirMoiraStorybookIsPlainCall(shown)) {
+    return muirMoiraStorybookIsTemplateBind(shown)
+      ? undefined
+      : muirMoiraStorybookUnknownValue;
+  }
+
+  if (muirMoiraStorybookIsIdentifier(shown)) {
+    return shown.name === 'undefined'
+      ? undefined
+      : muirMoiraStorybookUnknownValue;
+  }
+
+  if (muirMoiraStorybookIsArrayExpression(shown)) {
+    const strings = shown.elements.map(muirMoiraStorybookStringOf);
+
+    return {
+      kind: 'array',
+      strings: strings.every((each) => each !== undefined)
+        ? strings
+        : undefined,
+    };
+  }
+
+  return muirMoiraStorybookUnknownValue;
 }

@@ -3,28 +3,28 @@ import {
   type MuirMoiraStorybookBindings,
 } from './bindings.ts';
 import {
-  muirMoiraStorybookIsMember,
   muirMoiraStorybookKeyOf,
   muirMoiraStorybookMemberRoot,
   muirMoiraStorybookUnwrap,
 } from './csf-nodes.ts';
-import { muirMoiraStorybookIsRecord } from './is-record.ts';
 import {
-  muirMoiraStorybookField,
-  muirMoiraStorybookList,
-} from './node-field.ts';
-import {
+  muirMoiraStorybookIsMember,
   muirMoiraStorybookIsObjectLiteral,
+  muirMoiraStorybookIsSpreadElement,
+  muirMoiraStorybookNameOf,
+  type MuirMoiraStorybookNode,
+  type MuirMoiraStorybookObjectLiteral,
+} from './node-views.ts';
+import {
   muirMoiraStorybookPropertyKey,
   muirMoiraStorybookUnknownValue,
   muirMoiraStorybookValuesIn,
   type MuirMoiraStorybookLayerValue,
-  type MuirMoiraStorybookObjectLiteral,
 } from './object-value.ts';
 
-/** The value the last property of exactly `key` gives it, as `shownObject` reads `object`, past any spread or computed key the file does not resolve, which may or may not set it: the object a site is when nothing the file reads replaces it. `undefined` for an object the file does not show, which is no site. */
+/** The value the last property of exactly `key` gives it, as `shownValue` reads `object`, past any spread or computed key the file does not resolve, which may or may not set it: the object a site is when nothing the file reads replaces it. `undefined` for an object the file does not show, which is no site. */
 export function muirMoiraStorybookOwnValue(
-  object: unknown,
+  object: MuirMoiraStorybookNode | undefined,
   key: string,
   bindings: MuirMoiraStorybookBindings,
 ): MuirMoiraStorybookLayerValue {
@@ -45,9 +45,9 @@ export function muirMoiraStorybookOwnValueOf(
     : layer;
 }
 
-/** Every value that `properties`, in source order, give `key`, the one JavaScript keeps first, each spread read as `shownObject` reads it. */
+/** Every value that `properties`, in source order, give `key`, the one JavaScript keeps first, each spread read as `shownValue` reads it. */
 export function muirMoiraStorybookResolvedPropertyValues(
-  properties: readonly unknown[],
+  properties: readonly MuirMoiraStorybookNode[],
   key: string | number,
   bindings: MuirMoiraStorybookBindings,
 ): readonly MuirMoiraStorybookLayerValue[] {
@@ -70,11 +70,8 @@ class MuirMoiraStorybookResolvedObject {
     return this.#node;
   }
 
-  get lastWinsProperties(): readonly unknown[] {
-    return inLastWinsOrder(
-      muirMoiraStorybookList(muirMoiraStorybookField(this.#node, 'properties')),
-      this.#bindings,
-    );
+  get lastWinsProperties(): readonly MuirMoiraStorybookNode[] {
+    return inLastWinsOrder(this.#node.properties, this.#bindings);
   }
 
   layerOf(key: string | number): MuirMoiraStorybookLayer {
@@ -83,6 +80,24 @@ class MuirMoiraStorybookResolvedObject {
     return typeof value === 'object'
       ? (shownObject(value, this.#bindings) ?? muirMoiraStorybookUnknownValue)
       : value;
+  }
+
+  /** What the value the object gives `key` shows, as `shownValue` reads its node; `undefined` when no property may set `key`. */
+  shownValueOf(
+    key: string | number,
+  ): { readonly shown: MuirMoiraStorybookShownValue } | undefined {
+    const value = muirMoiraStorybookValuesIn(this.lastWinsProperties, key)[0];
+
+    if (value === undefined) {
+      return undefined;
+    }
+
+    return {
+      shown:
+        typeof value === 'object'
+          ? muirMoiraStorybookShownValue(value, this.#bindings)
+          : value,
+    };
   }
 }
 
@@ -93,8 +108,21 @@ export type MuirMoiraStorybookLayer =
   | typeof muirMoiraStorybookUnknownValue
   | undefined;
 
+/** What a value node shows, as `muirMoiraStorybookShownValue` reads it. */
+export type MuirMoiraStorybookShownValue =
+  | MuirMoiraStorybookResolvedObject
+  | MuirMoiraStorybookNode
+  | typeof muirMoiraStorybookUnknownValue
+  | undefined;
+
+export function muirMoiraStorybookIsResolvedObject(
+  value: MuirMoiraStorybookShownValue,
+): value is MuirMoiraStorybookResolvedObject {
+  return value instanceof MuirMoiraStorybookResolvedObject;
+}
+
 export function muirMoiraStorybookRootLayer(
-  expression: unknown,
+  expression: MuirMoiraStorybookNode | undefined,
   owner: unknown,
   written: ReadonlySet<unknown>,
   unchanged: MuirMoiraStorybookBindings,
@@ -109,7 +137,7 @@ export function muirMoiraStorybookRootLayer(
 }
 
 export function muirMoiraStorybookAsWrittenLayer(
-  expression: unknown,
+  expression: MuirMoiraStorybookNode | undefined,
   bindings: MuirMoiraStorybookBindings,
 ): MuirMoiraStorybookLayer {
   return muirMoiraStorybookIsObjectLiteral(expression)
@@ -138,64 +166,78 @@ export function muirMoiraStorybookValuesOf(
 }
 
 /**
- * The object literal `node` shows, read through `as const`, `satisfies` and parentheses, a name `bindings` holds,
- * and a member with a static key such as `Base.args`; `undefined` for one the file does not show. Given
- * `unchangedBindings`, a name the file may change reads as one it does not show.
+ * What the value node `node` shows, read through `as const`, `satisfies` and parentheses, a name `bindings` holds, and
+ * a member with a static key such as `Base.args`: the object literal it reads, `unknownValue` for a member the file
+ * cannot read, `undefined` for a member its object does not give, else the node it ends at, such as a literal, a
+ * function or a name `bindings` does not hold. Given `unchangedBindings`, a name the file may change ends there.
  */
-function shownObject(
-  node: unknown,
+export function muirMoiraStorybookShownValue(
+  node: MuirMoiraStorybookNode | undefined,
   bindings: MuirMoiraStorybookBindings,
-): MuirMoiraStorybookResolvedObject | undefined {
+): MuirMoiraStorybookShownValue {
   const current = muirMoiraStorybookUnwrap(node);
-  const name = muirMoiraStorybookField(current, 'name');
+  const name = muirMoiraStorybookNameOf(current);
 
   if (muirMoiraStorybookIsObjectLiteral(current)) {
     return new MuirMoiraStorybookResolvedObject(current, bindings);
   }
 
-  if (typeof name === 'string') {
-    return bindings.has(name)
-      ? shownObject(
-          bindings.get(name),
+  if (name !== undefined) {
+    const init = bindings.get(name);
+
+    return init === undefined
+      ? current
+      : muirMoiraStorybookShownValue(
+          init,
           muirMoiraStorybookWithoutBinding(bindings, name),
-        )
-      : undefined;
+        );
+  }
+
+  if (!muirMoiraStorybookIsMember(current)) {
+    return current;
   }
 
   const key = muirMoiraStorybookKeyOf(current);
-  const object = muirMoiraStorybookIsMember(current)
-    ? shownObject(muirMoiraStorybookField(current, 'object'), bindings)
-    : undefined;
+  const object = muirMoiraStorybookShownValue(current.object, bindings);
   const value =
-    object === undefined || typeof key !== 'string'
-      ? undefined
-      : muirMoiraStorybookValuesIn(object.lastWinsProperties, key)[0];
+    muirMoiraStorybookIsResolvedObject(object) && key !== undefined
+      ? muirMoiraStorybookValuesIn(object.lastWinsProperties, key)[0]
+      : muirMoiraStorybookUnknownValue;
 
   // Without the member's root name, a value that names the member again, as in `const A = { b: A.b }`, ends.
-  return muirMoiraStorybookIsRecord(value)
-    ? shownObject(
+  return typeof value === 'object'
+    ? muirMoiraStorybookShownValue(
         value,
         muirMoiraStorybookWithoutBinding(
           bindings,
-          muirMoiraStorybookField(
-            muirMoiraStorybookMemberRoot(current),
-            'name',
-          ),
+          muirMoiraStorybookNameOf(muirMoiraStorybookMemberRoot(current)),
         ),
       )
-    : undefined;
+    : value;
 }
 
-/** `properties` last-wins first, each spread of an object `shownObject` reads replaced by that object's properties; a spread it does not read stays in place, for `valuesIn` to read as one that may set any key. */
-function inLastWinsOrder(
-  properties: readonly unknown[],
+/** The object literal `node` shows, as `shownValue` reads it; `undefined` for one the file does not show. */
+function shownObject(
+  node: MuirMoiraStorybookNode | undefined,
   bindings: MuirMoiraStorybookBindings,
-): readonly unknown[] {
+): MuirMoiraStorybookResolvedObject | undefined {
+  const shown = muirMoiraStorybookShownValue(node, bindings);
+
+  return muirMoiraStorybookIsResolvedObject(shown) ? shown : undefined;
+}
+
+/** `properties` last-wins first, each spread of an object `shownValue` reads replaced by that object's properties; a spread it does not read stays in place, for `valuesIn` to read as one that may set any key. */
+function inLastWinsOrder(
+  properties: readonly MuirMoiraStorybookNode[],
+  bindings: MuirMoiraStorybookBindings,
+): readonly MuirMoiraStorybookNode[] {
   return properties
     .toReversed()
     .flatMap(
       (property) =>
-        shownObject(muirMoiraStorybookField(property, 'argument'), bindings)
-          ?.lastWinsProperties ?? [property],
+        (muirMoiraStorybookIsSpreadElement(property)
+          ? shownObject(property.argument, bindings)
+          : undefined
+        )?.lastWinsProperties ?? [property],
     );
 }

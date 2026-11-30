@@ -9,15 +9,18 @@ import {
   type MuirMoiraStorybookTestArguments,
 } from './csf.ts';
 import { muirMoiraStorybookIsInitialGlobal } from './initial-globals.ts';
-import { muirMoiraStorybookIsRecord } from './is-record.ts';
 import {
-  muirMoiraStorybookField,
-  muirMoiraStorybookList,
-} from './node-field.ts';
-import {
+  muirMoiraStorybookIsNode,
   muirMoiraStorybookIsObjectLiteral,
+  muirMoiraStorybookIsObjectMethod,
+  muirMoiraStorybookNameOf,
+  type MuirMoiraStorybookNode,
+  type MuirMoiraStorybookObjectLiteral,
+} from './node-views.ts';
+import {
   muirMoiraStorybookMaySet,
   muirMoiraStorybookPropertyKey,
+  muirMoiraStorybookPropertyValue,
   muirMoiraStorybookUnknownValue,
   muirMoiraStorybookValuesIn,
   type MuirMoiraStorybookLayerValue,
@@ -48,16 +51,19 @@ export type MuirMoiraStorybookProofReason =
 
 /** The proof that removing one property of a site changes nothing in any run of the site (ADR 0006). Only `muirMoiraStorybookSitesOf` makes one. */
 class MuirMoiraStorybookProven {
-  readonly #property: object;
+  readonly #property: MuirMoiraStorybookNode;
   readonly #reason: MuirMoiraStorybookProofReason;
 
-  constructor(property: object, reason: MuirMoiraStorybookProofReason) {
+  constructor(
+    property: MuirMoiraStorybookNode,
+    reason: MuirMoiraStorybookProofReason,
+  ) {
     this.#property = property;
     this.#reason = reason;
   }
 
   /** The property node, not its key: a proof for `label: 'a'` says nothing about a later `label: 'c'`. */
-  get property(): object {
+  get property(): MuirMoiraStorybookNode {
     return this.#property;
   }
 
@@ -101,14 +107,14 @@ export type MuirMoiraStorybookSiteRun = StoryRun | TestRun | MetaRun;
 
 /** An object literal a played story runs with as its `args` or `globals`, every run of it, and the proofs that hold in all of them. */
 export interface MuirMoiraStorybookSite {
-  readonly node: object;
+  readonly node: MuirMoiraStorybookObjectLiteral;
   readonly runs: readonly MuirMoiraStorybookSiteRun[];
   readonly proofs: readonly MuirMoiraStorybookProven[];
 }
 
 interface Layers<TRun extends MuirMoiraStorybookSiteRun> {
   readonly run: TRun;
-  readonly node: unknown;
+  readonly node: MuirMoiraStorybookLayerValue;
   readonly own: MuirMoiraStorybookLayer;
   readonly root: MuirMoiraStorybookLayer;
   readonly parameters: readonly MuirMoiraStorybookLayer[];
@@ -132,16 +138,20 @@ type RunLayers = StoryRunLayers | MetaRunLayers;
  * what a story runs with; with no `fileName`, its path, any file may.
  */
 export function muirMoiraStorybookSitesOf(
-  body: readonly unknown[],
+  statements: readonly unknown[],
   key: SiteKey,
   fileName: string | undefined,
 ): readonly MuirMoiraStorybookSite[] {
+  const body = statements.filter(muirMoiraStorybookIsNode);
   const mayBeSelfImported =
     fileName === undefined || muirMoiraStorybookMayImportItself(body, fileName);
   const bindings = muirMoiraStorybookTopLevelBindings(body);
   const file = muirMoiraStorybookCsfFile(body, bindings);
   const unchanged = muirMoiraStorybookUnchangedBindings(bindings, file.written);
-  const root = (expression: unknown, owner: unknown): MuirMoiraStorybookLayer =>
+  const root = (
+    expression: MuirMoiraStorybookNode | undefined,
+    owner: unknown,
+  ): MuirMoiraStorybookLayer =>
     muirMoiraStorybookRootLayer(expression, owner, file.written, unchanged);
   const unlessReadByOtherObjects = (
     layer: MuirMoiraStorybookLayer,
@@ -227,7 +237,7 @@ export function muirMoiraStorybookSitesOf(
           const optionsRoot = root(test.options, undefined);
           const optionsOwnRoot = unlessReadByOtherObjects(
             optionsRoot,
-            muirMoiraStorybookField(test.options, 'name'),
+            muirMoiraStorybookNameOf(test.options),
           );
 
           return [
@@ -310,7 +320,7 @@ function madeFrom(
 function keyFromMeta(
   madeFrom: 'this' | 'other' | 'unknown',
   above: readonly MuirMoiraStorybookLayer[],
-  site: unknown,
+  site: MuirMoiraStorybookLayerValue,
   mayBeSelfImported: boolean,
 ): (key: Key) => MuirMoiraStorybookKeyFrom {
   const givenElsewhere: MuirMoiraStorybookKeyFrom = mayBeSelfImported
@@ -331,7 +341,7 @@ function keyFromMeta(
 /** Where a story whose layers above the meta are `above` takes `key` from; a value of the meta's own `site`, spread into the story, is the meta's. */
 function keyFromLayers(
   above: readonly MuirMoiraStorybookLayer[],
-  site: unknown,
+  site: MuirMoiraStorybookLayerValue,
   key: Key,
 ): MuirMoiraStorybookKeyFrom {
   const value = above.flatMap((layer) =>
@@ -347,7 +357,7 @@ function keyFromLayers(
   }
 
   return muirMoiraStorybookValuesIn(
-    muirMoiraStorybookList(muirMoiraStorybookField(site, 'properties')),
+    muirMoiraStorybookIsObjectLiteral(site) ? site.properties : [],
     key,
   ).includes(value)
     ? 'site'
@@ -355,23 +365,17 @@ function keyFromLayers(
 }
 
 function argsProofs(
-  site: object,
+  site: MuirMoiraStorybookObjectLiteral,
   runs: readonly RunLayers[],
   bindings: MuirMoiraStorybookBindings,
 ): readonly MuirMoiraStorybookProven[] {
-  const properties = muirMoiraStorybookList(
-    muirMoiraStorybookField(site, 'properties'),
-  );
+  const { properties } = site;
 
   return properties.flatMap(
     (property, index): readonly MuirMoiraStorybookProven[] => {
       const key = muirMoiraStorybookPropertyKey(property);
 
-      if (
-        !muirMoiraStorybookIsRecord(property) ||
-        key === undefined ||
-        hasAccessor(properties, key)
-      ) {
+      if (key === undefined || hasAccessor(properties, key)) {
         return [];
       }
 
@@ -397,19 +401,16 @@ function argsProofs(
 }
 
 function globalsProofs(
-  site: object,
+  site: MuirMoiraStorybookObjectLiteral,
   runs: readonly RunLayers[],
 ): readonly MuirMoiraStorybookProven[] {
-  const properties = muirMoiraStorybookList(
-    muirMoiraStorybookField(site, 'properties'),
-  );
+  const { properties } = site;
 
   return properties.flatMap(
     (property, index): readonly MuirMoiraStorybookProven[] => {
       const key = muirMoiraStorybookPropertyKey(property);
 
-      return muirMoiraStorybookIsRecord(property) &&
-        typeof key === 'string' &&
+      return typeof key === 'string' &&
         !hasAccessor(properties, key) &&
         !properties
           .slice(0, index)
@@ -423,7 +424,7 @@ function globalsProofs(
 
 function isDefaultGlobal(
   layers: RunLayers,
-  property: object,
+  property: MuirMoiraStorybookNode,
   key: string,
 ): boolean {
   const rootMaySetKey = layers.root === muirMoiraStorybookUnknownValue;
@@ -435,7 +436,7 @@ function isDefaultGlobal(
   return (
     muirMoiraStorybookIsInitialGlobal(
       key,
-      muirMoiraStorybookField(property, 'value'),
+      muirMoiraStorybookPropertyValue(property),
       layers.parameters,
     ) &&
     !rootMaySetKey &&
@@ -447,17 +448,21 @@ function isDefaultGlobal(
 
 const accessorKinds: readonly unknown[] = ['get', 'set'];
 
-function hasAccessor(properties: readonly unknown[], key: Key): boolean {
+function hasAccessor(
+  properties: readonly MuirMoiraStorybookNode[],
+  key: Key,
+): boolean {
   return properties.some(
     (property) =>
-      accessorKinds.includes(muirMoiraStorybookField(property, 'kind')) &&
+      muirMoiraStorybookIsObjectMethod(property) &&
+      accessorKinds.includes(property.kind) &&
       muirMoiraStorybookMaySet(property, key),
   );
 }
 
 function isOverridden(
-  properties: readonly unknown[],
-  property: unknown,
+  properties: readonly MuirMoiraStorybookNode[],
+  property: MuirMoiraStorybookNode,
   key: Key,
   bindings: MuirMoiraStorybookBindings,
 ): boolean {
@@ -468,7 +473,7 @@ function isOverridden(
   )[0];
 
   return (
-    muirMoiraStorybookIsRecord(kept) &&
+    typeof kept === 'object' &&
     kept ===
       muirMoiraStorybookResolvedPropertyValues(
         properties.filter((other) => other !== property),
@@ -480,9 +485,9 @@ function isOverridden(
 
 function isSameAsBelow(
   layers: RunLayers,
-  site: object,
-  before: readonly unknown[],
-  property: object,
+  site: MuirMoiraStorybookObjectLiteral,
+  before: readonly MuirMoiraStorybookNode[],
+  property: MuirMoiraStorybookNode,
   key: Key,
   bindings: MuirMoiraStorybookBindings,
 ): boolean {
@@ -512,7 +517,7 @@ function isSameAsBelow(
         ]),
   ][0];
 
-  return sameLiteral(muirMoiraStorybookField(property, 'value'), fallback);
+  return sameLiteral(muirMoiraStorybookPropertyValue(property), fallback);
 }
 
 function metaValue(

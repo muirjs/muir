@@ -1,23 +1,37 @@
-import {
-  muirMoiraStorybookIsMember,
-  muirMoiraStorybookUnwrap,
-} from './csf-nodes.ts';
-import {
-  muirMoiraStorybookField,
-  muirMoiraStorybookList,
-} from './node-field.ts';
+import { muirMoiraStorybookUnwrap } from './csf-nodes.ts';
 import {
   muirMoiraStorybookAwaited,
-  muirMoiraStorybookImportSourceOf,
-  muirMoiraStorybookIsNode,
   muirMoiraStorybookMemberName,
   type MuirMoiraStorybookTreeIndex,
 } from './node-tree.ts';
+import {
+  muirMoiraStorybookImportSourceOf,
+  muirMoiraStorybookIsAssignmentExpression,
+  muirMoiraStorybookIsAssignmentPattern,
+  muirMoiraStorybookIsConditional,
+  muirMoiraStorybookIsFunction,
+  muirMoiraStorybookIsImportDeclaration,
+  muirMoiraStorybookIsLogical,
+  muirMoiraStorybookIsMember,
+  muirMoiraStorybookIsNode,
+  muirMoiraStorybookIsObjectProperty,
+  muirMoiraStorybookIsPlainCall,
+  muirMoiraStorybookIsSequence,
+  muirMoiraStorybookIsSpecifier,
+  muirMoiraStorybookIsVariableDeclarator,
+  muirMoiraStorybookModuleNameOf,
+  muirMoiraStorybookNameOf,
+  muirMoiraStorybookStringOf,
+  type MuirMoiraStorybookIdentifier,
+  type MuirMoiraStorybookNode,
+} from './node-views.ts';
 import { muirMoiraStorybookPropertyKey } from './object-value.ts';
 import type {
   MuirMoiraStorybookBinding,
   MuirMoiraStorybookFileScope,
 } from './scope.ts';
+
+type Node = MuirMoiraStorybookNode;
 
 /** Where a user-event receiver comes from, as far as the file proves it. */
 export type MuirMoiraStorybookUserEventOrigin =
@@ -61,17 +75,20 @@ const moduleOrigins: ReadonlyMap<unknown, MuirMoiraStorybookUserEventOrigin> =
 const defaultExportModule = '@testing-library/user-event';
 
 /** The export name an import specifier imports: `default` for a default import, or a named import's identifier or string name. */
-function importedName(specifier: unknown): unknown {
-  return muirMoiraStorybookField(specifier, 'type') === 'ImportDefaultSpecifier'
+function importedName(specifier: Node): string | undefined {
+  return specifier.type === 'ImportDefaultSpecifier'
     ? 'default'
-    : (muirMoiraStorybookField(specifier, 'imported', 'name') ??
-        muirMoiraStorybookField(specifier, 'imported', 'value'));
+    : muirMoiraStorybookModuleNameOf(
+        muirMoiraStorybookIsSpecifier(specifier)
+          ? specifier.imported
+          : undefined,
+      );
 }
 
 /** The origin of the export `name` of the module `source`: `userEvent` of a user-event module, or the default export of the one user-event module that has one. */
 function exportOrigin(
-  name: unknown,
-  source: unknown,
+  name: string | number | undefined,
+  source: string | undefined,
 ): MuirMoiraStorybookUserEventOrigin | undefined {
   if (name === 'default') {
     return source === defaultExportModule ? 'userEvent14' : undefined;
@@ -81,7 +98,10 @@ function exportOrigin(
 }
 
 /** What a receiver is read from: a module's exports, the play context, or an object the file proves nothing about. */
-type Holder = { readonly module: unknown } | 'playContext' | 'unknown';
+type Holder =
+  | { readonly module: string | undefined }
+  | 'playContext'
+  | 'unknown';
 
 /** The origins a value may have; `undefined` for a value that may be no user-event. */
 type MayOrigins = readonly (MuirMoiraStorybookUserEventOrigin | undefined)[];
@@ -89,7 +109,7 @@ type MayOrigins = readonly (MuirMoiraStorybookUserEventOrigin | undefined)[];
 /** The origin of the property `key` of `holder`: a user-event export of its module, the play context's `userEvent`, or any other `userEvent`, which is unproven. */
 function originFrom(
   holder: Holder,
-  key: unknown,
+  key: string | number | undefined,
 ): MuirMoiraStorybookUserEventOrigin | undefined {
   const exported =
     typeof holder === 'object' ? exportOrigin(key, holder.module) : undefined;
@@ -101,9 +121,9 @@ function originFrom(
   return holder === 'playContext' ? 'userEvent14' : 'unproven';
 }
 
-function withoutDefault(pattern: unknown): unknown {
-  return muirMoiraStorybookField(pattern, 'type') === 'AssignmentPattern'
-    ? muirMoiraStorybookField(pattern, 'left')
+function withoutDefault(pattern: Node): Node {
+  return muirMoiraStorybookIsAssignmentPattern(pattern)
+    ? pattern.left
     : pattern;
 }
 
@@ -113,49 +133,47 @@ export function muirMoiraStorybookUserEventOrigins(
   tree: MuirMoiraStorybookTreeIndex,
   scope: MuirMoiraStorybookFileScope,
   testFunctions: ReadonlySet<unknown>,
-): (receiver: unknown) => MuirMoiraStorybookUserEventOrigin | undefined {
-  const isPlayContext = (param: unknown): boolean => {
+): (
+  receiver: MuirMoiraStorybookNode | undefined,
+) => MuirMoiraStorybookUserEventOrigin | undefined {
+  const isPlayContext = (param: Node): boolean => {
     const owner = tree.parentOf(param);
 
     return (
       testFunctions.has(owner) &&
-      muirMoiraStorybookList(muirMoiraStorybookField(owner, 'params'))[0] ===
-        param
+      muirMoiraStorybookIsFunction(owner) &&
+      owner.params[0] === param
     );
   };
 
   /** Whether `root`, a test function's first parameter with any default aside, declares `binding`, and nothing writes it. */
   const isUnwrittenContext = (
     binding: MuirMoiraStorybookBinding,
-    root: unknown,
+    root: Node | undefined,
   ): boolean =>
     root === withoutDefault(binding.declaration) &&
     isPlayContext(binding.declaration) &&
     binding.writes.length === 0;
 
   /** Whether `reference` uses what it names only through a member, or destructures it in a declaration. */
-  const readsMembers = (reference: unknown): boolean => {
+  const readsMembers = (reference: MuirMoiraStorybookIdentifier): boolean => {
     const parent = tree.parentOf(reference);
 
-    if (muirMoiraStorybookField(parent, 'type') === 'VariableDeclarator') {
-      return muirMoiraStorybookField(parent, 'id', 'type') === 'ObjectPattern';
+    if (muirMoiraStorybookIsVariableDeclarator(parent)) {
+      return parent.id.type === 'ObjectPattern';
     }
 
-    return (
-      muirMoiraStorybookIsMember(parent) &&
-      muirMoiraStorybookField(parent, 'object') === reference
-    );
+    return muirMoiraStorybookIsMember(parent) && parent.object === reference;
   };
 
   /** The pattern that holds `identifier` under the key `userEvent`, a default aside. */
-  const userEventPattern = (identifier: unknown): unknown => {
+  const userEventPattern = (identifier: Node): Node | undefined => {
     const parent = tree.parentOf(identifier);
-    const property =
-      muirMoiraStorybookField(parent, 'type') === 'AssignmentPattern'
-        ? tree.parentOf(parent)
-        : parent;
+    const property = muirMoiraStorybookIsAssignmentPattern(parent)
+      ? tree.parentOf(parent)
+      : parent;
 
-    return muirMoiraStorybookField(property, 'type') === 'ObjectProperty' &&
+    return muirMoiraStorybookIsObjectProperty(property) &&
       muirMoiraStorybookPropertyKey(property) === 'userEvent'
       ? tree.parentOf(property)
       : undefined;
@@ -175,28 +193,29 @@ export function muirMoiraStorybookUserEventOrigins(
     ),
   );
 
-  const importSource = (binding: MuirMoiraStorybookBinding): unknown =>
-    muirMoiraStorybookField(
-      tree.parentOf(binding.declaration),
-      'source',
-      'value',
-    );
+  const importSource = (
+    binding: MuirMoiraStorybookBinding,
+  ): string | undefined => {
+    const declaration = tree.parentOf(binding.declaration);
+
+    return muirMoiraStorybookIsImportDeclaration(declaration)
+      ? muirMoiraStorybookStringOf(declaration.source)
+      : undefined;
+  };
   /** The module whose exports `node` holds: a namespace import that it names, or an `import()`. */
-  const moduleOf = (node: unknown): unknown => {
+  const moduleOf = (node: Node | undefined): string | undefined => {
     const binding = scope.bindingOf(muirMoiraStorybookUnwrap(node));
 
     return binding?.kind === 'import' &&
-      muirMoiraStorybookField(binding.declaration, 'type') ===
-        'ImportNamespaceSpecifier'
+      binding.declaration.type === 'ImportNamespaceSpecifier'
       ? importSource(binding)
-      : muirMoiraStorybookField(
+      : muirMoiraStorybookStringOf(
           muirMoiraStorybookImportSourceOf(muirMoiraStorybookAwaited(node)),
-          'value',
         );
   };
 
   /** What `node` holds: a module's exports, the play context while every reference to its name uses a member, or an object the file proves nothing about. */
-  const holderOf = (node: unknown): Holder => {
+  const holderOf = (node: Node | undefined): Holder => {
     const module = moduleOf(node);
 
     if (module !== undefined) {
@@ -211,19 +230,14 @@ export function muirMoiraStorybookUserEventOrigins(
   };
 
   const bindingOrigins = (binding: MuirMoiraStorybookBinding): MayOrigins => {
+    const { declaration } = binding;
+
     if (binding.kind === 'import') {
-      return [
-        exportOrigin(importedName(binding.declaration), importSource(binding)),
-      ];
+      return [exportOrigin(importedName(declaration), importSource(binding))];
     }
 
-    if (
-      muirMoiraStorybookField(binding.declaration, 'type') ===
-      'VariableDeclarator'
-    ) {
-      const id = muirMoiraStorybookUnwrap(
-        muirMoiraStorybookField(binding.declaration, 'id'),
-      );
+    if (muirMoiraStorybookIsVariableDeclarator(declaration)) {
+      const id = muirMoiraStorybookUnwrap(declaration.id);
       const value = oneValue(binding);
 
       if (id === binding.identifier) {
@@ -255,33 +269,19 @@ export function muirMoiraStorybookUserEventOrigins(
   };
 
   /** The origins a local's one value, or the root of a written member, may have: a user-event's `setup()`, another receiver, either arm of a conditional or logical expression, or a sequence's last value. */
-  const valueOrigins = (value: unknown): MayOrigins => {
+  const valueOrigins = (value: Node | undefined): MayOrigins => {
     const node = muirMoiraStorybookUnwrap(value);
 
-    if (muirMoiraStorybookField(node, 'type') === 'ConditionalExpression') {
-      return distinct(
-        [
-          muirMoiraStorybookField(node, 'consequent'),
-          muirMoiraStorybookField(node, 'alternate'),
-        ].flatMap(originsIn),
-      );
+    if (muirMoiraStorybookIsConditional(node)) {
+      return distinct([node.consequent, node.alternate].flatMap(originsIn));
     }
 
-    if (muirMoiraStorybookField(node, 'type') === 'LogicalExpression') {
-      return distinct(
-        [
-          muirMoiraStorybookField(node, 'left'),
-          muirMoiraStorybookField(node, 'right'),
-        ].flatMap(originsIn),
-      );
+    if (muirMoiraStorybookIsLogical(node)) {
+      return distinct([node.left, node.right].flatMap(originsIn));
     }
 
-    if (muirMoiraStorybookField(node, 'type') === 'SequenceExpression') {
-      return valueOrigins(
-        muirMoiraStorybookList(muirMoiraStorybookField(node, 'expressions')).at(
-          -1,
-        ),
-      );
+    if (muirMoiraStorybookIsSequence(node)) {
+      return valueOrigins(node.expressions.at(-1));
     }
 
     return originsIn(node);
@@ -295,7 +295,7 @@ export function muirMoiraStorybookUserEventOrigins(
    */
   const knownOrigins = new Map<MuirMoiraStorybookBinding, MayOrigins>();
   /** The origins `receiver` may have, a user-event's `setup()` having its receiver's; a member under a key the file does not name may be the holder's `userEvent`. */
-  const originsIn = (receiver: unknown): MayOrigins => {
+  const originsIn = (receiver: Node | undefined): MayOrigins => {
     const setupCallReceiver = setupReceiver(receiver);
 
     if (setupCallReceiver !== undefined) {
@@ -305,7 +305,7 @@ export function muirMoiraStorybookUserEventOrigins(
     const node = muirMoiraStorybookUnwrap(receiver);
 
     if (muirMoiraStorybookIsMember(node)) {
-      const holder = holderOf(muirMoiraStorybookField(node, 'object'));
+      const holder = holderOf(node.object);
       const key = muirMoiraStorybookMemberName(node);
 
       return key === undefined
@@ -314,7 +314,7 @@ export function muirMoiraStorybookUserEventOrigins(
     }
 
     const binding = scope.bindingOf(node);
-    const named = originFrom('unknown', muirMoiraStorybookField(node, 'name'));
+    const named = originFrom('unknown', muirMoiraStorybookNameOf(node));
 
     if (binding === undefined) {
       return [named];
@@ -332,19 +332,17 @@ export function muirMoiraStorybookUserEventOrigins(
   };
 
   /** The origins the root of a written chain may have: it splits choices, sequences, `=` assignments and logical assignments at every level, and reads anything else as a local's one value. */
-  const rootOrigins = (value: unknown): MayOrigins => {
+  const rootOrigins = (value: Node | undefined): MayOrigins => {
     const node = muirMoiraStorybookUnwrap(value);
 
     return valuesOf(node)?.flatMap(rootOrigins) ?? valueOrigins(node);
   };
   /** The origins of `node` and of each object a member expression reads, down to its root. */
-  const chainOrigins = (node: unknown): MayOrigins =>
+  const chainOrigins = (node: Node | undefined): MayOrigins =>
     muirMoiraStorybookIsMember(node)
       ? [
           ...originsIn(node),
-          ...chainOrigins(
-            muirMoiraStorybookUnwrap(muirMoiraStorybookField(node, 'object')),
-          ),
+          ...chainOrigins(muirMoiraStorybookUnwrap(node.object)),
         ]
       : rootOrigins(node);
   /** The origins of each member a write targets and of every object in its chain; a receiver of any of them is unproven. */
@@ -386,64 +384,54 @@ function distinct(origins: MayOrigins): MayOrigins {
 const logicalAssignments: ReadonlySet<unknown> = new Set(['??=', '||=', '&&=']);
 
 /** The values `node` may evaluate to when it is a choice, a sequence, an `=` assignment or a logical assignment; `undefined` for any other node. */
-function valuesOf(node: unknown): readonly unknown[] | undefined {
-  switch (muirMoiraStorybookField(node, 'type')) {
-    case 'ConditionalExpression': {
-      return [
-        muirMoiraStorybookField(node, 'consequent'),
-        muirMoiraStorybookField(node, 'alternate'),
-      ];
-    }
-    case 'LogicalExpression': {
-      return [
-        muirMoiraStorybookField(node, 'left'),
-        muirMoiraStorybookField(node, 'right'),
-      ];
-    }
-    case 'SequenceExpression': {
-      return muirMoiraStorybookList(
-        muirMoiraStorybookField(node, 'expressions'),
-      ).slice(-1);
-    }
-    case 'AssignmentExpression': {
-      const operator = muirMoiraStorybookField(node, 'operator');
-
-      if (operator === '=') {
-        return [muirMoiraStorybookField(node, 'right')];
-      }
-
-      return logicalAssignments.has(operator)
-        ? [
-            muirMoiraStorybookField(node, 'left'),
-            muirMoiraStorybookField(node, 'right'),
-          ]
-        : undefined;
-    }
-    default: {
-      return undefined;
-    }
+function valuesOf(node: Node | undefined): readonly Node[] | undefined {
+  if (muirMoiraStorybookIsConditional(node)) {
+    return [node.consequent, node.alternate];
   }
+
+  if (muirMoiraStorybookIsLogical(node)) {
+    return [node.left, node.right];
+  }
+
+  if (muirMoiraStorybookIsSequence(node)) {
+    return node.expressions.slice(-1);
+  }
+
+  if (!muirMoiraStorybookIsAssignmentExpression(node)) {
+    return undefined;
+  }
+
+  if (node.operator === '=') {
+    return [node.right];
+  }
+
+  return logicalAssignments.has(node.operator)
+    ? [node.left, node.right]
+    : undefined;
 }
 
 /** The receiver of `<receiver>.setup()`, awaited or not. */
-function setupReceiver(value: unknown): unknown {
+function setupReceiver(value: Node | undefined): Node | undefined {
   const call = muirMoiraStorybookAwaited(value);
-  const callee = muirMoiraStorybookField(call, 'callee');
+  const callee = muirMoiraStorybookIsPlainCall(call) ? call.callee : undefined;
 
-  return muirMoiraStorybookField(call, 'type') === 'CallExpression' &&
+  return muirMoiraStorybookIsMember(callee) &&
     muirMoiraStorybookMemberName(callee) === 'setup'
-    ? muirMoiraStorybookField(callee, 'object')
+    ? callee.object
     : undefined;
 }
 
 /** The one value a local is ever given, by its declarator's `init` or a later `=`; `undefined` when anything else, such as `++`, a `for...of` head or a second `var`, also changes it. */
-function oneValue(binding: MuirMoiraStorybookBinding): unknown {
+function oneValue(binding: MuirMoiraStorybookBinding): Node | undefined {
   const assigned = binding.writes.map((write) =>
-    muirMoiraStorybookField(write, 'operator') === '='
-      ? muirMoiraStorybookField(write, 'right')
+    muirMoiraStorybookIsAssignmentExpression(write) && write.operator === '='
+      ? write.right
       : undefined,
   );
-  const init = muirMoiraStorybookField(binding.declaration, 'init');
+  const { declaration } = binding;
+  const init = muirMoiraStorybookIsVariableDeclarator(declaration)
+    ? declaration.init
+    : undefined;
   const values = [
     ...(muirMoiraStorybookIsNode(init) ? [init] : []),
     ...assigned,

@@ -13,10 +13,12 @@ import {
   muirMoiraStorybookEquivalenceTokens,
   muirMoiraStorybookEquivalent,
   muirMoiraStorybookIndexTree,
-  muirMoiraStorybookIsFunction,
-  muirMoiraStorybookIsNode,
   muirMoiraStorybookMemberName,
 } from '../src/node-tree.ts';
+import {
+  muirMoiraStorybookIsFunction,
+  muirMoiraStorybookIsNode,
+} from '../src/node-views.ts';
 import { programOf } from './support/parse-module.ts';
 
 describe('isNode', () => {

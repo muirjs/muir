@@ -1,4 +1,9 @@
-export type MuirMoiraStorybookBindings = ReadonlyMap<string, unknown>;
+import type { MuirMoiraStorybookNode } from './node-views.ts';
+
+export type MuirMoiraStorybookBindings = ReadonlyMap<
+  string,
+  MuirMoiraStorybookNode
+>;
 
 /** The bindings a name's init reads, so that following a cycle of names ends. */
 export function muirMoiraStorybookWithoutBinding(

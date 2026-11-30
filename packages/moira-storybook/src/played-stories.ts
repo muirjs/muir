@@ -13,14 +13,16 @@ import {
   type MuirMoiraStorybookStoryExport,
   type MuirMoiraStorybookTestChild,
 } from './csf.ts';
-import { muirMoiraStorybookIsRecord } from './is-record.ts';
 import {
-  muirMoiraStorybookField,
-  muirMoiraStorybookList,
-} from './node-field.ts';
+  muirMoiraStorybookIsArrayExpression,
+  muirMoiraStorybookNameOf,
+  muirMoiraStorybookStringOf,
+  type MuirMoiraStorybookNode,
+} from './node-views.ts';
 import {
   muirMoiraStorybookUnknownValue,
   muirMoiraStorybookWrittenValue,
+  type MuirMoiraStorybookLayerValue,
 } from './object-value.ts';
 import {
   muirMoiraStorybookAsWrittenLayer,
@@ -49,14 +51,17 @@ export function muirMoiraStorybookIsUnknownPlay(
 export interface MuirMoiraStorybookPlayedStory {
   readonly story: MuirMoiraStorybookStoryExport;
   /** The play Storybook runs for the story, or a top-level function it names; `undefined` when it has none. */
-  readonly play: object | MuirMoiraStorybookUnknownPlay | undefined;
+  readonly play:
+    | MuirMoiraStorybookNode
+    | MuirMoiraStorybookUnknownPlay
+    | undefined;
   /** Its `.test()` calls, `'unmatched'` for a call with a spread argument, whose arguments only running the file tells. */
   readonly tests: readonly MuirMoiraStorybookTestChild[];
 }
 
 /** The stories Storybook 10.6.5's Vitest transform tests that run a play or a `.test()` call. In a file with no meta object Storybook indexes no story, so there are none. */
 export function muirMoiraStorybookPlayedStories(
-  body: readonly unknown[],
+  body: readonly MuirMoiraStorybookNode[],
   bindings: MuirMoiraStorybookBindings,
   { metas, stories, written }: MuirMoiraStorybookCsfFile,
 ): readonly MuirMoiraStorybookPlayedStory[] {
@@ -126,18 +131,17 @@ export function muirMoiraStorybookPlayedStories(
 }
 
 /** Storybook 10.6.5 `combineTags`: a later `test` or `!test` in the static tags of the meta, then the story, wins over an earlier one. */
-function isTaggedTest(owners: readonly unknown[]): boolean {
+function isTaggedTest(
+  owners: readonly (MuirMoiraStorybookNode | undefined)[],
+): boolean {
   return (
     owners
-      .flatMap((owner) =>
-        muirMoiraStorybookList(
-          muirMoiraStorybookField(
-            muirMoiraStorybookWrittenValue(owner, 'tags'),
-            'elements',
-          ),
-        ),
-      )
-      .map((tag) => muirMoiraStorybookField(tag, 'value'))
+      .flatMap((owner) => {
+        const tags = muirMoiraStorybookWrittenValue(owner, 'tags');
+
+        return muirMoiraStorybookIsArrayExpression(tags) ? tags.elements : [];
+      })
+      .map(muirMoiraStorybookStringOf)
       .filter((tag) => tag === 'test' || tag === '!test')
       .at(-1) !== '!test'
   );
@@ -145,11 +149,11 @@ function isTaggedTest(owners: readonly unknown[]): boolean {
 
 /** The play Storybook runs: the last one assigned to the story, else the first of the story's layers, then the meta's, an unknown one over a play when a play the file reads follows it. A story play of `undefined` or `null` runs the meta's, as Storybook 10.6.5 prepareStory runs the story's play `??` the meta's. */
 function storyPlay(
-  assignedPlay: unknown,
-  storyChain: readonly unknown[],
-  metaPlays: readonly unknown[],
+  assignedPlay: MuirMoiraStorybookNode | undefined,
+  storyChain: readonly MuirMoiraStorybookLayerValue[],
+  metaPlays: readonly MuirMoiraStorybookLayerValue[],
   bindings: MuirMoiraStorybookBindings,
-): object | MuirMoiraStorybookUnknownPlay | undefined {
+): MuirMoiraStorybookNode | MuirMoiraStorybookUnknownPlay | undefined {
   const own = assignedPlay ?? storyChain[0];
 
   if (isNullish(own)) {
@@ -160,17 +164,18 @@ function storyPlay(
   const [first, ...under] = [...storyChain, ...metaPlays];
 
   if (assignedPlay === undefined && first === muirMoiraStorybookUnknownValue) {
-    return unknownPlay(under.some(muirMoiraStorybookIsRecord));
+    return unknownPlay(under.some((play) => typeof play === 'object'));
   }
 
   return knownPlay(assignedPlay ?? first, bindings);
 }
 
-/** `null` or `undefined` written as a value; of the value nodes, only an identifier has a name. */
-function isNullish(node: unknown): boolean {
+/** `null` or `undefined` written as a value. */
+function isNullish(node: MuirMoiraStorybookLayerValue): boolean {
   return (
-    muirMoiraStorybookField(node, 'type') === 'NullLiteral' ||
-    muirMoiraStorybookField(node, 'name') === 'undefined'
+    typeof node === 'object' &&
+    (node.type === 'NullLiteral' ||
+      muirMoiraStorybookNameOf(node) === 'undefined')
   );
 }
 
@@ -181,18 +186,18 @@ function unknownPlay(overAPlay: boolean): MuirMoiraStorybookUnknownPlay {
 }
 
 function knownPlay(
-  node: unknown,
+  node: MuirMoiraStorybookLayerValue,
   bindings: MuirMoiraStorybookBindings,
-): object | undefined {
-  const play = muirMoiraStorybookTopLevelValueOrSelf(node, bindings);
-
-  return muirMoiraStorybookIsRecord(play) ? play : undefined;
+): MuirMoiraStorybookNode | undefined {
+  return typeof node === 'object'
+    ? muirMoiraStorybookTopLevelValueOrSelf(node, bindings)
+    : undefined;
 }
 
 /** The top-level `<story>.test(name, [options,] fn)` calls on a story that Storybook 10.6.5 indexes and runs, the first of each name; a call with a spread argument is `'unmatched'`. */
 function testCallsOn(
-  body: readonly unknown[],
-  local: unknown,
+  body: readonly MuirMoiraStorybookNode[],
+  local: string | undefined,
 ): readonly MuirMoiraStorybookTestChild[] {
   return muirMoiraStorybookFirstTestCalls(
     body

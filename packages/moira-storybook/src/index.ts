@@ -27,6 +27,7 @@ export {
 } from './interactions.ts';
 export * from './is-record.ts';
 export * from './node-field.ts';
+export type { MuirMoiraStorybookNode } from './node-views.ts';
 export { muirMoiraStorybookPropertyKey } from './object-value.ts';
 export { muirMoiraStorybookParseProgram } from './parse.ts';
 export { muirMoiraStorybookIsUnknownPlay } from './played-stories.ts';

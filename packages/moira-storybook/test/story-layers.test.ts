@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import type { MuirMoiraStorybookBindings } from '../src/bindings.ts';
 import { muirMoiraStorybookTopLevelBindings } from '../src/csf.ts';
 import { muirMoiraStorybookField } from '../src/node-field.ts';
+import { muirMoiraStorybookIsObjectLiteral } from '../src/node-views.ts';
 import {
-  muirMoiraStorybookIsObjectLiteral,
   muirMoiraStorybookObjectValue,
   muirMoiraStorybookUnknownValue,
 } from '../src/object-value.ts';
@@ -18,7 +19,7 @@ import { muirMoiraStorybookExtendLevels } from '../src/story-layers.ts';
 import { bodyOf } from './support/parse-module.ts';
 
 function rootLayers(
-  bindings: ReadonlyMap<string, unknown>,
+  bindings: MuirMoiraStorybookBindings,
   written: ReadonlySet<unknown>,
 ): readonly MuirMoiraStorybookLayer[] {
   return muirMoiraStorybookExtendLevels(bindings.get('B'), 'B', bindings).map(

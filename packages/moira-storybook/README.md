@@ -71,8 +71,10 @@ installing one of them installs this one. It has no Stryker peer dependency.
   name of the plugin that passes it.
 - `muirMoiraStorybookSpyStubName`, `muirMoiraStorybookSpyStubOutcomeName`: the names of the two test mutators whose
   surviving mutants make stub findings.
+- The type `MuirMoiraStorybookNode`: a Babel 7 or Babel 8 node as the readers give it back, such as an interaction's
+  statement, call and arguments, with its `type` and positions. Narrow it by its `type` to read more of it.
 - `muirMoiraStorybookIsRecord`, `muirMoiraStorybookIsStringArray`, `muirMoiraStorybookField`,
-  `muirMoiraStorybookList`: read values of unknown shape, such as Babel nodes.
+  `muirMoiraStorybookList`: read values of unknown shape, such as a Storybook index entry or the fields of a node.
 - `muirMoiraStorybookFileNameOf`: the path of the file a Babel path's tree was parsed from, as Stryker's instrumenter
   gives it.
 - `muirMoiraStorybookTraversedFileNameOf`: the same path for a path the instrumenter walked. It throws, naming the

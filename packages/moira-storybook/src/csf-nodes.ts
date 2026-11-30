@@ -1,172 +1,191 @@
 import {
-  muirMoiraStorybookField,
-  muirMoiraStorybookList,
-} from './node-field.ts';
+  muirMoiraStorybookCalledMethod,
+  muirMoiraStorybookCalleeMember,
+  muirMoiraStorybookExpressionOf,
+  muirMoiraStorybookIsAssignmentExpression,
+  muirMoiraStorybookIsBooleanLiteral,
+  muirMoiraStorybookIsComputed,
+  muirMoiraStorybookIsExportNamedDeclaration,
+  muirMoiraStorybookIsIdentifier,
+  muirMoiraStorybookIsMember,
+  muirMoiraStorybookIsMethodCall,
+  muirMoiraStorybookIsNode,
+  muirMoiraStorybookIsNumericLiteral,
+  muirMoiraStorybookIsPlainMember,
+  muirMoiraStorybookIsSpreadElement,
+  muirMoiraStorybookIsStringLiteral,
+  muirMoiraStorybookIsTemplateLiteral,
+  muirMoiraStorybookIsTypeWrapper,
+  muirMoiraStorybookIsUnaryExpression,
+  muirMoiraStorybookNameOf,
+  type MuirMoiraStorybookMethodCall,
+  type MuirMoiraStorybookNode,
+} from './node-views.ts';
 
-const wrappers: readonly unknown[] = [
-  'TSSatisfiesExpression',
-  'TSAsExpression',
-  'TSNonNullExpression',
-  'TSTypeAssertion',
-  'ParenthesizedExpression',
-];
+/** `node` inside any casts, non-null assertions and parentheses around it. */
+export function muirMoiraStorybookUnwrap(
+  node: MuirMoiraStorybookNode | null | undefined,
+): MuirMoiraStorybookNode | undefined {
+  if (muirMoiraStorybookIsTypeWrapper(node)) {
+    return muirMoiraStorybookUnwrap(node.expression);
+  }
 
-export function muirMoiraStorybookUnwrap(node: unknown): unknown {
-  return wrappers.includes(muirMoiraStorybookField(node, 'type'))
-    ? muirMoiraStorybookUnwrap(muirMoiraStorybookField(node, 'expression'))
-    : node;
+  return node ?? undefined;
 }
-
-const literalTypes: readonly unknown[] = [
-  'StringLiteral',
-  'NumericLiteral',
-  'BooleanLiteral',
-];
 
 /** The value of a string, number, boolean or `null` literal, a template literal with no expression, or a negated number literal. */
 export function muirMoiraStorybookPrimitiveLiteralOf(
   node: unknown,
 ): { readonly value: unknown } | undefined {
-  const type = muirMoiraStorybookField(node, 'type');
+  if (!muirMoiraStorybookIsNode(node)) {
+    return undefined;
+  }
 
-  if (type === 'NullLiteral') {
+  if (node.type === 'NullLiteral') {
     return { value: null };
   }
 
-  if (literalTypes.includes(type)) {
-    return { value: muirMoiraStorybookField(node, 'value') };
+  if (
+    muirMoiraStorybookIsStringLiteral(node) ||
+    muirMoiraStorybookIsNumericLiteral(node) ||
+    muirMoiraStorybookIsBooleanLiteral(node)
+  ) {
+    return { value: node.value };
   }
 
-  // Only a template literal has quasis, and only a unary minus has an operator '-' with a numeric argument value.
-  const [quasi, ...more] = muirMoiraStorybookList(
-    muirMoiraStorybookField(node, 'quasis'),
-  );
-  const cooked = muirMoiraStorybookField(quasi, 'value', 'cooked');
+  if (muirMoiraStorybookIsTemplateLiteral(node)) {
+    const [quasi, ...more] = node.quasis;
+    const cooked = quasi?.value.cooked;
 
-  if (more.length === 0 && typeof cooked === 'string') {
-    return { value: cooked };
+    return more.length === 0 && typeof cooked === 'string'
+      ? { value: cooked }
+      : undefined;
   }
 
-  const negated = muirMoiraStorybookField(node, 'argument', 'value');
-
-  return muirMoiraStorybookField(node, 'operator') === '-' &&
-    typeof negated === 'number'
-    ? { value: -negated }
+  return muirMoiraStorybookIsUnaryExpression(node) &&
+    node.operator === '-' &&
+    muirMoiraStorybookIsNumericLiteral(node.argument)
+    ? { value: -node.argument.value }
     : undefined;
 }
 
-export function muirMoiraStorybookDeclarationOf(statement: unknown): unknown {
-  return muirMoiraStorybookField(statement, 'type') === 'ExportNamedDeclaration'
-    ? muirMoiraStorybookField(statement, 'declaration')
+/** The declaration an `export` statement holds, or the statement itself. */
+export function muirMoiraStorybookDeclarationOf(
+  statement: MuirMoiraStorybookNode,
+): MuirMoiraStorybookNode | undefined {
+  return muirMoiraStorybookIsExportNamedDeclaration(statement)
+    ? (statement.declaration ?? undefined)
     : statement;
 }
 
 const storyFactories: readonly unknown[] = ['story', 'extend'];
 
 /** Storybook 10.6.5 `isCsfFactoryCall`: a `.story()` or `.extend()` call on a plain name. */
-export function muirMoiraStorybookIsStoryFactoryCall(node: unknown): boolean {
+export function muirMoiraStorybookIsStoryFactoryCall(
+  node: MuirMoiraStorybookNode | undefined,
+): node is MuirMoiraStorybookMethodCall {
   return (
-    muirMoiraStorybookField(node, 'callee', 'object', 'type') ===
-      'Identifier' &&
-    storyFactories.includes(
-      muirMoiraStorybookField(node, 'callee', 'property', 'name'),
-    )
+    muirMoiraStorybookIsIdentifier(
+      muirMoiraStorybookCalleeMember(node)?.object,
+    ) && storyFactories.includes(muirMoiraStorybookCalledMethod(node))
   );
 }
 
-export function muirMoiraStorybookStoryArgument(init: unknown): unknown {
+/** The object a story is written as: the argument of a `.story()` or `.extend()` call, or the story's own value. */
+export function muirMoiraStorybookStoryArgument(
+  init: MuirMoiraStorybookNode | null | undefined,
+): MuirMoiraStorybookNode | undefined {
   const current = muirMoiraStorybookUnwrap(init);
 
   return muirMoiraStorybookIsStoryFactoryCall(current)
-    ? muirMoiraStorybookList(muirMoiraStorybookField(current, 'arguments'))[0]
+    ? current.arguments[0]
     : current;
 }
 
 export interface MuirMoiraStorybookAssignment {
-  readonly statement: unknown;
-  readonly target: unknown;
+  readonly statement: MuirMoiraStorybookNode;
+  readonly target: string;
   readonly path: readonly unknown[];
-  readonly value: unknown;
+  readonly value: MuirMoiraStorybookNode;
 }
 
+/** The top-level `<name>.<key>... = <value>` assignment `statement` is, or none. */
 export function muirMoiraStorybookAssignmentOf(
-  statement: unknown,
+  statement: MuirMoiraStorybookNode,
 ): readonly MuirMoiraStorybookAssignment[] {
-  const [target, ...path] = memberChain(
-    muirMoiraStorybookField(statement, 'expression', 'left'),
-  );
+  const expression = muirMoiraStorybookExpressionOf(statement);
 
   if (
-    muirMoiraStorybookField(statement, 'expression', 'operator') !== '=' ||
-    typeof target !== 'string'
+    !muirMoiraStorybookIsAssignmentExpression(expression) ||
+    expression.operator !== '='
   ) {
     return [];
   }
 
-  return [
-    {
-      statement,
-      target,
-      path,
-      value: muirMoiraStorybookField(statement, 'expression', 'right'),
-    },
-  ];
+  const [target, ...path] = memberChain(expression.left);
+
+  return typeof target === 'string'
+    ? [{ statement, target, path, value: expression.right }]
+    : [];
 }
 
-function memberChain(node: unknown): readonly unknown[] {
-  return muirMoiraStorybookField(node, 'type') === 'MemberExpression'
-    ? [
-        ...memberChain(muirMoiraStorybookField(node, 'object')),
-        muirMoiraStorybookKeyOf(node),
-      ]
-    : [muirMoiraStorybookField(node, 'name')];
+function memberChain(node: MuirMoiraStorybookNode): readonly unknown[] {
+  return muirMoiraStorybookIsPlainMember(node)
+    ? [...memberChain(node.object), muirMoiraStorybookKeyOf(node)]
+    : [muirMoiraStorybookNameOf(node)];
 }
 
+/** The node a plain member chain starts at, with no type wrapper read through. */
 export function muirMoiraStorybookAssignmentRootWithoutUnwrap(
-  node: unknown,
-): unknown {
-  return muirMoiraStorybookField(node, 'type') === 'MemberExpression'
-    ? muirMoiraStorybookAssignmentRootWithoutUnwrap(
-        muirMoiraStorybookField(node, 'object'),
-      )
+  node: MuirMoiraStorybookNode,
+): MuirMoiraStorybookNode {
+  return muirMoiraStorybookIsPlainMember(node)
+    ? muirMoiraStorybookAssignmentRootWithoutUnwrap(node.object)
     : node;
 }
 
 /** Storybook 10.6.5 `keyOf`: a member's name, or `undefined` when only running the file gives it. */
-export function muirMoiraStorybookKeyOf(member: unknown): unknown {
-  if (muirMoiraStorybookField(member, 'property', 'type') === 'StringLiteral') {
-    return muirMoiraStorybookField(member, 'property', 'value');
+export function muirMoiraStorybookKeyOf(
+  member: MuirMoiraStorybookNode,
+): string | undefined {
+  if (!muirMoiraStorybookIsMember(member)) {
+    return undefined;
   }
 
-  return muirMoiraStorybookField(member, 'computed') === true
+  if (muirMoiraStorybookIsStringLiteral(member.property)) {
+    return member.property.value;
+  }
+
+  return muirMoiraStorybookIsComputed(member)
     ? undefined
-    : muirMoiraStorybookField(member, 'property', 'name');
+    : muirMoiraStorybookNameOf(member.property);
 }
 
 export interface MuirMoiraStorybookTestCall {
-  readonly statement: unknown;
-  readonly target: unknown;
-  readonly args: readonly unknown[];
+  readonly statement: MuirMoiraStorybookNode;
+  /** The node `.test` is read from. */
+  readonly receiver: MuirMoiraStorybookNode;
+  /** The name of the receiver when it is an identifier. */
+  readonly target: string | undefined;
+  readonly args: readonly MuirMoiraStorybookNode[];
 }
 
 /** The `B.test('name', ...)` call of `statement` when Storybook 10.6.5 CsfFile indexes it: a plain call with a string-literal name and two or more arguments, a spread counting as one. */
 export function muirMoiraStorybookIndexedTestCallOf(
-  statement: unknown,
+  statement: MuirMoiraStorybookNode,
 ): readonly MuirMoiraStorybookTestCall[] {
-  const call = muirMoiraStorybookField(statement, 'expression');
-  const args = muirMoiraStorybookList(
-    muirMoiraStorybookField(call, 'arguments'),
-  );
+  const call = muirMoiraStorybookExpressionOf(statement);
 
-  return muirMoiraStorybookField(call, 'type') === 'CallExpression' &&
-    muirMoiraStorybookField(call, 'callee', 'property', 'name') === 'test' &&
-    args.length >= 2 &&
-    muirMoiraStorybookField(args[0], 'type') === 'StringLiteral'
+  return muirMoiraStorybookIsMethodCall(call, 'test') &&
+    call.type === 'CallExpression' &&
+    call.arguments.length >= 2 &&
+    muirMoiraStorybookIsStringLiteral(call.arguments[0])
     ? [
         {
           statement,
-          target: muirMoiraStorybookField(call, 'callee', 'object', 'name'),
-          args,
+          receiver: call.callee.object,
+          target: muirMoiraStorybookNameOf(call.callee.object),
+          args: call.arguments,
         },
       ]
     : [];
@@ -176,30 +195,16 @@ export function muirMoiraStorybookIndexedTestCallOf(
 export function muirMoiraStorybookArgumentsAreTold({
   args,
 }: MuirMoiraStorybookTestCall): boolean {
-  return !args.some(
-    (arg) => muirMoiraStorybookField(arg, 'type') === 'SpreadElement',
-  );
+  return !args.some(muirMoiraStorybookIsSpreadElement);
 }
 
-const memberTypes: readonly unknown[] = [
-  'MemberExpression',
-  'OptionalMemberExpression',
-];
-
-export function muirMoiraStorybookIsMember(node: unknown): boolean {
-  return memberTypes.includes(muirMoiraStorybookField(node, 'type'));
-}
-
-export function muirMoiraStorybookIsCall(node: unknown): boolean {
-  const type = muirMoiraStorybookField(node, 'type');
-
-  return type === 'CallExpression' || type === 'OptionalCallExpression';
-}
-
-export function muirMoiraStorybookMemberRoot(node: unknown): unknown {
+/** The node a member chain starts at, through any type wrappers around each link. */
+export function muirMoiraStorybookMemberRoot(
+  node: MuirMoiraStorybookNode | null | undefined,
+): MuirMoiraStorybookNode | undefined {
   const current = muirMoiraStorybookUnwrap(node);
 
   return muirMoiraStorybookIsMember(current)
-    ? muirMoiraStorybookMemberRoot(muirMoiraStorybookField(current, 'object'))
+    ? muirMoiraStorybookMemberRoot(current.object)
     : current;
 }
