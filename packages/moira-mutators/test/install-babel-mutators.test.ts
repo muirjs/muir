@@ -26,7 +26,6 @@ describe('installBabelMutators through the installed core', () => {
     await muirMoiraMutatorsInstallBabelMutators({
       packageName,
       installName: 'muirBabelSampleMutators',
-      testedVersion: '10.1.1',
       sets: { defaults: [mutator], optIn: [], experimental: [] },
       options: undefined,
     });

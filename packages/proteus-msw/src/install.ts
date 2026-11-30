@@ -18,8 +18,6 @@ import { muirProteusMswPackageName } from './package-name.ts';
 export type MuirProteusMswInstrumenter =
   CoreInstrumenter<MuirProteusMswBabelTypes>;
 
-export const muirProteusMswTestedVersion = '10.1.1';
-
 export function muirProteusMswResolveFromCore(
   corePackage: string = muirMoiraMutatorsCorePackageJsons()[0],
 ): Promise<MuirProteusMswInstrumenter> {
@@ -53,7 +51,6 @@ export async function muirProteusMswInstall(
   const mutators = await muirMoiraMutatorsInstall({
     packageName: muirProteusMswPackageName,
     installName: 'muirProteusMswMutators',
-    testedVersion: muirProteusMswTestedVersion,
     sets,
     options,
     resolve,

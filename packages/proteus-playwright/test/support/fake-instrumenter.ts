@@ -2,16 +2,16 @@ import {
   muirMoiraMutatorsBuiltInNames,
   muirMoiraMutatorsMarkOf,
   muirMoiraMutatorsSelfCheckFile,
+  muirMoiraMutatorsTestedVersion,
 } from '@muirjs/moira-mutators';
 import type {
   MuirMoiraMutatorsListedMutator,
   MuirMoiraMutatorsMutatorSets,
 } from '@muirjs/moira-mutators';
 
-import {
-  muirProteusPlaywrightTestedVersion,
-  type MuirProteusPlaywrightBabelTypes,
-  type MuirProteusPlaywrightInstrumenter,
+import type {
+  MuirProteusPlaywrightBabelTypes,
+  MuirProteusPlaywrightInstrumenter,
 } from '../../src/install.ts';
 import type { MuirProteusPlaywrightMutator } from '../../src/mutators.ts';
 import { muirProteusPlaywrightPackageName } from '../../src/package-name.ts';
@@ -60,7 +60,7 @@ export function sets(
 export function fakeInstrumenter({
   silent = [],
   leaking = [],
-  version = muirProteusPlaywrightTestedVersion,
+  version = muirMoiraMutatorsTestedVersion,
   extra = [],
 }: {
   readonly silent?: readonly string[];

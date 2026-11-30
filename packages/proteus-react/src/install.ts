@@ -31,7 +31,6 @@ export interface MuirProteusReactInstrumenter
   readonly expressionPlacer: MuirMoiraMutatorsExpressionPlacer;
 }
 
-export const muirProteusReactTestedVersion = '10.1.1';
 const ownMark = muirMoiraMutatorsMarkOf(muirProteusReactPackageName);
 
 export async function muirProteusReactInstall(
@@ -44,7 +43,6 @@ export async function muirProteusReactInstall(
   await muirMoiraMutatorsInstall({
     packageName: muirProteusReactPackageName,
     installName: 'muirProteusReactMutators',
-    testedVersion: muirProteusReactTestedVersion,
     sets: { defaults: mutators, optIn: [], experimental: [] },
     options,
     resolve,

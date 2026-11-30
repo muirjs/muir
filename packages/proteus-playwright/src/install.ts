@@ -45,8 +45,6 @@ const babelTypeMembers: Readonly<{
 export type MuirProteusPlaywrightInstrumenter =
   CoreInstrumenter<MuirProteusPlaywrightBabelTypes>;
 
-export const muirProteusPlaywrightTestedVersion = '10.1.1';
-
 export function muirProteusPlaywrightResolveFromCore(
   corePackage: string = muirMoiraMutatorsCorePackageJsons()[0],
 ): Promise<MuirProteusPlaywrightInstrumenter> {
@@ -84,7 +82,6 @@ export async function muirProteusPlaywrightInstall(
   const mutators = await muirMoiraMutatorsInstall({
     packageName: muirProteusPlaywrightPackageName,
     installName: 'muirProteusPlaywrightMutators',
-    testedVersion: muirProteusPlaywrightTestedVersion,
     removeBuiltIns: true,
     sets,
     options,

@@ -105,12 +105,7 @@ export type MuirMoiraMutatorsBabelInstallOptions = Pick<
     MuirMoiraMutatorsBabelMutator,
     MuirMoiraMutatorsBabelInstrumenter
   >,
-  | 'packageName'
-  | 'installName'
-  | 'testedVersion'
-  | 'removeBuiltIns'
-  | 'sets'
-  | 'options'
+  'packageName' | 'installName' | 'removeBuiltIns' | 'sets' | 'options'
 >;
 
 /** Installs Babel mutators into the instrumenter of each core that may run this process. */

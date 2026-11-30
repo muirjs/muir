@@ -6,6 +6,7 @@ import {
   muirMoiraMutatorsCheckNames,
   muirMoiraMutatorsRegister,
   muirMoiraMutatorsSelfCheck,
+  muirMoiraMutatorsTestedVersion,
   muirMoiraMutatorsUndoOnThrow,
   muirMoiraMutatorsWarnUntested,
   type MuirMoiraMutatorsSampledMutator,
@@ -34,8 +35,6 @@ export interface MuirMoiraMutatorsInstallOptions<
   readonly packageName: string;
   /** The install function the user calls, which the option errors name. */
   readonly installName: string;
-  /** The instrumenter version the package was tested with; any other gets a warning. */
-  readonly testedVersion: string;
   /** Turns Stryker's 17 built-in mutators off and keeps the mutators of the other Muir packages. */
   readonly removeBuiltIns?: boolean;
   readonly sets: MuirMoiraMutatorsMutatorSets<TMutator>;
@@ -64,7 +63,6 @@ export async function muirMoiraMutatorsInstall<
 >({
   packageName,
   installName,
-  testedVersion,
   removeBuiltIns = false,
   sets,
   options,
@@ -126,7 +124,7 @@ export async function muirMoiraMutatorsInstall<
   versions.forEach((instrumenter) => {
     muirMoiraMutatorsWarnUntested(
       packageName,
-      testedVersion,
+      muirMoiraMutatorsTestedVersion,
       instrumenter,
       warn,
     );

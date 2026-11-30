@@ -2,14 +2,12 @@ import { types } from '@babel/core';
 import {
   muirMoiraMutatorsMarkOf,
   muirMoiraMutatorsSelfCheckFile,
+  muirMoiraMutatorsTestedVersion,
   type MuirMoiraMutatorsListedMutator,
   type MuirMoiraMutatorsMutatorSets,
 } from '@muirjs/moira-mutators';
 
-import {
-  muirProteusMswTestedVersion,
-  type MuirProteusMswInstrumenter,
-} from '../../src/install.ts';
+import type { MuirProteusMswInstrumenter } from '../../src/install.ts';
 import type { MuirProteusMswMutator } from '../../src/mutator.ts';
 import { muirProteusMswPackageName } from '../../src/package-name.ts';
 
@@ -40,7 +38,7 @@ export function sets(
 /** A fake instrumenter that holds two built-ins. Each marked mutator not in `silent` makes one mutant in its own self-check file. */
 export function fakeInstrumenter({
   silent = [],
-  version = muirProteusMswTestedVersion,
+  version = muirMoiraMutatorsTestedVersion,
 }: {
   readonly silent?: readonly string[];
   readonly version?: string;

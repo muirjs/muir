@@ -3,10 +3,7 @@ import {
   type MuirMoiraMutatorsMutatorOptions,
 } from '@muirjs/moira-mutators';
 import { muirProteusNodeTestTestMutatorSets } from './mutators.ts';
-import {
-  muirProteusNodeTestPackageName,
-  muirProteusNodeTestTestedVersion,
-} from './package-name.ts';
+import { muirProteusNodeTestPackageName } from './package-name.ts';
 
 /** The mutators measured on too few projects to run by default, turned on inside `experimental`. */
 export type MuirProteusNodeTestExperimentalMutator =
@@ -28,7 +25,6 @@ export async function muirProteusNodeTestMutators(
   await muirMoiraMutatorsInstallBabelMutators({
     packageName: muirProteusNodeTestPackageName,
     installName: 'muirProteusNodeTestMutators',
-    testedVersion: muirProteusNodeTestTestedVersion,
     removeBuiltIns: true,
     sets: muirProteusNodeTestTestMutatorSets,
     options,

@@ -154,6 +154,9 @@ export async function muirMoiraMutatorsSelfCheck(
   }
 }
 
+/** The @stryker-mutator/instrumenter version the Muir mutator packages are tested with; their install warns on any other. */
+export const muirMoiraMutatorsTestedVersion = '10.1.1';
+
 export function muirMoiraMutatorsWarnUntested(
   packageName: string,
   testedVersion: string,

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
 
 import { types } from '@babel/core';
+import { muirMoiraMutatorsTestedVersion } from '@muirjs/moira-mutators';
 import {
   muirTempRoot,
   muirWriteTree,
@@ -13,7 +14,6 @@ import {
 import {
   muirProteusReactInstall,
   muirProteusReactResolveFromCore,
-  muirProteusReactTestedVersion,
   type MuirProteusReactInstrumenter,
   type MuirMoiraMutatorsMutantOrigin,
   type MuirMoiraMutatorsSourceFile,
@@ -41,7 +41,7 @@ function mutator(name: string): MuirProteusReactMutator {
 /** A fake instrumenter: each marked mutator not in `silent` makes one mutant in its own self-check file. */
 function setup({
   silent = [],
-  version = muirProteusReactTestedVersion,
+  version = muirMoiraMutatorsTestedVersion,
 }: {
   readonly silent?: readonly string[];
   readonly version?: string;
@@ -251,7 +251,7 @@ describe('install', () => {
       run([mutator('Alpha'), mutator('Beta'), mutator('Gamma')]),
       {
         message:
-          `@muirjs/proteus-react: the instrumenter ${muirProteusReactTestedVersion} in /stryker/instrumenter made no mutants of Alpha, Gamma from ` +
+          `@muirjs/proteus-react: the instrumenter ${muirMoiraMutatorsTestedVersion} in /stryker/instrumenter made no mutants of Alpha, Gamma from ` +
           'their samples, so it does not run the mutators this module added. A bundled or second copy of the ' +
           'instrumenter does that.',
       },
@@ -318,7 +318,7 @@ describe('install', () => {
 
       assert.deepEqual(names(), [...strykerMutators, 'Alpha']);
       assert.deepEqual(warnings, [
-        `@muirjs/proteus-react was tested with @stryker-mutator/instrumenter ${muirProteusReactTestedVersion}, not ${version} in ` +
+        `@muirjs/proteus-react was tested with @stryker-mutator/instrumenter ${muirMoiraMutatorsTestedVersion}, not ${version} in ` +
           '/stryker/instrumenter; its self-check passed.',
       ]);
     });
@@ -339,7 +339,7 @@ describe('resolveFromCore', () => {
   it("returns the installed instrumenter, with Stryker's mutators, the expression placer and Babel 8 types", async () => {
     const instrumenter = await muirProteusReactResolveFromCore();
 
-    assert.equal(instrumenter.version, muirProteusReactTestedVersion);
+    assert.equal(instrumenter.version, muirMoiraMutatorsTestedVersion);
     assert.ok(
       instrumenter.allMutators.some(({ name }) => name === 'StringLiteral'),
     );

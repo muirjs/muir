@@ -3,14 +3,12 @@ import {
   muirMoiraMutatorsBuiltInNames,
   muirMoiraMutatorsMarkOf,
   muirMoiraMutatorsSelfCheckFile,
+  muirMoiraMutatorsTestedVersion,
   type MuirMoiraMutatorsListedMutator,
   type MuirMoiraMutatorsMutatorSets,
 } from '@muirjs/moira-mutators';
 
-import {
-  muirProteusStorybookTestTestedVersion,
-  type MuirProteusStorybookTestInstrumenter,
-} from '../../src/install.ts';
+import type { MuirProteusStorybookTestInstrumenter } from '../../src/install.ts';
 import type { MuirProteusStorybookTestMutator } from '../../src/mutator.ts';
 import { muirProteusStorybookTestPackageName } from '../../src/package-name.ts';
 
@@ -45,7 +43,7 @@ export function sets(
 export function fakeInstrumenter({
   silent = [],
   leaking = [],
-  version = muirProteusStorybookTestTestedVersion,
+  version = muirMoiraMutatorsTestedVersion,
 }: {
   readonly silent?: readonly string[];
   readonly leaking?: readonly string[];

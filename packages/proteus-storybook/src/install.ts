@@ -18,8 +18,6 @@ import { muirProteusStorybookPackageName } from './package-name.ts';
 export type MuirProteusStorybookInstrumenter =
   CoreInstrumenter<MuirProteusStorybookBabelTypes>;
 
-export const muirProteusStorybookTestedVersion = '10.1.1';
-
 export function muirProteusStorybookResolveFromCore(
   corePackage: string = muirMoiraMutatorsCorePackageJsons()[0],
 ): Promise<MuirProteusStorybookInstrumenter> {
@@ -53,7 +51,6 @@ export async function muirProteusStorybookInstall(
   const mutators = await muirMoiraMutatorsInstall({
     packageName: muirProteusStorybookPackageName,
     installName: 'muirProteusStorybookMutators',
-    testedVersion: muirProteusStorybookTestedVersion,
     sets,
     options,
     resolve,

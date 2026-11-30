@@ -3,10 +3,7 @@ import {
   type MuirMoiraMutatorsMutatorOptions,
 } from '@muirjs/moira-mutators';
 import { muirProteusNodeMutatorSets } from './mutators.ts';
-import {
-  muirProteusNodePackageName,
-  muirProteusNodeTestedVersion,
-} from './package-name.ts';
+import { muirProteusNodePackageName } from './package-name.ts';
 
 /** The mutators that run only when a config turns them on, by name or all with `extended`. */
 export type MuirProteusNodeOptInMutator =
@@ -32,7 +29,6 @@ export async function muirProteusNodeMutators(
     packageName: muirProteusNodePackageName,
     // Stryker disable next-line StringLiteral: only the error for a tier without mutators names it, and this package has both tiers
     installName: 'muirProteusNodeMutators',
-    testedVersion: muirProteusNodeTestedVersion,
     sets: muirProteusNodeMutatorSets,
     options,
   });

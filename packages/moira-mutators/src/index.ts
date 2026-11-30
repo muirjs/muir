@@ -63,6 +63,7 @@ export {
   muirMoiraMutatorsRegister,
   muirMoiraMutatorsSelfCheck,
   muirMoiraMutatorsSelfCheckFile,
+  muirMoiraMutatorsTestedVersion,
   muirMoiraMutatorsUndoOnThrow,
   muirMoiraMutatorsWarnUntested,
   type MuirMoiraMutatorsNamedMutator,

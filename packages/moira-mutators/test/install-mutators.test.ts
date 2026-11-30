@@ -100,14 +100,12 @@ function install(
   {
     removeBuiltIns,
     by = packageName,
-    testedVersion = '10.1.1',
     warnings = [],
     patch,
     options,
   }: {
     readonly removeBuiltIns?: boolean;
     readonly by?: string;
-    readonly testedVersion?: string;
     readonly warnings?: string[];
     readonly patch?: MuirMoiraMutatorsPatch<Instrumenter>;
     readonly options?: unknown;
@@ -116,7 +114,6 @@ function install(
   return muirMoiraMutatorsInstall({
     packageName: by,
     installName: 'muirSampleMutators',
-    testedVersion,
     ...(removeBuiltIns === undefined ? {} : { removeBuiltIns }),
     sets: { defaults: mutators, optIn: [], experimental: [] },
     options,
@@ -163,7 +160,6 @@ describe('install', () => {
     await muirMoiraMutatorsInstall({
       packageName,
       installName: 'muirSampleMutators',
-      testedVersion: '10.1.1',
       sets: { defaults: [mutator('Alpha')], optIn: [], experimental: [] },
       options: undefined,
       resolve: async () => [first.instrumenter, second.instrumenter],
@@ -187,7 +183,6 @@ describe('install', () => {
       muirMoiraMutatorsInstall({
         packageName,
         installName: 'muirSampleMutators',
-        testedVersion: '10.1.1',
         sets: {
           defaults: [mutator('Alpha')],
           optIn: [mutator('Beta')],
