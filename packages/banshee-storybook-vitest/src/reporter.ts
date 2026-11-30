@@ -209,7 +209,7 @@ function consoleBlock({
     ...(staticStoryMutants.length === 0
       ? []
       : [
-          `  static story mutants: ${staticStoryMutants.length}, each runs every test; net times in reports/muir-banshee-storybook-vitest.json`,
+          `  static story mutants: ${staticStoryMutants.length}, each runs every test, or with ignoreStatic only the tests that cover it; net times in reports/muir-banshee-storybook-vitest.json`,
         ]),
   ].join('\n');
 }

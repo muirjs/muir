@@ -61,7 +61,9 @@ It holds three lists:
   `negative-only`, `click-before-type` or `cleared-later`, appears with the reason, the fix and a ready
   `// Stryker disable next-line` comment.
 - Static story mutants. Stryker runs these mutants in story files against every test, so each one costs run time on
-  every test. The list gives each one's net time.
+  every test. The list gives each one's net time. With Stryker's `ignoreStatic: true`, Stryker reports a static
+  mutant that no test covers as Ignored, so the list leaves it out, and runs one that tests also cover against those
+  tests only.
 
 ### Silence a stub finding
 

@@ -854,7 +854,7 @@ describe('storybookReporter', () => {
 
     assert.equal(
       consoleBlock().at(-1),
-      '  static story mutants: 2, each runs every test; net times in reports/muir-banshee-storybook-vitest.json',
+      '  static story mutants: 2, each runs every test, or with ignoreStatic only the tests that cover it; net times in reports/muir-banshee-storybook-vitest.json',
     );
   });
 
