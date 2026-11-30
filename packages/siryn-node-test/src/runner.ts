@@ -287,9 +287,9 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
       // The same fileMs as every test's time, so the start-up a mutant run's deadline takes off is never more than the
       // time Stryker's timeout counted for it.
       (file, fileRun, fileMs) => {
-        mutantsOutsideTests.push(
-          muirSirynNodeTestOutsideTests(fileRun.records),
-        );
+        const outside = muirSirynNodeTestOutsideTests(fileRun.records);
+        mutantsOutsideTests.push(outside);
+        this.#dryRunStore.write(file, 'outside-tests', JSON.stringify(outside));
         this.#memoryLimits.record(file, fileRun.records);
         this.#startUps.record(
           file,
@@ -358,6 +358,17 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
     return this.#mutantsOutsideTests;
   }
 
+  /** Whether `file`'s process reached the mutant outside its tests in the dry run. */
+  #reachedOutsideTestsBy(file: string, mutantId: string): boolean {
+    const stored = muirSirynNodeTestStoredStrings(
+      file,
+      'outside-tests',
+      this.#dryRunStore.read(file, 'outside-tests'),
+    );
+
+    return stored?.includes(mutantId) === true;
+  }
+
   async mutantRun(options: MutantRunOptions): Promise<MutantRunResult> {
     const started = performance.now();
     this.#dryRunFiles ??= this.#stored('files');
@@ -366,9 +377,22 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
       this.#dryRunFiles ?? this.#testFiles,
       options.testFilter,
     );
+    const reachedOutsideTests = outsideTests.has(options.activeMutant.id);
+    // Such a mutant can rename a test as a file whose load reaches it loads, which a filter by test id would leave out,
+    // so those files run whole. Their tests are all credited with the mutant, so Stryker's timeout counts each of them.
+    // Another file names its tests without the mutant, and running its other tests would take time no timeout counts.
+    const testFilter =
+      reachedOutsideTests && options.testFilter
+        ? [
+            ...files.filter((file) =>
+              this.#reachedOutsideTestsBy(file, options.activeMutant.id),
+            ),
+            ...options.testFilter,
+          ]
+        : options.testFilter;
     // Stryker's own timer stays as the backstop, and a Timeout the runner reports keeps Stryker's worker.
     const deadlineMs = Math.ceil(
-      this.#startUps.deadline(files, options.testFilter, options.timeout),
+      this.#startUps.deadline(files, testFilter, options.timeout),
     );
     const deadline = {
       signal: AbortSignal.timeout(deadlineMs),
@@ -380,11 +404,11 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
       dryRun: false,
       disableBail: options.disableBail,
       activeMutant: options.activeMutant.id,
-      mutantActivation: outsideTests.has(options.activeMutant.id)
+      mutantActivation: reachedOutsideTests
         ? 'static'
         : options.mutantActivation,
       hitLimit: options.hitLimit,
-      testFilter: options.testFilter,
+      testFilter,
     } satisfies MuirSirynNodeTestRunOptions;
     const result = await muirSirynNodeTestRunFiles(files, run, 1, (file) =>
       this.#runFile(

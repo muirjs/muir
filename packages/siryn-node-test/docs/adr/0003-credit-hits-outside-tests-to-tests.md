@@ -29,6 +29,14 @@ activation.
 - A test that reaches a mutant only in a process it starts with an environment of its own reports no coverage. While
   the mutant was static, every test ran and that test killed it; now only the tests of the files that load the code
   run, and the mutant survives unless one of them kills it. The README tells users how to keep such a test counted.
+- Stryker filters such a mutant's run by the ids of the tests credited with it, and an id holds the test's name. Code
+  that runs as the file loads can build a test's name, as a table row that calls the code under test does, so the
+  mutant can rename the test that kills it. The runner therefore runs whole each file of such a mutant's filter whose
+  process reached the mutant outside its tests in the dry run (2026-11-30, narrowed 2026-12-01): a filter by id left
+  the renamed test out, no test ran, and the mutant was reported `Survived`, a result Stryker's incremental mode then
+  kept. Every test of such a file is credited with the mutant, so Stryker's timeout counts each of them. The other
+  files of the filter name their tests without the mutant and keep the filter's ids: running their other tests too
+  took time no part of Stryker's timeout counts, which Stryker's own timer could end as a false `Timeout`.
 
 Evidence: 05f52f8, c8be1ad, e3cedf7, 104b27d, 810efde, the "What the runner does" section of the README, and
 `packages/core/src/mutants/mutant-test-planner.ts` of stryker-js v10.1.1 (static and `ignoreStatic` planning, and the

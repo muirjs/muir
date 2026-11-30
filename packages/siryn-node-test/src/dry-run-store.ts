@@ -9,7 +9,8 @@ import { muirSirynNodeTestEnvNames } from './record.ts';
 
 /**
  * Where the runners of one Stryker run keep which test files the dry run ran, which mutants it reached outside every
- * test, and what it measured of each file: its memory peak and its start-up. Stryker runs the dry run in one worker and
+ * test, and what it found of each file: its memory peak, its start-up and the mutants its process reached outside its
+ * tests. Stryker runs the dry run in one worker and
  * the mutants in all of them, each a process it forks and may replace, so the directory is named after the process
  * that owns it (see `muirSirynNodeTestOwnDryRun`).
  */
@@ -48,8 +49,9 @@ export function muirSirynNodeTestOwnDryRun(): number {
 }
 
 /**
- * What the dry run keeps of a test file, each in a file of its own, and, as `files` and `outside-tests`, the test files
- * it ran and the mutants it reached outside every test.
+ * What the dry run keeps of a test file, each in a file of its own, among them the mutants its process reached outside
+ * its tests as `outside-tests`, and, under the dry run's own key, as `files` and `outside-tests`, the test files it ran
+ * and the mutants it reached outside every test.
  */
 export type MuirSirynNodeTestDryRunKind =
   | 'peak'

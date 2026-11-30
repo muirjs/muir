@@ -148,7 +148,7 @@ describe("the runner module in Stryker's main process", () => {
     );
     assert.equal(
       child.stdout,
-      'complete muir-node-test-dry-run-<main>-store <file>.files <file>.outside-tests <file>.peak <file>.start-up',
+      'complete muir-node-test-dry-run-<main>-store <file>.files <file>.outside-tests <file>.outside-tests <file>.peak <file>.start-up',
       child.stderr,
     );
     assert.deepEqual(storesIn(tmp), []);

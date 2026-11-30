@@ -211,9 +211,10 @@ once per run as under `node --test`.
 - **Code outside every test.** What a test file's own process runs outside its tests counts toward each test of that
   file. Such code includes loading the file and the modules it imports, such as the code that sets a module-level
   constant, and the file's top-level hooks and exit listeners. A mutant that only such code reaches runs the tests of
-  the files that reach it. A mutant that such code reaches is active from the start of each process, also when tests
-  reach it. Those tests then see the mutated code, such as a changed module-level constant. Stryker's tap runner
-  counts a test file's load the same way. A process that a test starts with an environment of its own, such as
+  the files that reach it. A mutant that such code reaches runs every test of each file whose own process reaches it,
+  also when the mutant changes a test's name. It is active from the start of each process, also when tests reach it,
+  so every test of its run sees the mutated code, such as a changed module-level constant. Stryker's tap runner counts
+  a test file's load the same way. A process that a test starts with an environment of its own, such as
   `env: { PATH: process.env.PATH }`, reports no coverage, so a test that reaches the code only there does not count
   toward it. If such a test is the only one that kills a mutant, the mutant runs without it and survives. Pass the test
   file's environment on to the process, or load the code in the test file that holds the test.
@@ -440,7 +441,7 @@ When the test files run under Node.js's permission model (`--permission`), give 
 The runner keeps its run directories in `os.tmpdir()`, named `muir-node-test-*`, and removes them when the run
 ends. Each test file's process gets its own empty folder there as `TMPDIR`, `TEMP` and `TMP`, so `os.tmpdir()` in a
 test returns that folder, which is removed when the file ends. The dry run keeps which test files it ran, the memory
-peak and start-up of each, and the mutants it reached outside every test in `muir-node-test-dry-run-<pid>-store`.
+peak and start-up of each and the mutants each reached outside its tests in `muir-node-test-dry-run-<pid>-store`.
 The mutant runs read that folder, so it stays until Stryker's own process exits.
 When Stryker is killed instead, the next run removes it, as it removes any directory that a crashed run left behind.
 With `maxMemoryMB` set, the runner records no peaks.

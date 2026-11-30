@@ -383,6 +383,89 @@ describe('MuirSirynNodeTestTestRunner filter, bail and mutant activation', () =>
     },
   );
 
+  it('runs a filtered test that the mutant renames when the dry run reached the mutant outside every test', async (t) => {
+    const dir = project(t, {
+      'a.test.mjs': fixture(
+        "cover('fixture-mutant');",
+        `const greeting = process.env.${activeMutant} || globalThis.__stryker__.activeMutant ? 'mutated' : 'original';`,
+        "it(`greets with ${greeting}`, () => { assert.equal(greeting, 'original'); });",
+      ),
+    });
+    const runner = await initRunner(['a.test.mjs']);
+    const a = join(dir, 'a.test.mjs');
+    complete(await settle(runner.dryRun(dryRun)));
+
+    const result = await settle(
+      runner.mutantRun(
+        mutantRunOptions({
+          testFilter: [`${a} > greets with original`],
+          mutantActivation: 'runtime',
+        }),
+      ),
+    );
+
+    assert.strictEqual(result.status, MutantRunStatus.Killed);
+    assert.deepEqual(result.killedBy, [`${a} > greets with mutated`]);
+  });
+
+  it('runs the whole file of a mutant reached outside every test with the deadline of the tests Stryker credited, however many tests the file has', async (t) => {
+    project(t, {
+      'a.test.mjs': fixture(
+        "cover('fixture-mutant');",
+        `const mutated = Boolean(process.env.${activeMutant} || globalThis.__stryker__.activeMutant);`,
+        'await new Promise((resolve) => setTimeout(resolve, 300));',
+        "it('sees the original', () => { assert.equal(mutated, false); });",
+        'for (let i = 0; i < 40; i++) { it(`passes ${i}`, () => {}); }',
+      ),
+    });
+    const runner = await initRunner(['a.test.mjs']);
+    const { tests } = complete(await settle(runner.dryRun(dryRun)));
+
+    const result = await settle(
+      runner.mutantRun(
+        mutantRunOptions({
+          // The dry run credits each test of the file with a mutant its load reached, and Stryker's timeout counts them.
+          testFilter: tests.map((test) => test.id),
+          timeout: timeoutFromDryRun(tests, mutantRunOptions().timeout),
+          mutantActivation: 'runtime',
+        }),
+      ),
+    );
+
+    assert.strictEqual(result.status, MutantRunStatus.Killed);
+  });
+
+  it('runs whole only the files whose load reached a mutant reached outside every test, and the credited tests of the others', async (t) => {
+    const dir = project(t, {
+      'a.test.mjs': fixture(
+        "cover('fixture-mutant');",
+        `const mutated = Boolean(process.env.${activeMutant} || globalThis.__stryker__.activeMutant);`,
+        "it('sees the original', () => { assert.equal(mutated, false); });",
+      ),
+      'b.test.mjs': fixture(
+        "it('reaches it', () => { cover('fixture-mutant'); });",
+        "it('is not credited', () => {});",
+      ),
+    });
+    const runner = await initRunner(['*.test.mjs']);
+    complete(await settle(runner.dryRun(dryRun)));
+
+    const result = await settle(
+      runner.mutantRun(
+        mutantRunOptions({
+          testFilter: [
+            `${join(dir, 'a.test.mjs')} > sees the original`,
+            `${join(dir, 'b.test.mjs')} > reaches it`,
+          ],
+          disableBail: true,
+        }),
+      ),
+    );
+
+    assert.strictEqual(result.status, MutantRunStatus.Killed);
+    assert.equal(result.nrOfTests, 2);
+  });
+
   it('activates a mutant once the tests start when activation is runtime and the dry run reached only other mutants outside every test', async (t) => {
     const dir = project(t, {
       'a.test.mjs': fixture(
