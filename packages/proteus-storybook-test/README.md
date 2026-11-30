@@ -62,6 +62,10 @@ TypeScript ES module, because a JSON configuration cannot import a module.
 With the play mode left at `ignore`, the CSF ignorer reports every mutant in story test code as Ignored, and the run
 kills nothing.
 
+A run in which no file makes a valid mutant, such as that one, exits 0 under every `thresholds.break`, 100 included,
+because Stryker leaves Ignored mutants out of the score. A threshold on this configuration proves something only when
+the report shows mutants in the story files that are not Ignored.
+
 The call prints one line:
 
 ```text
