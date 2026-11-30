@@ -85,8 +85,6 @@ describe('MuirSirynNodeTestTestRunner options', () => {
 describe('MuirSirynNodeTestTestRunner dry run coverage', () => {
   /** A runner whose test file reports `record` without running. */
   class RecordingRunner extends MuirSirynNodeTestTestRunner {
-    readonly #record: MuirSirynNodeTestProcessRecord;
-
     constructor(
       record: MuirSirynNodeTestProcessRecord,
       log: Logger,
@@ -104,18 +102,15 @@ describe('MuirSirynNodeTestTestRunner dry run coverage', () => {
           },
         }),
         log,
+        () =>
+          Promise.resolve({
+            records: [record],
+            exitCode: 0,
+            stderr: '',
+            fileArgs: [],
+            nodeOptions: [],
+          }),
       );
-      this.#record = record;
-    }
-
-    override runFile() {
-      return Promise.resolve({
-        records: [this.#record],
-        exitCode: 0,
-        stderr: '',
-        fileArgs: [],
-        nodeOptions: [],
-      });
     }
   }
 

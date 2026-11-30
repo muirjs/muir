@@ -14,11 +14,13 @@ import { setTimeout } from 'node:timers/promises';
 import { DryRunStatus } from '@stryker-mutator/api/test-runner';
 
 import { muirTestFor } from '@muirjs/madrox-node-test';
+import { muirSirynNodeTestRunFile } from '../../src/file-run.ts';
 import { muirSirynNodeTestEnvNames } from '../../src/record.ts';
 import {
   complete,
   dryRun,
   failing,
+  fileRunContext,
   fixture,
   initRunner,
   logger,
@@ -181,14 +183,8 @@ describe('MuirSirynNodeTestTestRunner', () => {
     delete process.env['NODE_COMPILE_CACHE'];
     const runner = await initRunner(['a.test.mjs']);
 
-    const { exitCode } = await settle(
-      runner.runFile(join(dir, 'a.test.mjs'), {
-        dryRun: false,
-        disableBail: false,
-      }),
-    );
+    complete(await settle(runner.dryRun(dryRun)));
 
-    assert.equal(exitCode, 0);
     const cacheDir = readFileSync(join(dir, 'cache-dir.txt'), 'utf8');
     assert.equal(dirname(cacheDir), resolve(tmpdir()));
     assert.deepEqual(ownCacheDirs(), [...before, basename(cacheDir)].sort());
@@ -232,12 +228,7 @@ describe('MuirSirynNodeTestTestRunner', () => {
     const before = ownCacheDirs();
     const runner = await initRunner(['a.test.mjs']);
 
-    await settle(
-      runner.runFile(join(dir, 'a.test.mjs'), {
-        dryRun: false,
-        disableBail: false,
-      }),
-    );
+    await settle(runner.dryRun(dryRun));
 
     assert.equal(
       readFileSync(join(dir, 'cache-dir.txt'), 'utf8'),
@@ -254,11 +245,10 @@ describe('MuirSirynNodeTestTestRunner', () => {
       process.execPath = execPath;
     });
     process.execPath = join(dir, 'missing-node');
-    const runner = await initRunner(['a.test.mjs']);
 
     await assert.rejects(
       settle(
-        runner.runFile(join(dir, 'a.test.mjs'), {
+        muirSirynNodeTestRunFile(fileRunContext(), join(dir, 'a.test.mjs'), {
           dryRun: true,
           disableBail: false,
           coverageAnalysis: 'perTest',
@@ -294,10 +284,9 @@ describe('MuirSirynNodeTestTestRunner', () => {
         `process.env.${muirSirynNodeTestEnvNames.out}`,
       ),
     });
-    const runner = await initRunner(['a.test.mjs']);
 
     const { records, exitCode, stderr } = await settle(
-      runner.runFile(join(dir, 'a.test.mjs'), {
+      muirSirynNodeTestRunFile(fileRunContext(), join(dir, 'a.test.mjs'), {
         dryRun: false,
         disableBail: false,
       }),
@@ -337,10 +326,9 @@ describe('MuirSirynNodeTestTestRunner', () => {
         ),
       });
       const file = join(dir, 'a.test.mjs');
-      const runner = await initRunner(['a.test.mjs']);
 
       const { records } = await settle(
-        runner.runFile(file, {
+        muirSirynNodeTestRunFile(fileRunContext(), file, {
           dryRun: true,
           disableBail: false,
           coverageAnalysis: 'off',
@@ -379,10 +367,9 @@ describe('MuirSirynNodeTestTestRunner', () => {
           exit,
         ),
       });
-      const runner = await initRunner(['a.test.mjs']);
 
       await settle(
-        runner.runFile(join(dir, 'a.test.mjs'), {
+        muirSirynNodeTestRunFile(fileRunContext(), join(dir, 'a.test.mjs'), {
           dryRun: false,
           disableBail: false,
         }),
@@ -403,10 +390,9 @@ describe('MuirSirynNodeTestTestRunner', () => {
         'process.exitCode = 5;',
       ),
     });
-    const runner = await initRunner(['a.test.mjs']);
 
     const { stderr } = await settle(
-      runner.runFile(join(dir, 'a.test.mjs'), {
+      muirSirynNodeTestRunFile(fileRunContext(), join(dir, 'a.test.mjs'), {
         dryRun: false,
         disableBail: false,
       }),
@@ -420,10 +406,9 @@ describe('MuirSirynNodeTestTestRunner', () => {
     const dir = project(t, {
       'a.test.mjs': fixture("process.stdout.write('x'.repeat(1_000_000));"),
     });
-    const runner = await initRunner(['a.test.mjs']);
 
     const { exitCode } = await settle(
-      runner.runFile(join(dir, 'a.test.mjs'), {
+      muirSirynNodeTestRunFile(fileRunContext(), join(dir, 'a.test.mjs'), {
         dryRun: false,
         disableBail: false,
       }),
@@ -478,7 +463,6 @@ describe('MuirSirynNodeTestTestRunner', () => {
         "process.on('exit', () => process.stderr.write('before exit'));",
       ),
     });
-    const runner = await initRunner(['a.test.mjs']);
     const pipes = () =>
       process
         .getActiveResourcesInfo()
@@ -487,7 +471,7 @@ describe('MuirSirynNodeTestTestRunner', () => {
     const started = performance.now();
 
     const { exitCode, stderr, records } = await settle(
-      runner.runFile(join(dir, 'a.test.mjs'), {
+      muirSirynNodeTestRunFile(fileRunContext(), join(dir, 'a.test.mjs'), {
         dryRun: false,
         disableBail: false,
       }),
@@ -593,12 +577,7 @@ describe('MuirSirynNodeTestTestRunner', () => {
     });
     const execArgv = async (muirSirynNodeTest: MuirSirynNodeTestOptions) => {
       const runner = await initRunner(undefined, muirSirynNodeTest);
-      await settle(
-        runner.runFile(join(dir, 'a.test.mjs'), {
-          dryRun: false,
-          disableBail: false,
-        }),
-      );
+      await settle(runner.dryRun(dryRun));
 
       const argv: unknown = JSON.parse(
         readFileSync(join(dir, 'exec-argv.json'), 'utf8'),
@@ -670,12 +649,16 @@ describe('MuirSirynNodeTestTestRunner', () => {
     const file = join(dir, 'a.test.mjs');
     const debugOf = async (debugEnabled: boolean) => {
       const debug: string[] = [];
-      const runner = await initRunner(
-        ['a.test.mjs'],
-        { nodeArgs: ['--no-deprecation'] },
-        { log: logger({ debug, debugEnabled }) },
+      await settle(
+        muirSirynNodeTestRunFile(
+          fileRunContext({
+            nodeArgs: ['--no-deprecation'],
+            log: logger({ debug, debugEnabled }),
+          }),
+          file,
+          { dryRun: false, disableBail: false },
+        ),
       );
-      await settle(runner.runFile(file, { dryRun: false, disableBail: false }));
 
       return debug;
     };

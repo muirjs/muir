@@ -11,10 +11,12 @@ import {
 } from '@stryker-mutator/api/test-runner';
 
 import { muirSirynNodeTestIsRunning } from '../../src/dirs.ts';
+import { muirSirynNodeTestRunFile } from '../../src/file-run.ts';
 import {
   complete,
   dryRun,
   failing,
+  fileRunContext,
   fixture,
   initRunner,
   logger,
@@ -95,13 +97,15 @@ const nodeMajor = Number.parseInt(process.versions.node, 10);
 const passed = { signal: AbortSignal.abort(), reason: 'Passed the deadline' };
 
 /** Runs `late` under a deadline that has passed before it starts, and the runner's other files under none. */
-function passDeadlineBefore(
-  runner: Awaited<ReturnType<typeof initRunner>>,
-  late: string,
-): void {
-  const runFile = runner.runFile.bind(runner);
-  runner.runFile = (file, run, memoryLimitMB) =>
-    runFile(file, run, memoryLimitMB, file === late ? passed : undefined);
+function passDeadlineBefore(late: string): typeof muirSirynNodeTestRunFile {
+  return (context, file, run, memoryLimitMB) =>
+    muirSirynNodeTestRunFile(
+      context,
+      file,
+      run,
+      memoryLimitMB,
+      file === late ? passed : undefined,
+    );
 }
 
 /** Resolves once the process whose pid `path` holds has exited. */
@@ -163,9 +167,10 @@ describe('MuirSirynNodeTestTestRunner deadline', () => {
       'a.test.mjs': failing,
       'b.test.mjs': passing,
     });
-    const runner = await initRunner(['*.test.mjs']);
+    const runner = await initRunner(['*.test.mjs'], undefined, {
+      runFile: passDeadlineBefore(join(dir, 'b.test.mjs')),
+    });
     const a = join(dir, 'a.test.mjs');
-    passDeadlineBefore(runner, join(dir, 'b.test.mjs'));
     const options = mutantRunOptions({ disableBail: true });
 
     assert.deepEqual(withoutDuration(await settle(runner.mutantRun(options))), {
@@ -178,8 +183,9 @@ describe('MuirSirynNodeTestTestRunner deadline', () => {
 
   it('reports a mutant run whose later file timed out after earlier files passed as timed out, with bail disabled', async (t) => {
     const dir = project(t, { 'a.test.mjs': passing, 'b.test.mjs': passing });
-    const runner = await initRunner(['*.test.mjs']);
-    passDeadlineBefore(runner, join(dir, 'b.test.mjs'));
+    const runner = await initRunner(['*.test.mjs'], undefined, {
+      runFile: passDeadlineBefore(join(dir, 'b.test.mjs')),
+    });
 
     const result = await settle(
       runner.mutantRun(mutantRunOptions({ disableBail: true })),
@@ -212,9 +218,10 @@ describe('MuirSirynNodeTestTestRunner deadline', () => {
 
   it('reports a dry run whose later file timed out as timed out, though an earlier file failed, with bail disabled', async (t) => {
     const dir = project(t, { 'a.test.mjs': failing, 'b.test.mjs': passing });
-    const runner = await initRunner(['*.test.mjs']);
     // The dry run has no deadline of its own.
-    passDeadlineBefore(runner, join(dir, 'b.test.mjs'));
+    const runner = await initRunner(['*.test.mjs'], undefined, {
+      runFile: passDeadlineBefore(join(dir, 'b.test.mjs')),
+    });
 
     const result = await settle(
       runner.dryRun({ ...dryRun, disableBail: true }),
@@ -228,11 +235,11 @@ describe('MuirSirynNodeTestTestRunner deadline', () => {
 
   it('reports the result of a mutant run whose deadline passed without ending any file process', async (t) => {
     const dir = project(t, { 'a.test.mjs': passing });
-    const runner = await initRunner(['a.test.mjs']);
-    const runFile = runner.runFile.bind(runner);
     // Runs the file without the deadline, which is 1 ms and passes while the file runs.
-    runner.runFile = (file, run, memoryLimitMB) =>
-      runFile(file, run, memoryLimitMB);
+    const runner = await initRunner(['a.test.mjs'], undefined, {
+      runFile: (context, file, run, memoryLimitMB) =>
+        muirSirynNodeTestRunFile(context, file, run, memoryLimitMB),
+    });
     const options = mutantRunOptions({
       timeout: 1,
       testFilter: [`${join(dir, 'a.test.mjs')} > passes`],
@@ -246,9 +253,9 @@ describe('MuirSirynNodeTestTestRunner deadline', () => {
 
   it('ends no file process that has exited when the deadline passes while the runner settles it', async (t) => {
     const dir = project(t, { 'a.test.mjs': lateClose });
-    const runner = await initRunner(['a.test.mjs']);
     const deadline = new AbortController();
-    const running = runner.runFile(
+    const running = muirSirynNodeTestRunFile(
+      fileRunContext(),
       join(dir, 'a.test.mjs'),
       { dryRun: false, disableBail: false },
       undefined,
@@ -270,11 +277,11 @@ describe('MuirSirynNodeTestTestRunner deadline', () => {
 
   it("leaves no listener on a deadline for a file whose process ended, so one run's deadline does not collect them", async (t) => {
     const dir = project(t, { 'a.test.mjs': passing });
-    const runner = await initRunner(['a.test.mjs']);
     const deadline = new AbortController();
 
     await settle(
-      runner.runFile(
+      muirSirynNodeTestRunFile(
+        fileRunContext(),
         join(dir, 'a.test.mjs'),
         { dryRun: false, disableBail: false },
         undefined,
@@ -290,11 +297,11 @@ describe('MuirSirynNodeTestTestRunner deadline', () => {
 
   it('ends a file process at once when the deadline passed before the file started', async (t) => {
     const dir = project(t, { 'a.test.mjs': slowStart });
-    const runner = await initRunner(['a.test.mjs']);
     hang(t);
 
     const { records, killedByDeadline } = await settle(
-      runner.runFile(
+      muirSirynNodeTestRunFile(
+        fileRunContext(),
         join(dir, 'a.test.mjs'),
         { dryRun: false, disableBail: false },
         undefined,

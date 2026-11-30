@@ -1,15 +1,7 @@
-import { spawn } from 'node:child_process';
-import {
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { glob } from 'node:fs/promises';
 import { availableParallelism, tmpdir } from 'node:os';
-import { dirname, extname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
 
 import type { MutantCoverage, StrykerOptions } from '@stryker-mutator/api/core';
 import type { Logger } from '@stryker-mutator/api/logging';
@@ -53,16 +45,18 @@ import {
 } from './dry-run-store.ts';
 import {
   muirSirynNodeTestFileOutcome,
-  muirSirynNodeTestNodeCommand,
   type MuirSirynNodeTestFileOutcome,
   type MuirSirynNodeTestFileRun,
 } from './file-outcome.ts';
+import {
+  muirSirynNodeTestRunFile,
+  type MuirSirynNodeTestFileRunContext,
+} from './file-run.ts';
 import {
   muirSirynNodeTestMemoryLimits,
   type MuirSirynNodeTestMemoryLimits,
 } from './memory-limits.ts';
 import {
-  muirSirynNodeTestConsumerNodeOptions,
   muirSirynNodeTestReporterArgs,
   muirSirynNodeTestWithoutReporters,
 } from './node-options.ts';
@@ -73,46 +67,19 @@ import {
   muirSirynNodeTestSupportsNode,
 } from './options.ts';
 import { muirSirynNodeTestRunInPool } from './pool.ts';
-import {
-  muirSirynNodeTestGroupOptions,
-  muirSirynNodeTestProcessEnd,
-} from './process-end.ts';
-import {
-  muirSirynNodeTestIsRecordName,
-  muirSirynNodeTestParseRecord,
-} from './record.ts';
-import {
-  muirSirynNodeTestRunEnv,
-  type MuirSirynNodeTestRunOptions,
-} from './run-env.ts';
+import type { MuirSirynNodeTestRunOptions } from './run-env.ts';
 import schema from './schema/node-test-runner-options.json' with { type: 'json' };
 import {
   muirSirynNodeTestStartUpOf,
   muirSirynNodeTestStartUps,
   type MuirSirynNodeTestStartUps,
 } from './start-up.ts';
-import {
-  muirSirynNodeTestFilesFor,
-  muirSirynNodeTestFilterWithin,
-} from './test-filter.ts';
+import { muirSirynNodeTestFilesFor } from './test-filter.ts';
 import {
   muirSirynNodeTestCopySandbox,
-  muirSirynNodeTestRebase,
-  muirSirynNodeTestRebaseRecord,
   muirSirynNodeTestRemoveCopy,
   type MuirSirynNodeTestSandboxCopy,
 } from './worker-copy.ts';
-
-/** A mutant run's deadline, which ends a file's process once `signal` aborts, as a timeout for `reason`. */
-interface MuirSirynNodeTestDeadline {
-  readonly signal: AbortSignal;
-  readonly reason: string;
-}
-
-// .ts from the source, .js from the build.
-const reporterUrl = pathToFileURL(
-  resolve(import.meta.dirname, `reporter${extname(import.meta.filename)}`),
-).href;
 
 const dryRunOwner = muirSirynNodeTestOwnDryRun();
 
@@ -120,16 +87,6 @@ function hasHits({ static: hits, perTest }: MutantCoverage): boolean {
   return [hits, ...Object.values(perTest)].some(
     (ofTest) => Object.keys(ofTest).length > 0,
   );
-}
-
-const shortenedHeldOpen = new WeakMap<MuirSirynNodeTestTestRunner, number>();
-
-/** Shortens the time a test file of `runner` may stay alive after its tests to `ms`, for the runner's own tests. */
-export function muirSirynNodeTestShortenHeldOpen(
-  runner: MuirSirynNodeTestTestRunner,
-  ms: number,
-): void {
-  shortenedHeldOpen.set(runner, ms);
 }
 
 /** The Stryker options the runner reads, of all that Stryker passes it. */
@@ -179,8 +136,13 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
   readonly #allowEmpty: boolean;
   readonly #stallMs: number;
   readonly #log: Logger;
+  readonly #runFile: typeof muirSirynNodeTestRunFile;
 
-  constructor(options: RunnerStrykerOptions, log: Logger) {
+  constructor(
+    options: RunnerStrykerOptions,
+    log: Logger,
+    runFile = muirSirynNodeTestRunFile,
+  ) {
     const muirSirynNodeTest = muirSirynNodeTestParseOptions(
       options.muirSirynNodeTest,
     );
@@ -217,6 +179,7 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
     this.#stallMs = options.timeoutMS;
     this.#workerCopy = muirSirynNodeTest.experimentalWorkerCopy ?? false;
     this.#log = log;
+    this.#runFile = runFile;
 
     if (this.#workerCopy && options.inPlace) {
       throw new Error(
@@ -329,7 +292,7 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
       files,
       run,
       this.#dryRunConcurrency,
-      (file) => this.runFile(file, run, memoryLimitMB),
+      (file) => this.#runFile(this.#fileRunContext(), file, run, memoryLimitMB),
       // The same fileMs as every test's time, so the start-up a mutant run's deadline takes off is never more than the
       // time Stryker's timeout counted for it.
       (file, fileRun, fileMs) => {
@@ -367,6 +330,16 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
     }
 
     return result;
+  }
+
+  #fileRunContext(): MuirSirynNodeTestFileRunContext {
+    return {
+      copy: this.#copy,
+      nodeArgs: this.#nodeArgs,
+      cacheDir: this.#cacheDir,
+      stallMs: this.#stallMs,
+      log: this.#log,
+    };
   }
 
   #stored(kind: MuirSirynNodeTestStoredStringsKind): string[] | undefined {
@@ -423,7 +396,13 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
       testFilter: options.testFilter,
     } satisfies MuirSirynNodeTestRunOptions;
     const result = await this.#run(files, run, 1, (file) =>
-      this.runFile(file, run, this.#memoryLimits.forMutantRun(file), deadline),
+      this.#runFile(
+        this.#fileRunContext(),
+        file,
+        run,
+        this.#memoryLimits.forMutantRun(file),
+        deadline,
+      ),
     );
     const mutantResult = toMutantRunResult(result);
 
@@ -493,139 +472,6 @@ export class MuirSirynNodeTestTestRunner implements TestRunner {
           : muirSirynNodeTestMergeCoverage)(coverages),
       }),
     };
-  }
-
-  /** Ends the file's process, and what processEnd ends with it, once `deadline` aborts, also when it already has. */
-  async runFile(
-    file: string,
-    run: MuirSirynNodeTestRunOptions,
-    memoryLimitMB?: number,
-    deadline?: MuirSirynNodeTestDeadline,
-  ): Promise<MuirSirynNodeTestFileRun> {
-    const runDir = mkdtempSync(
-      join(tmpdir(), muirSirynNodeTestDirPrefix('run', process.pid)),
-    );
-    const outDir = join(runDir, 'out');
-    const tmpDir = join(runDir, 'tmp');
-
-    try {
-      mkdirSync(outDir);
-      mkdirSync(tmpDir);
-      const nodeOptions = muirSirynNodeTestConsumerNodeOptions(process.env);
-      const copy = this.#copy;
-      const runAs = copy
-        ? muirSirynNodeTestRebase(file, copy.sandbox, copy.dir)
-        : file;
-      const runFor: MuirSirynNodeTestRunOptions =
-        copy && !run.dryRun
-          ? {
-              ...run,
-              testFilter: run.testFilter?.map((id) =>
-                muirSirynNodeTestRebase(id, copy.sandbox, copy.dir),
-              ),
-            }
-          : run;
-      const filterFile = join(runDir, 'filter.json');
-
-      if (runFor.testFilter) {
-        writeFileSync(
-          filterFile,
-          JSON.stringify(
-            muirSirynNodeTestFilterWithin(runFor.testFilter, runAs),
-          ),
-        );
-      }
-
-      const env = muirSirynNodeTestRunEnv({
-        base: process.env,
-        file: runAs,
-        outDir,
-        tmpDir,
-        filterFile,
-        run: runFor,
-        cacheDir: this.#cacheDir,
-        nodeOptions,
-        memoryLimitMB,
-        heldOpenMs: shortenedHeldOpen.get(this),
-        stallMs: this.#stallMs,
-      });
-      const fileArgs = [...this.#nodeArgs, file];
-      const args = [`--test-reporter=${reporterUrl}`, ...this.#nodeArgs, runAs];
-      const cwd = copy?.dir ?? process.cwd();
-
-      if (this.#log.isDebugEnabled()) {
-        this.#log.debug(
-          `Running: \`${muirSirynNodeTestNodeCommand(args)}\` in ${cwd}`,
-        );
-      }
-
-      const child = spawn(process.execPath, args, {
-        cwd,
-        env,
-        // stdin an open pipe that never ends, as node --test gives each test file: on an ended stdin, a test that hands
-        // process.stdin to a subprocess can wait forever.
-        stdio: ['pipe', 'ignore', 'pipe'],
-        ...muirSirynNodeTestGroupOptions(process.platform),
-      });
-      let killedByDeadline: string | undefined;
-      let exited = false;
-      child.once('exit', () => {
-        exited = true;
-      });
-      const end = () => {
-        // A process that already exited is settling, which the deadline cannot make longer.
-        if (!exited) {
-          killedByDeadline = deadline?.reason;
-          child.kill('SIGKILL');
-        }
-      };
-
-      if (deadline?.signal.aborted) {
-        end();
-      }
-
-      deadline?.signal.addEventListener('abort', end);
-      const { exitCode, stderr } = await muirSirynNodeTestProcessEnd(
-        child,
-        process.platform,
-      ).finally(() => {
-        deadline?.signal.removeEventListener('abort', end);
-      });
-      let unreadable: string | undefined;
-      const records = readdirSync(outDir)
-        .filter(muirSirynNodeTestIsRecordName)
-        .flatMap((name) => {
-          try {
-            const record = muirSirynNodeTestParseRecord(
-              readFileSync(join(outDir, name), 'utf8'),
-            );
-
-            return [
-              copy
-                ? muirSirynNodeTestRebaseRecord(record, copy.dir, copy.sandbox)
-                : record,
-            ];
-          } catch (error) {
-            // muirSirynNodeTestWriteRecord leaves a whole record or none, so this is a file that something else wrote at a record's
-            // name, or one that cannot be read.
-            unreadable = `${name}: ${error instanceof Error ? error.message : String(error)}`;
-
-            return [];
-          }
-        });
-
-      return {
-        records,
-        exitCode,
-        stderr,
-        fileArgs,
-        nodeOptions,
-        ...(unreadable && { unreadable }),
-        ...(killedByDeadline !== undefined && { killedByDeadline }),
-      };
-    } finally {
-      await muirSirynNodeTestRemoveDir(runDir, this.#log);
-    }
   }
 }
 

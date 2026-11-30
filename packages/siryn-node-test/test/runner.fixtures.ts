@@ -31,11 +31,12 @@ import {
 } from '@stryker-mutator/api/test-runner';
 
 import { muirSirynNodeTestDirPrefix } from '../src/dirs.ts';
-import type { MuirSirynNodeTestOptions } from '../src/options.ts';
 import {
-  muirSirynNodeTestShortenHeldOpen,
-  MuirSirynNodeTestTestRunner,
-} from '../src/runner.ts';
+  muirSirynNodeTestRunFile,
+  type MuirSirynNodeTestFileRunContext,
+} from '../src/file-run.ts';
+import type { MuirSirynNodeTestOptions } from '../src/options.ts';
+import { MuirSirynNodeTestTestRunner } from '../src/runner.ts';
 
 export const activeMutant = INSTRUMENTER_CONSTANTS.ACTIVE_MUTANT_ENV_VARIABLE;
 export const hookUrl = pathToFileURL(
@@ -179,16 +180,33 @@ export function strykerOptions({
   };
 }
 
+/** The context of a file run outside a runner: no worker copy, no node arguments and the environment's compile cache. */
+export function fileRunContext(
+  context: Partial<MuirSirynNodeTestFileRunContext> = {},
+): MuirSirynNodeTestFileRunContext {
+  return {
+    copy: undefined,
+    nodeArgs: [],
+    cacheDir: undefined,
+    stallMs: 5000,
+    log: logger(),
+    ...context,
+  };
+}
+
 export async function initRunner(
   testFiles?: string[],
   muirSirynNodeTest?: MuirSirynNodeTestOptions,
   {
     log = logger(),
     heldOpenMs,
+    runFile = muirSirynNodeTestRunFile,
     ...options
   }: Omit<RunnerOptions, 'muirSirynNodeTest'> & {
     readonly log?: Logger;
+    /** Shortens the time a test file may stay alive after its tests to this. */
     readonly heldOpenMs?: number;
+    readonly runFile?: typeof muirSirynNodeTestRunFile;
   } = {},
 ): Promise<MuirSirynNodeTestTestRunner> {
   const muirSirynNodeTestOptions = (testFiles ?? muirSirynNodeTest) && {
@@ -200,11 +218,10 @@ export async function initRunner(
   const runner = new MuirSirynNodeTestTestRunner(
     strykerOptions({ ...options, ...muirSirynNodeTestOptions }),
     log,
+    heldOpenMs === undefined
+      ? runFile
+      : (context, ...rest) => runFile({ ...context, heldOpenMs }, ...rest),
   );
-
-  if (heldOpenMs !== undefined) {
-    muirSirynNodeTestShortenHeldOpen(runner, heldOpenMs);
-  }
 
   await runner.init();
 
