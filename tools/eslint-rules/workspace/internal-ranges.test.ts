@@ -8,7 +8,7 @@ import { workspaceRoot } from '../stryker-configs.fixtures.ts';
 
 it('every published dependency on a workspace package gives its exact version', () => {
   const packages = join(workspaceRoot, 'packages');
-  const manifests: unknown[] = readdirSync(packages).map((name) =>
+  const manifests = readdirSync(packages).map((name): unknown =>
     JSON.parse(readFileSync(join(packages, name, 'package.json'), 'utf8')),
   );
 

@@ -4,7 +4,7 @@ import { request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after, describe, test } from 'node:test';
+import { it } from 'node:test';
 import { createApiServer } from './server.ts';
 
 async function start(
@@ -54,17 +54,17 @@ function client(base: string) {
   };
 }
 
-describe('realworld api double', async () => {
+it('realworld api double', async (t) => {
   const { server, base } = await start();
   const api = client(base);
 
-  after(() => stop(server));
+  t.after(() => stop(server));
 
   let token = '';
   let slug = '';
   const name = `user${Date.now()}`;
 
-  test('register, duplicate registration is 422', async () => {
+  await t.test('register, duplicate registration is 422', async () => {
     const user = {
       username: name,
       email: `${name}@example.com`,
@@ -89,7 +89,7 @@ describe('realworld api double', async () => {
     assert.deepEqual(empty.json.errors.password, ["can't be blank"]);
   });
 
-  test('login, wrong password is 422 "User not found"', async () => {
+  await t.test('login, wrong password is 422 "User not found"', async () => {
     const res = await api('/users/login', {
       method: 'POST',
       body: { user: { email: `${name}@example.com`, password: name } },
@@ -107,22 +107,25 @@ describe('realworld api double', async () => {
     assert.deepEqual(bad.json, { errors: { message: ['User not found'] } });
   });
 
-  test('current user: token header and jwt cookie both work, none is 401', async () => {
-    const res = await api('/user', { token });
+  await t.test(
+    'current user: token header and jwt cookie both work, none is 401',
+    async () => {
+      const res = await api('/user', { token });
 
-    assert.equal(res.status, 200);
-    assert.equal(res.json.user.email, `${name}@example.com`);
+      assert.equal(res.status, 200);
+      assert.equal(res.json.user.email, `${name}@example.com`);
 
-    const viaCookie = await api('/user', {
-      headers: { Cookie: `jwt=${token}` },
-    });
+      const viaCookie = await api('/user', {
+        headers: { Cookie: `jwt=${token}` },
+      });
 
-    assert.equal(viaCookie.status, 200);
-    assert.equal((await api('/user')).status, 401);
-    assert.equal((await api('/user', { token: `${token}x` })).status, 401);
-  });
+      assert.equal(viaCookie.status, 200);
+      assert.equal((await api('/user')).status, 401);
+      assert.equal((await api('/user', { token: `${token}x` })).status, 401);
+    },
+  );
 
-  test('update user', async () => {
+  await t.test('update user', async () => {
     const res = await api('/user', {
       method: 'PUT',
       token,
@@ -155,59 +158,70 @@ describe('realworld api double', async () => {
     );
   });
 
-  test('list articles, filters, pagination and tags (anonymous)', async () => {
-    const all = await api('/articles?limit=10&offset=0');
+  await t.test(
+    'list articles, filters, pagination and tags (anonymous)',
+    async () => {
+      const all = await api('/articles?limit=10&offset=0');
 
-    assert.equal(all.status, 200);
-    assert.equal(all.json.articlesCount, 5);
-    assert.equal(all.json.articles.length, 5);
-    assert.equal(all.json.articles[0].title, 'Nx workspaces');
-    assert.equal(all.json.articles[0].favorited, false);
+      assert.equal(all.status, 200);
+      assert.equal(all.json.articlesCount, 5);
+      assert.equal(all.json.articles.length, 5);
+      assert.equal(all.json.articles[0].title, 'Nx workspaces');
+      assert.equal(all.json.articles[0].favorited, false);
 
-    assert.equal(
-      (await api('/articles?limit=2&offset=4')).json.articles.length,
-      1,
-    );
-    assert.equal((await api('/articles?tag=testing')).json.articlesCount, 2);
-    assert.equal((await api('/articles?author=jake')).json.articlesCount, 2);
-    assert.equal((await api('/articles?favorited=anne')).json.articlesCount, 1);
-    assert.equal(
-      (await api('/articles?limit=abc&offset=x')).json.articles.length,
-      5,
-    );
-    assert.equal((await api('/articles?limit=0')).json.articles.length, 0);
-    assert.equal((await api('/articles/%E0%A4%A')).status, 404);
+      assert.equal(
+        (await api('/articles?limit=2&offset=4')).json.articles.length,
+        1,
+      );
+      assert.equal((await api('/articles?tag=testing')).json.articlesCount, 2);
+      assert.equal((await api('/articles?author=jake')).json.articlesCount, 2);
+      assert.equal(
+        (await api('/articles?favorited=anne')).json.articlesCount,
+        1,
+      );
+      assert.equal(
+        (await api('/articles?limit=abc&offset=x')).json.articles.length,
+        5,
+      );
+      assert.equal((await api('/articles?limit=0')).json.articles.length, 0);
+      assert.equal((await api('/articles/%E0%A4%A')).status, 404);
 
-    const tags = await api('/tags');
+      const tags = await api('/tags');
 
-    assert.equal(tags.status, 200);
-    assert.ok(tags.json.tags.includes('testing'));
-  });
+      assert.equal(tags.status, 200);
+      assert.ok(tags.json.tags.includes('testing'));
+    },
+  );
 
-  test('feed needs a token and lists followed authors only', async () => {
-    assert.equal((await api('/articles/feed')).status, 401);
-    assert.equal(
-      (await api('/articles/feed', { token })).json.articlesCount,
-      0,
-    );
+  await t.test(
+    'feed needs a token and lists followed authors only',
+    async () => {
+      assert.equal((await api('/articles/feed')).status, 401);
+      assert.equal(
+        (await api('/articles/feed', { token })).json.articlesCount,
+        0,
+      );
 
-    const anne = (
-      await api('/users/login', {
-        method: 'POST',
-        body: { user: { email: 'anne@example.com', password: 'password123' } },
-      })
-    ).json.user.token;
-    const feed = await api('/articles/feed', { token: anne });
+      const anne = (
+        await api('/users/login', {
+          method: 'POST',
+          body: {
+            user: { email: 'anne@example.com', password: 'password123' },
+          },
+        })
+      ).json.user.token;
+      const feed = await api('/articles/feed', { token: anne });
 
-    assert.equal(feed.json.articlesCount, 2);
-    assert.ok(
-      feed.json.articles.every(
-        (a: { author: { username: string } }) => a.author.username === 'jake',
-      ),
-    );
-  });
+      assert.equal(feed.json.articlesCount, 2);
+      assert.ok(
+        feed.json.articles.every(
+          (a: { author: { username: string } }) => a.author.username === 'jake',
+        ),
+      );
+    },
+  );
 
-  test('create, get, update, delete article', async () => {
+  await t.test('create, get, update, delete article', async () => {
     const body = {
       article: {
         title: 'E2E Test Article',
@@ -295,7 +309,7 @@ describe('realworld api double', async () => {
     );
   });
 
-  test('favorite and unfavorite', async () => {
+  await t.test('favorite and unfavorite', async () => {
     const fav = await api('/articles/nx-workspaces/favorite', {
       method: 'POST',
       token,
@@ -323,7 +337,7 @@ describe('realworld api double', async () => {
     assert.equal(unfav.json.article.favoritesCount, 0);
   });
 
-  test('comments: list, add, delete', async () => {
+  await t.test('comments: list, add, delete', async () => {
     const path = '/articles/how-to-train-your-dragon/comments';
     const list = await api(path);
 
@@ -382,7 +396,7 @@ describe('realworld api double', async () => {
     assert.equal((await api(path)).json.comments.length, 1);
   });
 
-  test('profile, follow and unfollow', async () => {
+  await t.test('profile, follow and unfollow', async () => {
     const anon = await api('/profiles/jake');
 
     assert.equal(anon.status, 200);
@@ -417,92 +431,103 @@ describe('realworld api double', async () => {
     assert.equal(unfollow.json.profile.following, false);
   });
 
-  test('logout clears the cookie; CORS preflight and headers', async () => {
-    const out = await api('/users/logout', { method: 'POST', token });
+  await t.test(
+    'logout clears the cookie; CORS preflight and headers',
+    async () => {
+      const out = await api('/users/logout', { method: 'POST', token });
 
-    assert.equal(out.status, 200);
-    assert.match(out.headers.get('set-cookie') ?? '', /^jwt=;.*Max-Age=0/);
+      assert.equal(out.status, 200);
+      assert.match(out.headers.get('set-cookie') ?? '', /^jwt=;.*Max-Age=0/);
 
-    const pre = await fetch(`${base}/user`, {
-      method: 'OPTIONS',
-      headers: {
-        Origin: 'http://localhost:4200',
-        'Access-Control-Request-Headers': 'authorization,content-type',
-      },
-    });
-
-    assert.equal(pre.status, 204);
-    assert.equal(
-      pre.headers.get('access-control-allow-origin'),
-      'http://localhost:4200',
-    );
-    assert.equal(pre.headers.get('access-control-allow-credentials'), 'true');
-    assert.match(
-      pre.headers.get('access-control-allow-headers') ?? '',
-      /authorization/,
-    );
-
-    const plain = await api('/tags', {
-      headers: { Origin: 'http://localhost:4200' },
-    });
-
-    assert.equal(
-      plain.headers.get('access-control-allow-origin'),
-      'http://localhost:4200',
-    );
-
-    const remote = await api('/tags', {
-      headers: { Origin: 'https://example.com' },
-    });
-
-    assert.equal(remote.status, 403);
-    assert.equal(remote.headers.get('access-control-allow-origin'), null);
-    assert.equal(remote.headers.get('access-control-allow-credentials'), null);
-
-    const crossSiteWrite = await api('/users', {
-      method: 'POST',
-      headers: { Origin: 'https://example.com', 'Content-Type': 'text/plain' },
-      body: {
-        user: {
-          username: 'xsite',
-          email: 'xsite@example.com',
-          password: 'secret123',
+      const pre = await fetch(`${base}/user`, {
+        method: 'OPTIONS',
+        headers: {
+          Origin: 'http://localhost:4200',
+          'Access-Control-Request-Headers': 'authorization,content-type',
         },
-      },
-    });
+      });
 
-    assert.equal(crossSiteWrite.status, 403);
-    assert.equal((await api('/nothing')).status, 404);
+      assert.equal(pre.status, 204);
+      assert.equal(
+        pre.headers.get('access-control-allow-origin'),
+        'http://localhost:4200',
+      );
+      assert.equal(pre.headers.get('access-control-allow-credentials'), 'true');
+      assert.match(
+        pre.headers.get('access-control-allow-headers') ?? '',
+        /authorization/,
+      );
 
-    const port = new URL(base).port;
-    const rebound = await new Promise<number | undefined>((resolve, reject) =>
-      request(
-        {
-          host: 'localhost',
-          port,
-          path: '/api/tags',
-          headers: { Host: `attacker.example:${port}` },
+      const plain = await api('/tags', {
+        headers: { Origin: 'http://localhost:4200' },
+      });
+
+      assert.equal(
+        plain.headers.get('access-control-allow-origin'),
+        'http://localhost:4200',
+      );
+
+      const remote = await api('/tags', {
+        headers: { Origin: 'https://example.com' },
+      });
+
+      assert.equal(remote.status, 403);
+      assert.equal(remote.headers.get('access-control-allow-origin'), null);
+      assert.equal(
+        remote.headers.get('access-control-allow-credentials'),
+        null,
+      );
+
+      const crossSiteWrite = await api('/users', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://example.com',
+          'Content-Type': 'text/plain',
         },
-        (res) => {
-          res.resume();
-          resolve(res.statusCode);
+        body: {
+          user: {
+            username: 'xsite',
+            email: 'xsite@example.com',
+            password: 'secret123',
+          },
         },
-      )
-        .on('error', reject)
-        .end(),
-    );
+      });
 
-    assert.equal(rebound, 403);
-  });
+      assert.equal(crossSiteWrite.status, 403);
+      assert.equal((await api('/nothing')).status, 404);
+
+      const port = new URL(base).port;
+      const rebound = await new Promise<number | undefined>((resolve, reject) =>
+        request(
+          {
+            host: 'localhost',
+            port,
+            path: '/api/tags',
+            headers: { Host: `attacker.example:${port}` },
+          },
+          (res) => {
+            res.resume();
+            resolve(res.statusCode);
+          },
+        )
+          .on('error', reject)
+          .end(),
+      );
+
+      assert.equal(rebound, 403);
+    },
+  );
 });
 
-describe('STATE_FILE persistence', () => {
+it('STATE_FILE persistence', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'realworld-api-'));
   const stateFile = join(dir, 'state.json');
 
-  after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
 
-  test('users, tokens and articles survive a restart', async () => {
+  await t.test('users, tokens and articles survive a restart', async () => {
     const first = await start(stateFile);
     const call1 = client(first.base);
     const user = {
@@ -554,27 +579,34 @@ describe('STATE_FILE persistence', () => {
     }
   });
 
-  test('without a state file nothing is shared between instances', async () => {
-    const one = await start();
-    const two = await start();
+  await t.test(
+    'without a state file nothing is shared between instances',
+    async () => {
+      const one = await start();
+      const two = await start();
 
-    try {
-      await client(one.base)('/users', {
-        method: 'POST',
-        body: {
-          user: { username: 'solo', email: 'solo@example.com', password: 'pw' },
-        },
-      });
+      try {
+        await client(one.base)('/users', {
+          method: 'POST',
+          body: {
+            user: {
+              username: 'solo',
+              email: 'solo@example.com',
+              password: 'pw',
+            },
+          },
+        });
 
-      const res = await client(two.base)('/users/login', {
-        method: 'POST',
-        body: { user: { email: 'solo@example.com', password: 'pw' } },
-      });
+        const res = await client(two.base)('/users/login', {
+          method: 'POST',
+          body: { user: { email: 'solo@example.com', password: 'pw' } },
+        });
 
-      assert.equal(res.status, 422);
-    } finally {
-      await stop(one.server);
-      await stop(two.server);
-    }
-  });
+        assert.equal(res.status, 422);
+      } finally {
+        await stop(one.server);
+        await stop(two.server);
+      }
+    },
+  );
 });

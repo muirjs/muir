@@ -7,13 +7,14 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHmac, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-const AVATAR =
+const defaultAvatar =
   'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 8 8%22%3E%3Crect width=%228%22 height=%228%22 fill=%22%23ccc%22/%3E%3C/svg%3E';
-const COOKIE = 'jwt';
+const cookieName = 'jwt';
 // The double ships seeded users with known passwords and has no rate limits, so it listens on
 // loopback only.
-const HOST = 'localhost';
+const listenHost = 'localhost';
 
 type Errors = Record<string, string[]>;
 
@@ -228,7 +229,7 @@ function saveDb(file: string, db: Db) {
   renameSync(tmp, file);
 }
 
-const LOOPBACK_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+const loopbackHost = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
 // Only pages served from this machine get CORS access with credentials.
 function loopbackOrigin(origin: string | undefined): string | undefined {
@@ -239,7 +240,7 @@ function loopbackOrigin(origin: string | undefined): string | undefined {
   try {
     const url = new URL(origin);
 
-    return url.protocol === 'http:' && LOOPBACK_HOST.test(url.host)
+    return url.protocol === 'http:' && loopbackHost.test(url.host)
       ? origin
       : undefined;
   } catch {
@@ -247,7 +248,8 @@ function loopbackOrigin(origin: string | undefined): string | undefined {
   }
 }
 
-function slugify(title: string) {
+// A request body is unchecked, so a title may be no string.
+function slugify(title: unknown) {
   return (
     String(title)
       .toLowerCase()
@@ -292,7 +294,7 @@ function tokenFrom(req: IncomingMessage) {
     return header[1];
   }
 
-  const cookie = new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(
+  const cookie = new RegExp(`(?:^|;\\s*)${cookieName}=([^;]+)`).exec(
     req.headers.cookie ?? '',
   );
 
@@ -300,7 +302,7 @@ function tokenFrom(req: IncomingMessage) {
 }
 
 const cookieHeader = (value: string, maxAge: number) => ({
-  'Set-Cookie': `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`,
+  'Set-Cookie': `${cookieName}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`,
 });
 
 export function createApiServer({
@@ -318,12 +320,12 @@ export function createApiServer({
     token,
     username: u.username,
     bio: u.bio,
-    image: u.image || AVATAR,
+    image: u.image || defaultAvatar,
   });
   const profileView = (u: User, me?: User) => ({
     username: u.username,
     bio: u.bio,
-    image: u.image || AVATAR,
+    image: u.image || defaultAvatar,
     following: !!me && me.following.has(u.id),
   });
   const articleView = (a: Article, me?: User) => ({
@@ -413,14 +415,22 @@ export function createApiServer({
   const setFavorite = (slug: string, me: User, on: boolean): Result => {
     const article = findArticle(slug);
 
-    on ? article.favoritedBy.add(me.id) : article.favoritedBy.delete(me.id);
+    if (on) {
+      article.favoritedBy.add(me.id);
+    } else {
+      article.favoritedBy.delete(me.id);
+    }
 
     return [200, { article: articleView(article, me) }];
   };
   const setFollow = (username: string, me: User, on: boolean): Result => {
     const target = findUser(username);
 
-    on ? me.following.add(target.id) : me.following.delete(target.id);
+    if (on) {
+      me.following.add(target.id);
+    } else {
+      me.following.delete(target.id);
+    }
 
     return [200, { profile: profileView(target, me) }];
   };
@@ -856,13 +866,18 @@ export function createApiServer({
     }
   };
 
-  return createServer(async (req, res) => {
+  const handle = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+  ): Promise<void> => {
     try {
       // A remote page that rebinds its own host name to 127.0.0.1 still sends that name.
-      if (!LOOPBACK_HOST.test(req.headers.host ?? '')) {
-        return respond(req, res, 403, {
+      if (!loopbackHost.test(req.headers.host ?? '')) {
+        respond(req, res, 403, {
           errors: { host: ['is not loopback'] },
         });
+
+        return;
       }
 
       // CORS only hides responses; a simple cross-site POST would still register users and rewrite state.
@@ -870,13 +885,17 @@ export function createApiServer({
         req.headers.origin !== undefined &&
         !loopbackOrigin(req.headers.origin)
       ) {
-        return respond(req, res, 403, {
+        respond(req, res, 403, {
           errors: { origin: ['is not loopback'] },
         });
+
+        return;
       }
 
       if (req.method === 'OPTIONS') {
-        return respond(req, res, 204);
+        respond(req, res, 204);
+
+        return;
       }
 
       const url = new URL(req.url ?? '/', 'http://localhost');
@@ -934,6 +953,10 @@ export function createApiServer({
         respond(req, res, 500, { errors: { server: ['internal error'] } });
       }
     }
+  };
+
+  return createServer((req, res) => {
+    void handle(req, res);
   });
 }
 
@@ -963,10 +986,12 @@ function decodeParam(value: string): string {
   }
 }
 
-if (import.meta.main) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env['PORT'] ?? 3100);
 
-  createApiServer().listen(port, HOST, () => {
-    console.log(`RealWorld API double listening on http://${HOST}:${port}/api`);
+  createApiServer().listen(port, listenHost, () => {
+    console.log(
+      `RealWorld API double listening on http://${listenHost}:${port}/api`,
+    );
   });
 }

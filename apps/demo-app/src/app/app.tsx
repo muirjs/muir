@@ -18,12 +18,13 @@ function Cart() {
   const [lines, setLines] = useState(initialLines);
   const [code, setCode] = useState('');
 
-  const setQuantity = (name: string, quantity: number) =>
+  const setQuantity = (name: string, quantity: number) => {
     setLines((current) =>
       current.map((line) =>
         line.name === name ? { ...line, quantity } : line,
       ),
     );
+  };
 
   return (
     <main>
@@ -37,9 +38,9 @@ function Cart() {
                 type="number"
                 aria-label={`${line.name} quantity`}
                 value={line.quantity}
-                onChange={(event) =>
-                  setQuantity(line.name, Number(event.target.value))
-                }
+                onChange={(event) => {
+                  setQuantity(line.name, Number(event.target.value));
+                }}
               />
             </label>
             <output aria-label={`${line.name} total`}>
@@ -50,7 +51,12 @@ function Cart() {
       </ul>
       <label>
         Discount code
-        <input value={code} onChange={(event) => setCode(event.target.value)} />
+        <input
+          value={code}
+          onChange={(event) => {
+            setCode(event.target.value);
+          }}
+        />
       </label>
       <dl>
         <dt>Subtotal</dt>

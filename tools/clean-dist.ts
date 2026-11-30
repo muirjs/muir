@@ -10,6 +10,6 @@ export function muirCleanDist(packagesDir: string): void {
   }
 }
 
-if (import.meta.main) {
+if (process.argv[1] === import.meta.filename) {
   muirCleanDist(join(import.meta.dirname, '..', 'packages'));
 }

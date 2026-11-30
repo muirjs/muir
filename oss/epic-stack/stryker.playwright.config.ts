@@ -1,5 +1,6 @@
-import { muirProteusReactMutators } from '@muirjs/proteus-react';
 import type { PartialStrykerOptions } from '@stryker-mutator/api/core';
+
+const { muirProteusReactMutators } = await import('@muirjs/proteus-react');
 
 await muirProteusReactMutators();
 

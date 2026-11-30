@@ -69,22 +69,36 @@ function sources(file: string): string {
   return `source of ${file.slice(root.length + 1).replaceAll('\\', '/')}`;
 }
 
+function mutantsOf(entry: unknown): readonly unknown[] {
+  if (
+    typeof entry !== 'object' ||
+    entry === null ||
+    !('mutants' in entry) ||
+    !Array.isArray(entry.mutants)
+  ) {
+    throw new TypeError('A file of the report has no mutants array');
+  }
+
+  return entry.mutants;
+}
+
 function mutantCount(file: string): number {
   const report: unknown = JSON.parse(readFileSync(file, 'utf8'));
 
-  assert.ok(typeof report === 'object' && report !== null && 'files' in report);
-  assert.ok(typeof report.files === 'object' && report.files !== null);
+  if (
+    typeof report !== 'object' ||
+    report === null ||
+    !('files' in report) ||
+    typeof report.files !== 'object' ||
+    report.files === null
+  ) {
+    throw new TypeError(`${file} has no files object`);
+  }
 
-  return Object.values(report.files).reduce<number>((count, entry: unknown) => {
-    assert.ok(
-      typeof entry === 'object' &&
-        entry !== null &&
-        'mutants' in entry &&
-        Array.isArray(entry.mutants),
-    );
-
-    return count + entry.mutants.length;
-  }, 0);
+  return Object.values(report.files).reduce<number>(
+    (count, entry: unknown) => count + mutantsOf(entry).length,
+    0,
+  );
 }
 
 describe('checkpointReport', () => {

@@ -51,7 +51,9 @@ const runner = await muirSirynPlaywrightLoadPlaywright(
 
 let t0 = performance.now();
 const ms = () => Math.round(performance.now() - t0);
-const onError = (error: TestError) => console.error(error.message);
+const onError = (error: TestError) => {
+  console.error(error.message);
+};
 await runner.runGlobalSetup([{ onError }]);
 console.log(`globalSetup (webServer) ${ms()} ms`);
 
@@ -77,7 +79,7 @@ try {
     };
     const { status } = await runner.runTests(reporter, params);
     console.log(
-      `run ${i}: ${status} load ${marks.loaded} ms, first test begins ${marks.firstTest} ms, last test ends ${marks.lastTestEnd} ms, done ${ms()} ms`,
+      `run ${i}: ${status} load ${String(marks.loaded)} ms, first test begins ${String(marks.firstTest)} ms, last test ends ${String(marks.lastTestEnd)} ms, done ${ms()} ms`,
     );
   }
 } finally {

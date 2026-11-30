@@ -41,10 +41,16 @@ Object.assign(window, {
     props?: Record<string, unknown>;
   }) {
     const Story = await resolveStory(story);
-    const target = (root ??= createRoot(
-      document.getElementById('root') as HTMLElement,
-    ));
-    flushSync(() => target.render(<Story {...props} />));
+    const container = document.getElementById('root');
+
+    if (!(container instanceof HTMLElement)) {
+      throw new Error('The gallery page has no #root element');
+    }
+
+    const target = (root ??= createRoot(container));
+    flushSync(() => {
+      target.render(<Story {...props} />);
+    });
   },
   unmount() {
     root?.unmount();

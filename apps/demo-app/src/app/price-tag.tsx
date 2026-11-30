@@ -1,8 +1,8 @@
 import { formatPrice } from './cart';
 
 export interface PriceTagProps {
-  cents: number;
-  compareAtCents?: number;
+  readonly cents: number;
+  readonly compareAtCents?: number;
 }
 
 export function percentOff(cents: number, compareAtCents: number): number {
