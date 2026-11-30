@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
 
 import type { MutantResult } from '@stryker-mutator/api/core';
+import { PluginKind } from '@stryker-mutator/api/plugin';
 import {
   DryRunStatus,
   TestStatus,
@@ -24,6 +25,7 @@ import {
   checkpointReport,
   CheckpointReporter,
   originalSource,
+  strykerPlugins,
 } from './stryker-checkpoint.ts';
 
 const options = { inPlace: false, tempDirName: '.stryker-tmp' };
@@ -154,16 +156,52 @@ describe('checkpointReport', () => {
     });
   });
 
-  it('marks a TypeScript or TSX file as typescript', () => {
+  it('marks each TypeScript extension as typescript and any other file as javascript', () => {
+    const files = ['a.ts', 'a.tsx', 'a.mts', 'a.cts', 'a.mjs'];
     const report = checkpointReport(
-      [mutant('src/a.ts', '1'), mutant('src/b.tsx', '2')],
+      files.map((file, index) => mutant(file, String(index))),
       [],
       root,
       sources,
     );
 
-    assert.equal(report.files['src/a.ts']?.language, 'typescript');
-    assert.equal(report.files['src/b.tsx']?.language, 'typescript');
+    assert.deepEqual(
+      files.map((file) => report.files[file]?.language),
+      ['typescript', 'typescript', 'typescript', 'typescript', 'javascript'],
+    );
+  });
+
+  it("is a report of schema version 1.0 with Stryker's default thresholds, which Stryker reads", () => {
+    const { schemaVersion, thresholds } = checkpointReport(
+      [],
+      [],
+      root,
+      sources,
+    );
+
+    assert.deepEqual(
+      { schemaVersion, thresholds },
+      { schemaVersion: '1.0', thresholds: { high: 80, low: 60 } },
+    );
+  });
+});
+
+describe('strykerPlugins', () => {
+  it('declares the reporter under the name muir-checkpoint, which --reporters names', () => {
+    assert.deepEqual(
+      strykerPlugins.map(({ kind, name, injectableClass }) => ({
+        kind,
+        name,
+        injectableClass,
+      })),
+      [
+        {
+          kind: PluginKind.Reporter,
+          name: 'muir-checkpoint',
+          injectableClass: CheckpointReporter,
+        },
+      ],
+    );
   });
 });
 

@@ -27,7 +27,13 @@
   "targets": {
     "test": {
       "command": "node --test \"e2e/test/unit/*.test.ts\"",
-      "options": { "cwd": "{workspaceRoot}" }
+      "options": { "cwd": "{workspaceRoot}" },
+      "inputs": [
+        "default",
+        "^production",
+        "nodeVersion",
+        "{workspaceRoot}/tools/stryker-checkpoint.ts"
+      ]
     },
     "oss": {
       "command": "node e2e/src/oss/main.ts",

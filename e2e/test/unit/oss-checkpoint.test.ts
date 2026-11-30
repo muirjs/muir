@@ -10,186 +10,46 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
-
-import type { MutantResult } from '@stryker-mutator/api/core';
-import { PluginKind } from '@stryker-mutator/api/plugin';
-import {
-  DryRunStatus,
-  TestStatus,
-  type TestResult,
-} from '@stryker-mutator/api/test-runner';
+import { pathToFileURL } from 'node:url';
 
 import {
   muirCheckpointArgs,
   muirCheckpointKey,
   type MuirCheckpointKeyInputs,
   muirCheckpointMutants,
-  muirCheckpointReport,
-  MuirCheckpointReporter,
+  muirCheckpointReporterFile,
   muirCheckpointReporterName,
   muirEndCheckpoint,
   muirInstalledVersions,
   muirStartCheckpoint,
-  strykerPlugins,
 } from '../../src/oss/checkpoint.ts';
+import { muirIsRecord } from '../../src/report.ts';
 
-const root = join(tmpdir(), 'project');
+/** A mutation report with one killed mutant per id, in the file each id names. */
+function report(mutants: readonly (readonly [string, string])[]): string {
+  const files: Record<string, { mutants: object[] }> = {};
 
-function mutant(
-  file: string,
-  id: string,
-  overrides: Partial<MutantResult> = {},
-): MutantResult {
-  return {
-    id,
-    fileName: join(root, file),
-    mutatorName: 'BooleanLiteral',
-    replacement: 'false',
-    location: { start: { line: 2, column: 5 }, end: { line: 2, column: 9 } },
-    status: 'Killed',
-    killedBy: ['t1'],
-    coveredBy: ['t1'],
-    ...overrides,
-  };
-}
-
-function testResult(id: string, fileName: string | undefined): TestResult {
-  return {
-    id,
-    name: `test ${id}`,
-    timeSpentMs: 1,
-    status: TestStatus.Success,
-    ...(fileName === undefined
-      ? {}
-      : {
-          fileName: join(root, fileName),
-          startPosition: { line: 3, column: 0 },
-        }),
-  };
-}
-
-function sources(file: string): string {
-  return `source of ${file.slice(root.length + 1).replaceAll('\\', '/')}`;
-}
-
-describe('muirCheckpointReport', () => {
-  it('groups the tested mutants by their file relative to the root, with its source and no fileName', () => {
-    const report = muirCheckpointReport(
-      [
-        mutant('lib/a.js', '1'),
-        mutant('index.js', '2'),
-        mutant('lib/a.js', '3', { status: 'Survived' }),
-      ],
-      [],
-      root,
-      sources,
-    );
-
-    const { 'lib/a.js': lib, 'index.js': index } = report.files;
-
-    assert.ok(lib);
-    assert.deepEqual(Object.keys(report.files), ['lib/a.js', 'index.js']);
-    assert.equal(lib.source, 'source of lib/a.js');
-    assert.equal(lib.language, 'javascript');
-    assert.deepEqual(
-      lib.mutants.map(({ id, status }) => `${id} ${status}`),
-      ['1 Killed', '3 Survived'],
-    );
-    assert.equal('fileName' in (index?.mutants[0] ?? {}), false);
-  });
-
-  it("lists the dry run's tests by file with 1-based start positions, and tests without a file under ''", () => {
-    const report = muirCheckpointReport(
-      [],
-      [testResult('t1', 'test/a.test.js'), testResult('t2', undefined)],
-      root,
-      sources,
-    );
-
-    assert.deepEqual(report.testFiles, {
-      'test/a.test.js': {
-        source: 'source of test/a.test.js',
-        tests: [
-          {
-            id: 't1',
-            name: 'test t1',
-            location: { start: { line: 4, column: 1 } },
-          },
-        ],
-      },
-      '': { tests: [{ id: 't2', name: 'test t2' }] },
+  mutants.forEach(([file, id]) => {
+    (files[file] ??= { mutants: [] }).mutants.push({
+      id,
+      mutatorName: 'BooleanLiteral',
+      replacement: 'false',
+      location: { start: { line: 2, column: 5 }, end: { line: 2, column: 9 } },
+      status: 'Killed',
     });
   });
 
-  it("leaves out a test file's source it cannot read, and gives a mutated file it cannot read an empty one, as Stryker does", () => {
-    const report = muirCheckpointReport(
-      [mutant('index.js', '1')],
-      [testResult('t1', 'test/a.test.js')],
-      root,
-      () => undefined,
-    );
-
-    assert.equal(report.files['index.js']?.source, '');
-    assert.deepEqual(report.testFiles?.['test/a.test.js'], {
-      tests: [
-        {
-          id: 't1',
-          name: 'test t1',
-          location: { start: { line: 4, column: 1 } },
-        },
-      ],
-    });
+  return JSON.stringify({
+    schemaVersion: '1.0',
+    thresholds: { high: 80, low: 60 },
+    files: Object.fromEntries(
+      Object.entries(files).map(([file, entry]) => [
+        file,
+        { language: 'javascript', source: '', ...entry },
+      ]),
+    ),
   });
-
-  it('marks each TypeScript extension as typescript and any other file as javascript', () => {
-    const files = ['a.ts', 'a.tsx', 'a.mts', 'a.cts', 'a.mjs'];
-    const report = muirCheckpointReport(
-      files.map((file, index) => mutant(file, String(index))),
-      [],
-      root,
-      sources,
-    );
-
-    assert.deepEqual(
-      files.map((file) => report.files[file]?.language),
-      ['typescript', 'typescript', 'typescript', 'typescript', 'javascript'],
-    );
-  });
-
-  it("is a report of schema version 1.0 with Stryker's default thresholds, which Stryker reads", () => {
-    const { schemaVersion, thresholds } = muirCheckpointReport(
-      [],
-      [],
-      root,
-      sources,
-    );
-
-    assert.deepEqual(
-      { schemaVersion, thresholds },
-      { schemaVersion: '1.0', thresholds: { high: 80, low: 60 } },
-    );
-  });
-});
-
-describe('strykerPlugins', () => {
-  it('declares the reporter under the name muir-checkpoint, which the driver passes in --reporters', () => {
-    assert.deepEqual(
-      strykerPlugins.map(({ kind, name, injectableClass }) => ({
-        kind,
-        name,
-        injectableClass,
-      })),
-      [
-        {
-          kind: PluginKind.Reporter,
-          name: 'muir-checkpoint',
-          injectableClass: MuirCheckpointReporter,
-        },
-      ],
-    );
-    assert.equal(muirCheckpointReporterName, 'muir-checkpoint');
-  });
-});
+}
 
 function setup(t: TestContext): string {
   const dir = mkdtempSync(join(tmpdir(), 'muir-oss-checkpoint-'));
@@ -201,99 +61,11 @@ function setup(t: TestContext): string {
   return dir;
 }
 
-function dryRun(reporter: MuirCheckpointReporter): void {
-  reporter.onDryRunCompleted({
-    result: {
-      status: DryRunStatus.Complete,
-      tests: [testResult('t1', 'test/a.test.js')],
-    },
-    timing: { net: 0, overhead: 0 },
-    capabilities: { reloadEnvironment: true },
-  });
-}
-
-describe('MuirCheckpointReporter', () => {
-  it("writes the tested mutants to Stryker's incrementalFile once the interval has passed since its last write", (t) => {
-    const file = join(setup(t), 'muir.checkpoint.json');
-    let now = 0;
-    const reporter = new MuirCheckpointReporter(
-      { incrementalFile: file },
-      { cwd: root, now: () => now, readSource: sources },
-      5_000,
-    );
-
-    dryRun(reporter);
-    reporter.onMutantTested(mutant('index.js', '1'));
-    assert.throws(() => readFileSync(file), { code: 'ENOENT' });
-
-    now = 5_000;
-    reporter.onMutantTested(mutant('index.js', '2'));
-    assert.equal(muirCheckpointMutants(file), 2);
-
-    now = 9_999;
-    reporter.onMutantTested(mutant('index.js', '3'));
-    assert.equal(muirCheckpointMutants(file), 2);
-
-    now = 10_000;
-    reporter.onMutantTested(mutant('index.js', '4'));
-    assert.equal(muirCheckpointMutants(file), 4);
-    assert.match(readFileSync(file, 'utf8'), /"test\/a\.test\.js"/);
-  });
-
-  it('replaces the file whole through a temporary file beside it, which it leaves no trace of', (t) => {
-    const dir = setup(t);
-    const file = join(dir, 'muir.checkpoint.json');
-
-    writeFileSync(file, 'earlier');
-    const reporter = new MuirCheckpointReporter(
-      { incrementalFile: file },
-      { cwd: root, now: () => 0, readSource: sources },
-      0,
-    );
-
-    reporter.onMutantTested(mutant('index.js', '1'));
-
-    assert.equal(muirCheckpointMutants(file), 1);
-    assert.deepEqual(readdirSync(dir), ['muir.checkpoint.json']);
-  });
-
-  it("by default reads each mutated file's source from disk, and writes an empty one for a file it cannot read", (t) => {
-    const dir = setup(t);
-    const file = join(dir, 'muir.checkpoint.json');
-    const source = join(dir, 'index.js');
-
-    writeFileSync(source, 'export const a = 1;\n');
-    const reporter = new MuirCheckpointReporter(
-      { incrementalFile: file },
-      undefined,
-      0,
-    );
-
-    reporter.onMutantTested(mutant('index.js', '1', { fileName: source }));
-    reporter.onMutantTested(
-      mutant('index.js', '2', { fileName: join(dir, 'gone.js') }),
-    );
-
-    const written = readFileSync(file, 'utf8');
-
-    assert.match(
-      written,
-      /\/index\.js":\{"language":"javascript","source":"export const a = 1;\\n"/,
-    );
-    assert.match(written, /\/gone\.js":\{"language":"javascript","source":""/);
-  });
-});
-
 describe('muirStartCheckpoint', () => {
   function checkpoint(dir: string): string {
     const file = join(dir, 'muir.checkpoint.json');
 
-    writeFileSync(
-      file,
-      JSON.stringify(
-        muirCheckpointReport([mutant('a.js', '1')], [], root, sources),
-      ),
-    );
+    writeFileSync(file, report([['a.js', '1']]));
 
     return file;
   }
@@ -374,20 +146,31 @@ describe('muirEndCheckpoint', () => {
 });
 
 describe('muirCheckpointArgs', () => {
-  it("has Stryker read and write the checkpoint as its incremental file, and load this module's reporter", () => {
-    const [incremental, fileFlag, file, pluginsFlag, plugin] =
-      muirCheckpointArgs('out/muir.checkpoint.json');
+  it("has Stryker read and write the checkpoint as its incremental file, and load the workspace's reporter", () => {
+    assert.deepEqual(muirCheckpointArgs('out/muir.checkpoint.json'), [
+      '--incremental',
+      '--incrementalFile',
+      'out/muir.checkpoint.json',
+      '--appendPlugins',
+      muirCheckpointReporterFile,
+    ]);
+  });
 
-    assert.deepEqual(
-      [incremental, fileFlag, file, pluginsFlag],
-      [
-        '--incremental',
-        '--incrementalFile',
-        'out/muir.checkpoint.json',
-        '--appendPlugins',
-      ],
+  it('loads a file that declares a reporter under the name the driver passes in --reporters', async () => {
+    const reporterModule: unknown = await import(
+      pathToFileURL(muirCheckpointReporterFile).href
     );
-    assert.match(plugin ?? '', /checkpoint\.ts$/);
+
+    assert.ok(muirIsRecord(reporterModule));
+    const plugins = reporterModule['strykerPlugins'];
+
+    assert.ok(Array.isArray(plugins));
+    assert.deepEqual(
+      plugins.map((plugin: unknown) =>
+        muirIsRecord(plugin) ? plugin['name'] : undefined,
+      ),
+      [muirCheckpointReporterName],
+    );
   });
 });
 
@@ -397,14 +180,10 @@ describe('muirCheckpointMutants', () => {
 
     writeFileSync(
       file,
-      JSON.stringify(
-        muirCheckpointReport(
-          [mutant('a.js', '1'), mutant('b.js', '2')],
-          [],
-          root,
-          sources,
-        ),
-      ),
+      report([
+        ['a.js', '1'],
+        ['b.js', '2'],
+      ]),
     );
     assert.equal(muirCheckpointMutants(file), 2);
   });
