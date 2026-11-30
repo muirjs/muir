@@ -101,7 +101,9 @@ describe('plugin declaration', () => {
       {},
       {
         muirSirynNodeTest: {
-          testFiles: ['**/?(*.)+(spec|test).[jt]s?(x)'],
+          testFiles: [
+            '**/{test,test/**/*,test-*,*[._-]test}.{js,mjs,cjs,ts,mts,cts}',
+          ],
           nodeArgs: [],
         },
       },
@@ -110,7 +112,9 @@ describe('plugin declaration', () => {
       { muirSirynNodeTest: { maxMemoryMB: 1500 } },
       {
         muirSirynNodeTest: {
-          testFiles: ['**/?(*.)+(spec|test).[jt]s?(x)'],
+          testFiles: [
+            '**/{test,test/**/*,test-*,*[._-]test}.{js,mjs,cjs,ts,mts,cts}',
+          ],
           nodeArgs: [],
           maxMemoryMB: 1500,
         },

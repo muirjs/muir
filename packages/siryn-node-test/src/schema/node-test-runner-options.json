@@ -11,10 +11,12 @@
       "default": {},
       "properties": {
         "testFiles": {
-          "description": "Glob patterns for the test files, relative to the working directory. node_modules is never searched. Defaults to Nx's test-file convention: every .spec or .test file ending in .js, .jsx, .ts or .tsx.",
+          "description": "Glob patterns for the test files, relative to the working directory. node_modules is never searched. Defaults to the files node --test runs: test.js, files under a test folder, test-*.js, and *.test.js, *-test.js or *_test.js, each ending in .js, .mjs, .cjs, .ts, .mts or .cts.",
           "type": "array",
           "items": { "type": "string" },
-          "default": ["**/?(*.)+(spec|test).[jt]s?(x)"]
+          "default": [
+            "**/{test,test/**/*,test-*,*[._-]test}.{js,mjs,cjs,ts,mts,cts}"
+          ]
         },
         "nodeArgs": {
           "description": "Arguments for node ahead of the test file, such as --enable-source-maps. Options that add a node:test reporter or its destination are left out, as the runner uses its own reporter. Defaults to none. A test file whose tests leave something open, such as a listening server, ends once its tests and root after hooks have finished: at once if a test failed, else 30 seconds later, as a timeout in a mutant run and an error in the dry run. Close what the tests open in an after hook, or pass --test-force-exit here, as NODE_OPTIONS does not allow it; under it node:test loses errors raised after the tests and root after hooks end.",

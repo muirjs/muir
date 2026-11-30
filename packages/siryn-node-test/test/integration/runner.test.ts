@@ -545,14 +545,19 @@ describe('MuirSirynNodeTestTestRunner', () => {
   );
 
   muirTestFor([{}, { muirSirynNodeTest: {} }])(
-    "runs the .spec and .test files that Nx's convention names, outside node_modules, by default, with the options %j",
+    'runs the files that node --test runs by default, outside node_modules, with the options %j',
     async (options, t) => {
       const dir = project(t, {
         'a.test.ts': passing,
-        [join('sub', 'b.spec.js')]: passing,
-        [join('node_modules', 'pkg', 'c.test.ts')]: failing,
-        'd.test.mjs': failing,
-        'e.ts': failing,
+        'b-test.mjs': passing,
+        'c_test.js': passing,
+        'test-d.mts': passing,
+        'test.ts': passing,
+        [join('test', 'e.ts')]: passing,
+        [join('sub', 'test', 'f.js')]: passing,
+        'g.spec.ts': failing,
+        [join('node_modules', 'pkg', 'h.test.ts')]: failing,
+        'i.ts': failing,
       });
       const runner = await initRunner(undefined, options.muirSirynNodeTest);
       t.after(() => runner.dispose());
@@ -561,10 +566,18 @@ describe('MuirSirynNodeTestTestRunner', () => {
         await settle(runner.dryRun({ ...dryRun, disableBail: true })),
       );
 
-      assert.deepEqual(summary(tests), [
-        passed(`${join(dir, 'a.test.ts')} > passes`),
-        passed(`${join(dir, 'sub', 'b.spec.js')} > passes`),
-      ]);
+      assert.deepEqual(
+        summary(tests),
+        [
+          'a.test.ts',
+          'b-test.mjs',
+          'c_test.js',
+          join('sub', 'test', 'f.js'),
+          'test-d.mts',
+          'test.ts',
+          join('test', 'e.ts'),
+        ].map((file) => passed(`${join(dir, file)} > passes`)),
+      );
     },
   );
 

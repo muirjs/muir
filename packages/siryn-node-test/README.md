@@ -82,11 +82,28 @@ Stryker's `thresholds.break` defaults to none, so a run passes at any score, and
 then set `break` to the measured score, rounded down, and raise it as the score rises. The `80` above stands for that
 score.
 
-By default, the runner runs the test files that Nx's convention names: every `.spec` or `.test` file that ends in
-`.js`, `.jsx`, `.ts` or `.tsx`, such as `app.spec.ts` or `app.test.js`, outside `node_modules`. The default also
-matches files named only `spec` or `test`, such as `test.js` or a Karma `src/test.ts`, and built test files, such as
-`dist/app.spec.js`. Set `testFiles` when such files sit in the working directory, or the runner runs them as test
-files. Set it as well for other names, such as `.test.mjs` files.
+By default, the runner runs the files that `node --test` runs: `test.js`, every file under a `test` folder,
+`test-*.js`, and `*.test.js`, `*-test.js` or `*_test.js`, each ending in `.js`, `.mjs`, `.cjs`, `.ts`, `.mts` or
+`.cts`, outside `node_modules`. The default pattern is
+`**/{test,test/**/*,test-*,*[._-]test}.{js,mjs,cjs,ts,mts,cts}`. It does not match `.spec` files, so set `testFiles`
+for those. Set it too when built test files, such as `dist/test/app.test.js`, sit in the working directory, or the
+runner runs them as test files.
+
+In an Nx workspace, give each project its own configuration, run Stryker from the workspace root, and set
+`testFiles` to the project's tests, relative to the root, as this repository does:
+
+```js
+export default {
+  mutate: ['packages/my-lib/src/**/*.ts'],
+  appendPlugins: ['@muirjs/siryn-node-test'],
+  testRunner: 'muir-siryn-node-test',
+  muirSirynNodeTest: { testFiles: ['packages/my-lib/test/**/*.test.ts'] },
+  thresholds: { break: 80 },
+};
+```
+
+A project that Nx generated keeps its tests beside the source as `.spec.ts` files: use
+`['packages/my-lib/src/**/*.spec.ts']` there.
 
 Stryker has a `testFiles` option of its own, `--testFiles` on the command line, apart from
 `muirSirynNodeTest.testFiles`. The runner looks for the files that either option matches. When Stryker's `testFiles`
@@ -132,12 +149,12 @@ Stryker runs `buildCommand` in its sandbox after it places the mutants in the co
 
 All options sit under `muirSirynNodeTest`.
 
-| Option                   | Type       | Default                               | Description                                                                                                                                                                                                                                                                                                                                            |
-| ------------------------ | ---------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `testFiles`              | `string[]` | `['**/?(*.)+(spec\|test).[jt]s?(x)']` | Glob patterns for the test files, relative to the working directory. `node_modules` is never searched. The default is Nx's test-file convention.                                                                                                                                                                                                       |
-| `nodeArgs`               | `string[]` | `[]`                                  | Arguments for `node` ahead of the test file, such as `--enable-source-maps` or `--test-only`. The runner leaves out options that add a `node:test` reporter or its destination, and warns about them in the dry run, because it uses its own reporter. Without `--test-only`, `only` tests and suites run with all the others, as under `node --test`. |
-| `maxMemoryMB`            | `number`   | from the dry run                      | The memory in MB that each process of a mutant run may hold before the runner ends it and reports the mutant as timed out. The default is the most memory that a process of the test file held in the dry run, times 1.5, plus 1024.                                                                                                                   |
-| `experimentalWorkerCopy` | `boolean`  | `false`                               | Experimental. Each worker copies the sandbox once as it starts and runs its test files in that copy, so tests that write fixed paths inside the project no longer race other workers. See [Give each worker its own copy](#give-each-worker-its-own-copy-experimental).                                                                                |
+| Option                   | Type       | Default                      | Description                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------ | ---------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `testFiles`              | `string[]` | the files `node --test` runs | Glob patterns for the test files, relative to the working directory. `node_modules` is never searched. The default is `node --test`'s own pattern, as above.                                                                                                                                                                                           |
+| `nodeArgs`               | `string[]` | `[]`                         | Arguments for `node` ahead of the test file, such as `--enable-source-maps` or `--test-only`. The runner leaves out options that add a `node:test` reporter or its destination, and warns about them in the dry run, because it uses its own reporter. Without `--test-only`, `only` tests and suites run with all the others, as under `node --test`. |
+| `maxMemoryMB`            | `number`   | from the dry run             | The memory in MB that each process of a mutant run may hold before the runner ends it and reports the mutant as timed out. The default is the most memory that a process of the test file held in the dry run, times 1.5, plus 1024.                                                                                                                   |
+| `experimentalWorkerCopy` | `boolean`  | `false`                      | Experimental. Each worker copies the sandbox once as it starts and runs its test files in that copy, so tests that write fixed paths inside the project no longer race other workers. See [Give each worker its own copy](#give-each-worker-its-own-copy-experimental).                                                                                |
 
 `nodeArgs` reach the process of each test file. Stryker's own `testRunnerNodeArgs` reach Stryker's worker process,
 which runs the runner but not the tests. To debug a test file, set `muirSirynNodeTest.testFiles` to that file, run
