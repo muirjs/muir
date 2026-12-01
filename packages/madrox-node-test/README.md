@@ -130,10 +130,13 @@ Await it: code after an un-awaited table runs before the cases. A subtest table 
 
 ### Outcomes that come from `node:test`
 
-The tests run on `node:test`, which decides two outcomes that a Vitest user may not expect:
+The tests run on `node:test`, which decides three outcomes that a Vitest user may not expect:
 
 - A todo test that has a body runs it, and `node:test` ignores its outcome.
 - A `fails` test that times out fails. The timeout of `node:test` applies outside the body that `fails` inverts.
+- A reporter that prints where a test is, such as the TAP reporter's `location`, names this package's file, not the
+  line of your table. `node:test` takes a test's location from the code that registers it and offers no option to set
+  it. The error's stack still points at the failing line of your test.
 
 ### Types
 

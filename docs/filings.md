@@ -2288,3 +2288,31 @@ run completes.
 
 **Evidence.** The hub probe and both installs (one copy and two copies) of the Muir end-to-end Storybook run; the
 folders are not in the repository. Muir's side: `docs/adr/0014-pin-babel-so-the-instrumenter-shares-one-traverse.md`.
+
+## nodejs/node: let a library that registers tests for its caller set their location
+
+Status: draft, not filed (2026-12-01). Searched the repo's issues on 2026-12-01 (`gh search issues`; the control
+query "test runner" returned hits): "test runner location wrapper", "test runner loc option", "test_runner
+getCallerLocation" and, under the `test_runner` label, "test location" and "stack frame test location" found no
+request. Related, closed: [#53714](https://github.com/nodejs/node/issues/53714) "test.each" (closed 2024-09-23;
+maintainers preferred a userland `test.each`), [#51392](https://github.com/nodejs/node/issues/51392) "Test runner
+location output not source-mapped".
+
+**Versions.** Node.js 26.13.1.
+
+**What happens.** A test's location is the frame that calls `test`, `it` or `t.test`: each sets
+`loc: getCallerLocation()` as an override (`lib/internal/test_runner/harness.js:401-405`,
+`lib/internal/test_runner/test.js:384-388`), and `createSubtest` spreads the overrides after the caller's options
+(`test.js:1052`), so a `loc` in the options never applies. A userland table library, the kind #53714 pointed to,
+registers each case from its own code, so every case is reported at the library's line. Measured with
+`@muirjs/madrox-node-test`: the TAP reporter gives a failing table case
+`location: '.../madrox-node-test/src/register.ts:136:11'`, while a plain `it` in the same file gets the file's own
+line. The error's stack still reaches the caller's assertion.
+
+**Ask.** A documented way for such a library to pass the location of its caller: a `loc` test option that the
+override respects when given, or a way to name how many frames to skip.
+
+**Before filing.** Check whether a `loc` option was discussed in the PR that added `getCallerLocation` to the test
+runner, and whether IDE integrations already rely on the current behaviour.
+
+Muir's side: `packages/madrox-node-test/README.md`, "Outcomes that come from `node:test`".
