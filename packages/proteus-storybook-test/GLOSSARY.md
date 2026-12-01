@@ -87,41 +87,14 @@ cannot resolve does not count); the meta's `globals` when the file has a played 
 options of a played story's `.test()` calls, inline or a top-level constant the file leaves
 unchanged, unless a later spread in the options sets `globals` (again an unresolved spread or computed key does
 not count), and the same holds for the meta's `globals`. A story whose play is an unknown one (see Played story)
-counts as played, with or without a play the file reads under it. Every property of a site that is no default
-global gets a mutant, even where no test can kill it (ADR 0006), as in these known shapes: the globals of a story
-whose unknown play turns out to set no play, with none under it; a value equal to the value below it; a key of the
+counts as played, with or without a play the file reads under it. Every property of a site gets a mutant, even where
+no test can kill it (ADR 0006), as in these known shapes: the globals of a story whose unknown play turns out to set
+no play, with none under it; a value equal to the value below it, Storybook's or the project's initial value for
+that global included (the project's `initialGlobals` are not read); a key of the
 meta's `globals` that every played story's own `globals` or `.test()` options set; a site that a runtime assignment
 such as `S.globals = { ... }` replaces; on a story with no play, a key that the options of every `.test()` call on
-it set; a property that a later property of the same key in the same object overrides; and a default global that a
-getter or setter in the same object also defines or may define (a computed key).
+it set; and a property that a later property of the same key in the same object overrides.
 _Avoid_: globals target, story globals (the meta's are sites too)
-
-**Default global**:
-A property of a globals site whose value is Storybook 10.6.5's own initial value for that global: `viewport` as
-`'responsive'` or `'100pct-100pct'`, or as an object whose last `value` is such a value or `undefined`, with no spread
-or computed key after it, whatever else it holds, as the Vitest addon's `setViewport` reads only `value`;
-`backgrounds` with an `undefined` value and `grid: false`; `measureEnabled: false`; `outline: false`. It gets no
-mutant only when nothing in the file may set that key below it: no earlier property of the site, spread or computed
-key, and no `globals` of the meta or of the story's `.extend()` bases, which Storybook merges key by key, and for a
-`.test()` call's options none of the story itself, spread stories included; for the meta's `globals`, none of
-another meta in the file. A story or meta the file writes to (such as `meta.globals.outline = true`) may set any
-global, below its own site and every site that falls back to it. A default in a story, meta or `.test()` options
-constant that another top-level object or meta reads when the file loads (such as `outline:
-Primary.globals.outline`), or in a top-level object one of them spreads whole or through a member (`...lib.story`)
-that such an object reads, gets its mutant, as removing it changes what that object reads; a spread of the whole
-object at the top level (`{ ...Primary }`, `export default meta`) does not count. A story it spreads before its own
-`globals` sets nothing below them, as object spread replaces `globals` whole. A `viewport` is no default when a
-`parameters` object of any run of its site may set `viewport`: the meta's, the story's and its bases' for every
-story the site runs for, and those of each `.test()` call's options that run it, as Storybook merges them over each
-other and `setViewport` falls back to `parameters.viewport.defaultViewport` without a global value. `parameters` the
-file cannot read (options that are an imported object, or a spread or computed key that may set `parameters` in the
-options, the story or the meta, and those of a story or meta the file writes to) and an unmatched `.test()` call count
-as ones that may set `viewport`. The meta's
-`globals` below a site are read the same way, so a spread or computed key that may replace them may set any global.
-The table is fixed and lives in `@muirjs/moira-storybook`, which proves each default global (the Storybook context's
-Proven); a project's own `initialGlobals` and parameters in its preview are not read, so a default value that
-overrides them still gets no mutant.
-_Avoid_: initial global, preset global
 
 ### Waits
 

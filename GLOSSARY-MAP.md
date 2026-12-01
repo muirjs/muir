@@ -84,9 +84,7 @@
   belong in the Stryker configuration that sets that mode.
   - `MuirProteusStorybookTestStoryGlobals` and the Storybook mutators' `MuirProteusStorybookArgs` take the played
     stories and each story's layers from the same `@muirjs/moira-storybook` rule. Given the same path,
-    `MuirProteusStorybookTestStoryGlobals` takes its globals sites from `@muirjs/moira-storybook`, with a Proven for
-    each default global. `@muirjs/moira-storybook` holds the table of Storybook's initial globals that this Proven
-    rests on.
+    `MuirProteusStorybookTestStoryGlobals` takes its globals sites from `@muirjs/moira-storybook`.
   - `MuirProteusStorybookTestSpyStub` and `MuirProteusStorybookTestSpyStubOutcome` read definition-time stubs from the
     same `@muirjs/moira-storybook` reader as the stub ignorer, which reports their mutants at erased stubs as Ignored.
   - The `muir-banshee-storybook-vitest` reporter makes unchecked stubs of surviving `MuirProteusStorybookTestSpyStub`

@@ -147,9 +147,8 @@ measured on few repositories, or none, and its matching rules or its name can st
 | `MuirProteusStorybookTestSpyStubOutcome`    | Turns a `mockResolvedValue` stub into `mockRejectedValue(new Error('Stryker'))`, and a `mockRejectedValue` stub into `mockResolvedValue(undefined)`, keeping a `Once` form.                                                          | `fn().mockResolvedValue(note)` becomes `fn().mockRejectedValue(new Error('Stryker'))`.                                   |
 | `MuirProteusStorybookTestStoryGlobals`      | Removes one property of the `globals` of a story, of the meta or of a `.test()` call's options, for each story that runs a play or a `.test()` call.                                                                                 | `globals: { viewport: { value: 'mobile1' } }` becomes `globals: {}`.                                                     |
 
-`MuirProteusStorybookTestStoryGlobals` makes no mutant of a global set to Storybook 10.6.5's own initial value, such as
-`viewport: 'responsive'` or `outline: false`, when nothing in the file may set that global below it. It does not read
-the project's `initialGlobals`.
+`MuirProteusStorybookTestStoryGlobals` also places a mutant at a global set to Storybook's own initial value, such as
+`viewport: 'responsive'` or `outline: false`, as the project's `initialGlobals` can differ. It does not read them.
 
 `MuirProteusStorybookTestSpyStub` and `MuirProteusStorybookTestSpyStubOutcome` place mutants at definition-time stubs
 that the mock reset erases before the story renders. The `muir-shadowcat-storybook-vitest` ignorer of
@@ -172,7 +171,7 @@ the details.
 | `MuirProteusStorybookTestAssertionBefore`   | No repository yet has a site where it survives, so nothing shows what a survivor means.                                                                                                                                      | A measured run with survivors to triage.                                                      |
 | `MuirProteusStorybookTestSpyStub`           | A stub set at definition time makes a mutant that runs every story test, and that cost is unmeasured.                                                                                                                        | A run that measures the cost and the survivors.                                               |
 | `MuirProteusStorybookTestSpyStubOutcome`    | On a callback the component does not await, the mutant makes an unhandled rejection that fails the story whatever its checks say, and each such kill waits about a second.                                                   | A measured run: if most kills come from an unhandled rejection, it goes opt-in or is removed. |
-| `MuirProteusStorybookTestStoryGlobals`      | Measured on one repository: 30 mutants, 12 survivors, 5 of them pointing at a weak check. No second repository with sites has been found.                                                                                    | A second repository.                                                                          |
+| `MuirProteusStorybookTestStoryGlobals`      | Measured on one repository, before a global at Storybook's initial value got a mutant: 30 mutants, 12 survivors, 5 of them pointing at a weak check. No second repository with sites has been found.                         | A second repository.                                                                          |
 
 ## Why Stryker's built-in mutators are off
 
@@ -263,7 +262,7 @@ that any check could see, disable it with a reason. The `muir-banshee-storybook-
 ### MuirProteusStorybookTestStoryGlobals
 
 - A global whose value equals what the story gets without it survives, such as a meta global that every story sets
-  again, or a value equal to the project's own `initialGlobals`.
+  again, or a value equal to the project's own `initialGlobals` or to Storybook's initial value for that global.
 - A story or meta that the file changes at run time, such as `meta.globals.outline = true`, keeps the mutants of every
   global, since the file cannot show what the change sets.
 

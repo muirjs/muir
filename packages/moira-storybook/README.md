@@ -30,8 +30,8 @@ installing one of them installs this one. It has no Stryker peer dependency.
   played story's play is one the file cannot read.
 - `muirMoiraStorybookSitesOf`, with the types `MuirMoiraStorybookSite`, `MuirMoiraStorybookSiteRun`,
   `MuirMoiraStorybookKeyFrom`, `MuirMoiraStorybookProven` and `MuirMoiraStorybookProofReason`: the `args` or `globals`
-  objects that played stories run with. Each comes with a `Proven` for every property whose removal the file proves
-  changes nothing, and with each run's `keyFrom`. The `keyFrom` says whether the run takes a key from the site, from
+  objects that played stories run with. Each `args` site comes with a `Proven` for every property whose removal the
+  file proves changes nothing (a `globals` site gets none), and with each run's `keyFrom`. The `keyFrom` says whether the run takes a key from the site, from
   elsewhere (a layer above the meta, or another meta its story is made from), or from a source the file cannot tell.
   It takes the file's path, and proves nothing in a file that may import itself or whose path it is not given.
 - `muirMoiraStorybookInteractionsOf`, with the types `MuirMoiraStorybookStoryInteractions`,

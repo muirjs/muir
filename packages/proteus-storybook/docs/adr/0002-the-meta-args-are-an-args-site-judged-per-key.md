@@ -26,7 +26,7 @@ does not supersede it: a story's own args are always taken by its own run, so no
 - One read set for the whole meta site, the union of every played story's reads. It leaves a meta key alone when only
   a story that gives the key itself reads it, though the stories that take it from the meta check nothing about it.
 - Runs of the meta site only for the stories made from that meta. It changes the runs of the meta's globals site,
-  whose default-global proofs read every run, so `MuirProteusStorybookTestStoryGlobals` would change with it.
+  which `MuirProteusStorybookTestStoryGlobals` takes from the same rule, so that mutator would change with it.
 
 ## Consequences
 

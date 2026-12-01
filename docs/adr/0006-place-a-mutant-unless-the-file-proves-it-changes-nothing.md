@@ -32,5 +32,7 @@ since equivalence is undecidable in general.
 - A check that would skip more mutants has to prove its case from the story file, as the resolver in
   `@muirjs/moira-storybook` does for a name the file leaves unchanged; a check that only finds a mutant likely to be
   equivalent does not skip it.
-- `MuirProteusStorybookTestStoryGlobals` still skips a default global (its glossary's term), whose proof rests on Storybook
-  10.6.5's own initial values rather than on the file alone: a project preview's `initialGlobals` can differ.
+- `MuirProteusStorybookTestStoryGlobals` places the mutant of every global. It used to skip a global whose value equals
+  Storybook 10.6.5's initial value, but that proof rested on Storybook's values rather than on the file, and a project
+  preview's `initialGlobals` can differ. Lars dropped the skip on 2026-11-30: "a project's own initialGlobals: OK."
+  A global equal to the project's initial value is a survivor a user disables.

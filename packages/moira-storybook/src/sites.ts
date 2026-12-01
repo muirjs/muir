@@ -8,7 +8,6 @@ import {
   muirMoiraStorybookUnchangedBindings,
   type MuirMoiraStorybookTestArguments,
 } from './csf.ts';
-import { muirMoiraStorybookIsInitialGlobal } from './initial-globals.ts';
 import {
   muirMoiraStorybookIsNode,
   muirMoiraStorybookIsObjectLiteral,
@@ -43,11 +42,8 @@ import { muirMoiraStorybookExtendLevels } from './story-layers.ts';
 
 type Key = string | number;
 
-/** Why removing a property changes nothing: its literal equals the value it falls back to, the object gives its key the same value without it, or it is a global at Storybook 10.6.5's initial value that nothing below it may set. */
-export type MuirMoiraStorybookProofReason =
-  | 'same-as-below'
-  | 'overridden'
-  | 'default-global';
+/** Why removing a property changes nothing: its literal equals the value it falls back to, or the object gives its key the same value without it. */
+export type MuirMoiraStorybookProofReason = 'same-as-below' | 'overridden';
 
 /** The proof that removing one property of a site changes nothing in any run of the site (ADR 0006). Only `muirMoiraStorybookSitesOf` makes one. */
 class MuirMoiraStorybookProven {
@@ -117,7 +113,6 @@ interface Layers<TRun extends MuirMoiraStorybookSiteRun> {
   readonly node: MuirMoiraStorybookLayerValue;
   readonly own: MuirMoiraStorybookLayer;
   readonly root: MuirMoiraStorybookLayer;
-  readonly parameters: readonly MuirMoiraStorybookLayer[];
 }
 
 interface StoryRunLayers extends Layers<StoryRun | TestRun> {
@@ -170,9 +165,6 @@ export function muirMoiraStorybookSitesOf(
     };
   });
   const metaLayers = metas.map(({ layer }) => layer);
-  const metaParameters = metas.map((meta) =>
-    muirMoiraStorybookLayerOf(meta.root, 'parameters'),
-  );
   const runs = muirMoiraStorybookPlayedStories(body, bindings, file).flatMap(
     (story): readonly RunLayers[] => {
       const { init, local } = story.story;
@@ -197,21 +189,6 @@ export function muirMoiraStorybookSitesOf(
           : muirMoiraStorybookStoryMetaOwner(rootLevel.init);
       const namesAMeta = metas.some(({ owner }) => owner === metaOwner);
       const storyRoot = unlessReadByOtherObjects(roots[0], local);
-      const storyParameters = [
-        ...roots.map((layer) => muirMoiraStorybookLayerOf(layer, 'parameters')),
-        ...metaParameters,
-      ];
-      const everyRunParameters = [
-        ...storyParameters,
-        ...story.tests.map((test) =>
-          test === 'unmatched'
-            ? muirMoiraStorybookUnknownValue
-            : muirMoiraStorybookLayerOf(
-                root(test.options, undefined),
-                'parameters',
-              ),
-        ),
-      ];
 
       return [
         {
@@ -227,7 +204,6 @@ export function muirMoiraStorybookSitesOf(
           below: bases,
           metas: metaLayers,
           root: storyRoot,
-          parameters: everyRunParameters,
         },
         ...story.tests.flatMap((test): readonly RunLayers[] => {
           if (test === 'unmatched') {
@@ -248,10 +224,6 @@ export function muirMoiraStorybookSitesOf(
               below: [own, ...bases],
               metas: metaLayers,
               root: optionsOwnRoot,
-              parameters: [
-                muirMoiraStorybookLayerOf(optionsRoot, 'parameters'),
-                ...storyParameters,
-              ],
             },
           ];
         }),
@@ -272,7 +244,6 @@ export function muirMoiraStorybookSitesOf(
             node,
             own: muirMoiraStorybookLayerOf(meta.ownRoot, key),
             root: meta.ownRoot,
-            parameters: everyRunParameters,
             otherMetas: metas
               .filter((other) => other !== meta)
               .map(({ layer }) => layer),
@@ -289,11 +260,10 @@ export function muirMoiraStorybookSitesOf(
             {
               node,
               runs: all.map(({ run }) => run),
-              proofs: mayBeSelfImported
-                ? []
-                : key === 'args'
-                  ? argsProofs(node, all, unchanged)
-                  : globalsProofs(node, all),
+              proofs:
+                mayBeSelfImported || key !== 'args'
+                  ? []
+                  : argsProofs(node, all, unchanged),
             },
           ]
         : [],
@@ -397,52 +367,6 @@ function argsProofs(
           : []),
       ];
     },
-  );
-}
-
-function globalsProofs(
-  site: MuirMoiraStorybookObjectLiteral,
-  runs: readonly RunLayers[],
-): readonly MuirMoiraStorybookProven[] {
-  const { properties } = site;
-
-  return properties.flatMap(
-    (property, index): readonly MuirMoiraStorybookProven[] => {
-      const key = muirMoiraStorybookPropertyKey(property);
-
-      return typeof key === 'string' &&
-        !hasAccessor(properties, key) &&
-        !properties
-          .slice(0, index)
-          .some((earlier) => muirMoiraStorybookMaySet(earlier, key)) &&
-        runs.every((run) => isDefaultGlobal(run, property, key))
-        ? [new MuirMoiraStorybookProven(property, 'default-global')]
-        : [];
-    },
-  );
-}
-
-function isDefaultGlobal(
-  layers: RunLayers,
-  property: MuirMoiraStorybookNode,
-  key: string,
-): boolean {
-  const rootMaySetKey = layers.root === muirMoiraStorybookUnknownValue;
-  const mayGiveKey =
-    'otherMetas' in layers
-      ? layers.otherMetas
-      : [...layers.below, ...layers.metas];
-
-  return (
-    muirMoiraStorybookIsInitialGlobal(
-      key,
-      muirMoiraStorybookPropertyValue(property),
-      layers.parameters,
-    ) &&
-    !rootMaySetKey &&
-    mayGiveKey.every(
-      (layer) => muirMoiraStorybookValuesOf(layer, key)[0] === undefined,
-    )
   );
 }
 

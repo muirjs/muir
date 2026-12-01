@@ -60,9 +60,8 @@ _Avoid_: run story, story with a play
 
 **Proven**:
 The proof, made only in `@muirjs/moira-storybook`, that removing one property of an args site (the Storybook mutators'
-term) or a globals site (the Storybook test mutators' term) changes nothing in any run of it: a later property or a
-spread the file resolves sets its key, its literal equals the value it falls back to, or it is a default global (the
-Storybook test mutators' term). What a meta or story the file writes gives proves nothing, and neither does a site
+term) changes nothing in any run of it: a later property or a spread the file resolves sets its key, or its literal
+equals the value it falls back to. What a meta or story the file writes gives proves nothing, and neither does a site
 whose story, meta or `.test()` options constant, or a top-level object one of them spreads whole or through a
 member (`...lib.story`), another top-level object reads when the file loads, other than through such a spread at the
 top level, nor a key that a getter or setter in the same object also defines or may define (a computed key). A file

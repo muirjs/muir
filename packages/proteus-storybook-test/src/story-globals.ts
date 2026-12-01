@@ -2,7 +2,6 @@ import {
   muirMoiraStorybookList,
   muirMoiraStorybookSitesOf,
   muirMoiraStorybookTraversedFileNameOf,
-  type MuirMoiraStorybookProven,
 } from '@muirjs/moira-storybook';
 
 import type { MuirProteusStorybookTestMutator } from './mutator.ts';
@@ -12,21 +11,20 @@ import {
   muirProteusStorybookTestReadStoryFileAt,
 } from './story-file.ts';
 
-export const muirProteusStorybookTestProofsBySite =
-  muirProteusStorybookTestPerFile(
-    (program): ReadonlyMap<unknown, readonly MuirMoiraStorybookProven[]> =>
-      new Map(
-        muirMoiraStorybookSitesOf(
-          muirMoiraStorybookList(program.node.body),
-          'globals',
-          muirMoiraStorybookTraversedFileNameOf(
-            muirProteusStorybookTestPackageName,
-            program,
-          ),
-        ).map(({ node, proofs }) => [node, proofs]),
-      ),
-    new Map<unknown, readonly MuirMoiraStorybookProven[]>(),
-  );
+const globalsSites = muirProteusStorybookTestPerFile(
+  (program): ReadonlySet<unknown> =>
+    new Set(
+      muirMoiraStorybookSitesOf(
+        muirMoiraStorybookList(program.node.body),
+        'globals',
+        muirMoiraStorybookTraversedFileNameOf(
+          muirProteusStorybookTestPackageName,
+          program,
+        ),
+      ).map(({ node }) => node),
+    ),
+  new Set<unknown>(),
+);
 
 export function muirProteusStorybookTestStoryGlobalsMutator(): MuirProteusStorybookTestMutator & {
   readonly name: 'MuirProteusStorybookTestStoryGlobals';
@@ -35,34 +33,21 @@ export function muirProteusStorybookTestStoryGlobalsMutator(): MuirProteusStoryb
     name: 'MuirProteusStorybookTestStoryGlobals',
     sample: `export default { title: 'Sample' };\nexport const Story = {\n  globals: { viewport: { value: 'mobile1' } },\n  play: async () => {},\n};\n`,
     *mutate(path, t) {
-      muirProteusStorybookTestReadStoryFileAt(
-        path,
-        muirProteusStorybookTestProofsBySite,
-      );
+      muirProteusStorybookTestReadStoryFileAt(path, globalsSites);
 
       const { node } = path;
 
-      if (node.type !== 'ObjectExpression') {
+      if (node.type !== 'ObjectExpression' || !globalsSites(path).has(node)) {
         return;
       }
 
-      const proofs = muirProteusStorybookTestProofsBySite(path).get(node);
-
-      if (proofs === undefined) {
-        return;
-      }
-
-      yield* node.properties
-        .filter(
-          (property) => !proofs.some((proof) => proof.property === property),
-        )
-        .map((removed) =>
-          t.objectExpression(
-            node.properties
-              .filter((property) => property !== removed)
-              .map((property) => t.cloneNode(property)),
-          ),
-        );
+      yield* node.properties.map((removed) =>
+        t.objectExpression(
+          node.properties
+            .filter((property) => property !== removed)
+            .map((property) => t.cloneNode(property)),
+        ),
+      );
     },
   };
 }

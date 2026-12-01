@@ -31,7 +31,7 @@ skip.
 - A site whose own story or meta the file writes gets no `same-as-below` proof, even where removing a key would
   change nothing; such a survivor is a known equivalent the user can disable.
 - A site whose story, meta or `.test()` options constant another top-level object or meta reads when the file
-  loads gets no `same-as-below` or `default-global` proof either, such as `Other = { args: { text: Primary.args.label } }` or `...Primary.args` after a key of
+  loads gets no `same-as-below` proof either, such as `Other = { args: { text: Primary.args.label } }` or `...Primary.args` after a key of
   `Other`'s own: removing the property changes what that object reads, outside the site's runs. A spread of the
   whole object at the top level (`{ ...Primary }`, `export default meta`) is not such a read, as the reader then
   runs the site itself and its run takes part in the proof. A top-level spread of a member (`{ ...lib.story }`)
@@ -41,16 +41,12 @@ skip.
   `Object.assign` as the intersection of its arguments; the type stops a literal, a spread copy and construction,
   and ESLint's `prefer-object-spread`, on for the whole repository, rejects the `Object.assign({}, ...)` form.
 - The site rules stay outside `Proven`: they skip when the file cannot tell, the opposite default.
-- `MuirProteusStorybookTestStoryGlobals` skips a default global only through a `default-global` `Proven`, so Storybook 10.6.5's
-  initial-globals table moved into `@muirjs/moira-storybook`: a table in the mutator would let the mutator decide the
-  skip. A story or meta the file writes, or another meta of the file, may set the global, so such a default keeps
-  its mutant.
-- Storybook checks the proofs: `test/compose-skips.test.ts` in each mutator package composes every case row with
-  Storybook 10.6.5, with and without each property the mutator skips, and fails when a composed story or `.test()`
-  child differs. Args compare deep-equal; globals compare by effect (a viewport by its `value`, backgrounds by `value`
-  and `grid`), a rule copied from the Vitest addon as the `default-global` proof copies it. A name the row leaves
-  unbound and a module it imports get a stub that claims every key the row names, so a skip over an unknown value
-  shows as a change. A row with a proof that cannot load fails the test unless the test lists it as one Storybook
+- `MuirProteusStorybookTestStoryGlobals` gets no `Proven` and skips no global: its `default-global` proof, which rested
+  on Storybook 10.6.5's initial globals rather than on the file, was dropped (ADR 0006 of the workspace).
+- Storybook checks the proofs: `test/compose-skips.test.ts` in the Storybook mutators' package composes every case row
+  with Storybook 10.6.5, with and without each property the mutator skips, and fails when a composed story or
+  `.test()` child differs. Args compare deep-equal. A name the row leaves unbound and a module it imports get a stub
+  that claims every key the row names, so a skip over an unknown value shows as a change. A row with a proof that cannot load fails the test unless the test lists it as one Storybook
   cannot load either. Each test names the proof reasons its rows must exercise, and fails when one of them, or any
   proof at all, gets no cut. The check covers the case rows only, not every story file.
 - The check's harness, `test/support/compose-skips.ts` with its `temp-tree.ts`, is a byte copy in each mutator
@@ -58,9 +54,6 @@ skip.
   (`@nx/enforce-module-boundaries` refuses the relative path, and each spec project's `rootDir` excludes them). The
   Storybook test mutators' `test/copies.test.ts` fails when a copy differs from the Storybook mutators' file, and its
   test target lists those files as inputs.
-- Storybook's composition does not check a `viewport` default: composed with and without `viewport: 'responsive'`,
-  the globals differ, and the test calls them the same through a hand-copied oracle of the Vitest addon's
-  `setViewport` rule, the rule the `default-global` proof copies, so a mistake in that copy would pass both.
 - A `Proven` is bound to the property node in the body a mutator passes to `sitesOf`, not to the file: a mutator
   that passed a body it built itself, holding the real property node, would get a real `Proven` for it. Both
   mutators pass Stryker's `program.body`; if one ever needs another body, binding the proofs to the Program is the

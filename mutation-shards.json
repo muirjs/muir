@@ -66,10 +66,7 @@
         "packages/moira-storybook/src/scope.ts:194-99999",
         "packages/moira-storybook/src/object-value.ts"
       ],
-      [
-        "packages/moira-storybook/src/sites.ts",
-        "packages/moira-storybook/src/initial-globals.ts"
-      ],
+      ["packages/moira-storybook/src/sites.ts"],
       ["packages/moira-storybook/src/user-event-origin.ts"],
       ["packages/moira-storybook/src/reset-setting.ts"],
       ["packages/moira-storybook/src/csf-nodes.ts"],

@@ -15,6 +15,21 @@ export const storyGlobalsCases: readonly Case[] = [
     expect: [[storyGlobals, '{}']],
   },
   {
+    id: 'story-globals-default-viewport-name',
+    title:
+      "Storybook's default viewport name makes a mutant too, as a project's initialGlobals can differ",
+    source: storyFile(
+      'export const Story = {',
+      "  globals: { viewport: 'responsive', locale: 'de' },",
+      '  play: async () => {},',
+      '};',
+    ),
+    expect: [
+      [storyGlobals, "{ locale: 'de' }"],
+      [storyGlobals, "{ viewport: 'responsive' }"],
+    ],
+  },
+  {
     id: 'story-globals-one-per-key',
     title:
       'each global of a story gets its own mutant with that global removed',
@@ -159,7 +174,7 @@ export const storyGlobalsCases: readonly Case[] = [
   {
     id: 'story-globals-test-options-over-unresolved-spread',
     title:
-      "the options of a .test() call get a mutant of a default value when the story's globals come before a spread of an imported object, which may set that global, and the story's globals get theirs",
+      "the options of a .test() call get their mutant when the story's globals come before a spread of an imported object, and the story's globals get theirs",
     source: [
       "import { Shared } from './shared';",
       "import preview from '../.storybook/preview';",
@@ -384,7 +399,7 @@ export const storyGlobalsCrashCases: readonly Case[] = [
   {
     id: 'story-globals-prototype-key',
     title:
-      'a global named after an Object.prototype member is no default global, so instrumenting finishes',
+      'a global named after an Object.prototype member makes a mutant like any other, and instrumenting finishes',
     source: storyFile(
       "export const Story = { globals: { __defineGetter__: 1, locale: 'de' }, play: async () => {} };",
     ),
@@ -396,7 +411,7 @@ export const storyGlobalsCrashCases: readonly Case[] = [
   {
     id: 'story-globals-backgrounds-prototype-key',
     title:
-      'a backgrounds global with a key named after an Object.prototype member is no default, so instrumenting finishes',
+      'a backgrounds global with a key named after an Object.prototype member makes a mutant, and instrumenting finishes',
     source: storyFile(
       'export const Story = { globals: { backgrounds: { constructor: 1 } }, play: async () => {} };',
     ),
