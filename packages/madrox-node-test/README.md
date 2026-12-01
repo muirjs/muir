@@ -85,7 +85,9 @@ titles.
 ### `muirTestEach(cases)(name, fn?, timeout?)`
 
 Registers one test per case. When every case is an array, a case is spread into `fn`'s arguments; otherwise `fn` gets
-the case whole. `fn` gets no test context; use `muirTestFor` for that. Without `fn`, each test is a todo test.
+the case whole. The name formats an array case's values one by one either way, as in Vitest, so in
+`muirTestEach([1, [2, 3]])('%s and %s', fn)` the second test is named `2 and 3` and `fn` gets `[2, 3]`. `fn` gets no
+test context; use `muirTestFor` for that. Without `fn`, each test is a todo test.
 
 A template literal table, as in Vitest, names its columns in its first line and gives `fn` one object per row. The
 types cannot read the columns from the table, so a row is typed `Readonly<Record<string, unknown>>` and each column is
