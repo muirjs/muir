@@ -214,8 +214,11 @@ export function muirSirynNodeTestInstall(
     });
   }
 
-  // An empty id is no test, as in wrap.ts, where the reason not to delete the property is.
-  ns.currentTestId = deps.env[muirSirynNodeTestEnvNames.current] ?? '';
+  // An empty id is no test, as in wrap.ts, where the reason not to delete the property is. Another runner's hook that
+  // loaded first may own the id with a getter, as siryn-playwright's does in a Playwright worker of a test here.
+  if (Object.getOwnPropertyDescriptor(ns, 'currentTestId')?.get === undefined) {
+    ns.currentTestId = deps.env[muirSirynNodeTestEnvNames.current] ?? '';
+  }
 
   // Preloads that run before the hook, as --require ones do, file their hits as static, though the test that started
   // this process caused them. The instrumented code keeps the coverage object, so its hits move within it.

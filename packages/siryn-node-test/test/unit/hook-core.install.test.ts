@@ -226,6 +226,22 @@ describe('install', () => {
     );
   });
 
+  it("leaves the current test to another runner's hook that defines it with a getter, as a Playwright worker's does", () => {
+    const { deps } = harness(
+      {
+        [muirSirynNodeTestEnvNames.out]: out,
+        [muirSirynNodeTestEnvNames.current]: `${testFile} > spawns`,
+      },
+      { mainFile: '/worker.mjs' },
+    );
+    const ns = {};
+    Object.defineProperty(ns, 'currentTestId', { get: () => 'worker test' });
+    deps.global.__stryker__ = ns;
+
+    assert.equal(muirSirynNodeTestInstall(deps), true);
+    assert.equal(deps.global.__stryker__.currentTestId, 'worker test');
+  });
+
   it('credits the hits that preloads made before the hook to the test that started the process', () => {
     const spawns = `${testFile} > spawns`;
     const { deps } = harness(
