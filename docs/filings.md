@@ -2351,3 +2351,32 @@ stories of the fixture pass under jsdom 31.0.1.
 
 Muir's side: `e2e/fixtures/storybook-react/jsdom-clipboard.setup.ts`, and the `@muirjs/shadowcat-storybook` README's
 requirements.
+
+## stryker-mutator/stryker-js: on GitHub Actions the Vitest runner reports every mutant run in the job summary
+
+**Versions.** `@stryker-mutator/vitest-runner` 10.1.1, Vitest 5.1.0, GitHub Actions `ubuntu-latest`.
+
+**Reproduction.** Run Stryker with `testRunner: 'vitest'` in a GitHub Actions job, with no `reporters` in the Vitest
+config. The job summary gets one "Vitest Test Report" section per test run: the dry run, then one per mutant, and a
+killed mutant's section shows its failing test as a failure. Vitest's `::error` annotations for those failing tests
+land on the job as well. Seen in muir's CI run 46975219002, job "Simulated browser (happy-dom)": about thirty sections for
+one `nx run`, most of them reporting failures, in a job that passed.
+
+**Cause.** `VitestTestRunner.init()` in `packages/vitest-runner/src/vitest-test-runner.ts` calls `createVitest` with
+no `reporters`, so Vitest uses its default, which adds `github-actions` when `GITHUB_ACTIONS === 'true'`
+(`packages/vitest/src/defaults.ts` at v5.1.0). That reporter writes a job summary to `GITHUB_STEP_SUMMARY` after
+each run.
+
+**Expected.** Stryker reads the results itself, so a mutant run reports nothing to the CI system.
+
+**Suggested fix.** Pass `reporters: []` to `createVitest`, as the runner already turns off coverage and the console
+log.
+
+**Workaround.** Run Stryker without `GITHUB_ACTIONS` in its environment, or set `reporters` in the Vitest config that
+Stryker uses.
+
+**Before filing.** Search the StrykerJS issues for "vitest github-actions reporter summary", and check the
+vitest-runner's `init()` on `master`.
+
+Muir's side: `muirConsumerEnv` in `e2e/src/fixture.ts` drops `GITHUB_ACTIONS` for the Storybook end-to-end test's
+Stryker runs.

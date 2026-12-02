@@ -156,6 +156,13 @@ describe('muirConsumerEnv', () => {
     });
   });
 
+  it("drops GITHUB_ACTIONS, so Vitest under Stryker adds no GitHub Actions reporter that reports each killed mutant in the job's summary", () => {
+    assert.equal(
+      muirConsumerEnv('t', { GITHUB_ACTIONS: 'true' })['GITHUB_ACTIONS'],
+      undefined,
+    );
+  });
+
   it('starts a PATH when there is none', () => {
     assert.deepEqual(muirConsumerEnv('t', {}), {
       PATH: `${dirname(process.execPath)}${delimiter}`,

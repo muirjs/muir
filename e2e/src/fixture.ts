@@ -253,15 +253,20 @@ export async function muirStryker(
 
 /**
  * Drops what the suite's own `node --test` sets and a consumer's Stryker runs without, and puts this Node.js first on
- * PATH, so the `node` that Stryker's command runner finds is the one that runs Stryker.
+ * PATH, so the `node` that Stryker's command runner finds is the one that runs Stryker. Drops `GITHUB_ACTIONS` too:
+ * Stryker's Vitest runner sets no reporters, so with it Vitest adds its GitHub Actions reporter, which writes each
+ * test run, a killed mutant's failing test included, to the CI job's summary and annotations.
  */
 export function muirConsumerEnv(
   tmp: string,
   env: NodeJS.ProcessEnv,
 ): NodeJS.ProcessEnv {
-  const inherited = Object.entries(env).filter(
-    ([key]) => key !== 'NODE_OPTIONS' && key !== 'NODE_TEST_CONTEXT',
-  );
+  const dropped = new Set([
+    'NODE_OPTIONS',
+    'NODE_TEST_CONTEXT',
+    'GITHUB_ACTIONS',
+  ]);
+  const inherited = Object.entries(env).filter(([key]) => !dropped.has(key));
   // Windows spells it Path.
   const pathKey =
     Object.keys(env).find((key) => key.toUpperCase() === 'PATH') ?? 'PATH';
