@@ -65,6 +65,51 @@ describe('sitesOf', () => {
     );
   });
 
+  it('proves nothing at a globals site, where an args site would have a proof', () => {
+    assert.deepEqual(
+      muirMoiraStorybookSitesOf(
+        bodyOf(
+          "export default { title: 'a/b', globals: { theme: 'dark' } };",
+          "export const A = { globals: { theme: 'dark' }, play: async () => {} };",
+        ),
+        'globals',
+        'Button.stories.ts',
+      ).map(({ proofs }) => proofs),
+      [[], []],
+    );
+  });
+
+  it('proves a property of a story that another name holds whole', () => {
+    assert.deepEqual(
+      muirMoiraStorybookSitesOf(
+        bodyOf(
+          "export default { title: 'a/b' };",
+          "export const A = { args: { label: 'a', label: 'a' }, play: async () => {} };",
+          'const alias = A;',
+        ),
+        'args',
+        'Button.stories.ts',
+      ).map(({ proofs }) => proofs.map(({ reason }) => reason)),
+      [['overridden', 'same-as-below']],
+    );
+  });
+
+  it('proves a property of .test() options as the meta below a story with no argument gives it', () => {
+    assert.deepEqual(
+      muirMoiraStorybookSitesOf(
+        bodyOf(
+          "import preview from '../.storybook/preview';",
+          "const meta = preview.meta({ title: 'a/b', args: { label: 'a' } });",
+          'export const A = meta.story();',
+          "A.test('t', { args: { label: 'a' } }, async () => {});",
+        ),
+        'args',
+        'Button.stories.ts',
+      ).map(({ proofs }) => proofs.map(({ reason }) => reason)),
+      [['same-as-below'], []],
+    );
+  });
+
   it('keeps every site but proves nothing when the file name is not known', () => {
     assert.deepEqual(
       muirMoiraStorybookSitesOf(

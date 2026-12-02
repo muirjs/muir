@@ -112,7 +112,6 @@ interface Layers<TRun extends MuirMoiraStorybookSiteRun> {
   readonly run: TRun;
   readonly node: MuirMoiraStorybookLayerValue;
   readonly own: MuirMoiraStorybookLayer;
-  readonly root: MuirMoiraStorybookLayer;
 }
 
 interface StoryRunLayers extends Layers<StoryRun | TestRun> {
@@ -120,11 +119,7 @@ interface StoryRunLayers extends Layers<StoryRun | TestRun> {
   readonly metas: readonly MuirMoiraStorybookLayer[];
 }
 
-interface MetaRunLayers extends Layers<MetaRun> {
-  readonly otherMetas: readonly MuirMoiraStorybookLayer[];
-}
-
-type RunLayers = StoryRunLayers | MetaRunLayers;
+type RunLayers = StoryRunLayers | Layers<MetaRun>;
 
 /**
  * Every `key` site of the file. A site is chosen as the story's own object, its `.test()` options or the meta give
@@ -159,7 +154,6 @@ export function muirMoiraStorybookSitesOf(
     return {
       object,
       owner,
-      root: metaRoot,
       layer: muirMoiraStorybookLayerOf(metaRoot, key),
       ownRoot: unlessReadByOtherObjects(metaRoot, owner),
     };
@@ -203,7 +197,6 @@ export function muirMoiraStorybookSitesOf(
           own: muirMoiraStorybookLayerOf(storyRoot, key),
           below: bases,
           metas: metaLayers,
-          root: storyRoot,
         },
         ...story.tests.flatMap((test): readonly RunLayers[] => {
           if (test === 'unmatched') {
@@ -223,7 +216,6 @@ export function muirMoiraStorybookSitesOf(
               own: muirMoiraStorybookLayerOf(optionsOwnRoot, key),
               below: [own, ...bases],
               metas: metaLayers,
-              root: optionsOwnRoot,
             },
           ];
         }),
@@ -243,10 +235,6 @@ export function muirMoiraStorybookSitesOf(
             },
             node,
             own: muirMoiraStorybookLayerOf(meta.ownRoot, key),
-            root: meta.ownRoot,
-            otherMetas: metas
-              .filter((other) => other !== meta)
-              .map(({ layer }) => layer),
           };
         }),
       ];
@@ -430,15 +418,15 @@ function isSameAsBelow(
       : layer;
   const fallback = [
     ...muirMoiraStorybookResolvedPropertyValues(before, key, bindings),
-    ...('otherMetas' in layers
-      ? // Stryker disable next-line ArrayDeclaration: a string fallback is no literal node, so sameLiteral is false as for none
-        []
-      : [
+    ...('below' in layers
+      ? [
           ...layers.below.flatMap((layer) =>
             muirMoiraStorybookValuesOf(siteAsUnknown(layer), key),
           ),
           metaValue(layers.metas.map(siteAsUnknown), key),
-        ]),
+        ]
+      : // Stryker disable next-line ArrayDeclaration: a string fallback is no literal node, so sameLiteral is false as for none
+        []),
   ][0];
 
   return sameLiteral(muirMoiraStorybookPropertyValue(property), fallback);
