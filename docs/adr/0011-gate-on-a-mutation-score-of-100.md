@@ -35,5 +35,10 @@ frequent.
   `stryker.e2e.config.ts` and `stryker.e2e.ui.config.ts`, which the `browser` CI job runs, set `break` one mutant below
   their last measured score (74, 81 and 46), because a browser run can flip one mutant. The pin test reads only the
   `stryker*.config.mjs` files, so it does not cover them.
+- 2026-12-02: the cache key holds the inputs that Nx resolves for the row's mutate target, less the files Stryker
+  sees, instead of every package's source, so a pull request that changes one package runs the rows that load it in
+  full and the others incrementally. A shard's key now also holds the files of its config that the other shards
+  mutate, which its run loads but Stryker does not see. The `mutation` input in `nx.json` names the packages every
+  config loads (`tools/eslint-rules/mutation-inputs.cli.ts`).
 
 Evidence: 640d51b, f25956a, c0a886e, e9c15fe, 6d28f6e, 58dec84, 982e00d, 2273666, 3ae9b49, 6e9ace0.

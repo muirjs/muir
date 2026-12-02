@@ -78,7 +78,7 @@ jobs:
 
   # The mutation job's matrix: one row per Stryker config, or one per shard of a config that mutation-shards.json
   # cuts. Each row also holds `slug`, which names the report artifact, as an artifact name cannot hold the slash of a
-  # project name; `root`, the config's folder; and `mutated`, which lists as exclusions the files the config mutates.
+  # project name; `root`, the config's folder; and `mutated`, the patterns of the files the row mutates.
   plan:
     name: Plan the mutation runs
     runs-on: ubuntu-latest
@@ -132,23 +132,21 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      # Every config loads the runner and the operators from source, so their source is an outside input unless the
-      # config mutates it; the eslint-rules tests also read every Stryker and ESLint config, the synthetic test files,
-      # which ESLint ignores, the root and fixture manifests and the package READMEs, the inputs Nx's workspaceConfigs
-      # lists. The shard cuts and the script that applies them decide what each shard mutates. A change to any outside
-      # input misses the cache and runs the config in full.
+      # The key holds the inputs of the row's mutate target as Nx resolves them (the project, its dependencies, the
+      # packages every config loads, and the npm packages), less the files Stryker sees: those the row mutates and the
+      # test files under its root. A change to any other input misses the cache and runs the row in full; a change in
+      # a package the row does not load keeps its key.
       - name: Key the incremental file
         id: key
-        run: >-
-          echo "prefix=stryker-inc-${{ env.RUN }}-${{ runner.os }}-node-${{
-          steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'stryker.base.mjs',
-          'tsconfig.base.json', 'packages/*/package.json', 'packages/*/src/**', 'packages/*/test/synthetic/**',
-          'packages/*/stryker*.config.mjs', 'e2e/stryker*.config.mjs', 'eslint.config.mjs',
-          'packages/*/eslint.config.mjs', 'mutation-shards.json', 'tools/eslint-rules/mutation-matrix.ts',
-          'tools/eslint-rules/mutation-matrix.cli.ts', format('{0}/**', matrix.root),
-          format('!{0}/**/*.test.ts', matrix.root), '!**/*.md', '!**/dist/**', '!**/out-tsc/**', 'package.json',
-          'e2e/fixtures/*/package.json', 'packages/*/README.md', matrix.mutated)
-          }}-" >> "$GITHUB_OUTPUT"
+        env:
+          TARGET: ${{ matrix.project }}:mutate-${{ matrix.config }}
+          ROOT: ${{ matrix.root }}
+          MUTATED: ${{ matrix.mutated }}
+          NODE_VERSION: ${{ steps.node.outputs.node-version }}
+        run: |
+          npx nx show target inputs "$TARGET" --json > "$RUNNER_TEMP/inputs.json"
+          inputs=$(node tools/eslint-rules/mutation-inputs.cli.ts "$RUNNER_TEMP/inputs.json" "$ROOT" "$MUTATED")
+          echo "prefix=stryker-inc-$RUN-$RUNNER_OS-node-$NODE_VERSION-$inputs-" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.INCREMENTAL_FILE }}

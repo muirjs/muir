@@ -21,7 +21,7 @@ export interface MuirMutationMatrixRow {
   /** The project name without its scope, as an artifact name cannot hold a slash. */
   readonly slug: string;
   readonly root: string;
-  /** The cache key's patterns, one per line, that leave out the files the config mutates. */
+  /** The `mutate` patterns of the row, comma-separated: its shard's, or else its config's. */
   readonly mutated: string;
   readonly shard?: string;
   /** The shard's `--mutate` value. */
@@ -141,18 +141,6 @@ export function muirParseShardCuts(json: unknown): MuirShardCuts {
   );
 }
 
-// A source file the config leaves out goes back into the key, as Stryker cannot see a change to it; a test file it
-// leaves out stays out, as Stryker sees every test file.
-function mutatedPatterns(mutate: readonly string[]): string[] {
-  return mutate.flatMap((pattern) => {
-    if (!pattern.startsWith('!')) {
-      return [`!${pattern}`];
-    }
-
-    return pattern.endsWith('.test.ts') ? [] : [pattern.slice(1)];
-  });
-}
-
 /**
  * The matrix rows of `configs`. A cut run's last shard mutates its config's files apart from those the other shards
  * name, so a new file lands in it.
@@ -176,7 +164,7 @@ export function muirMutationMatrix(
       config,
       slug: project.slice(project.indexOf('/') + 1),
       root: posix.dirname(file),
-      mutated: mutatedPatterns(mutate).join('\n'),
+      mutated: mutate.join(','),
     };
     const shards = cuts.get(muirRunKey({ project, config }));
 
@@ -193,6 +181,7 @@ export function muirMutationMatrix(
       [...mutate, ...[...named].map((name) => `!${name}`)],
     ].map((patterns, index) => ({
       ...row,
+      mutated: patterns.join(','),
       shard: String.fromCodePoint(0x61 + index),
       mutate: patterns.join(','),
     }));

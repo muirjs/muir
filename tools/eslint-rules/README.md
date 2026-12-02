@@ -40,7 +40,12 @@ Scripts around a mutation run:
   makes one row per Stryker config, or one per shard where `mutation-shards.json` cuts a config: that file lists
   each shard's `mutate` patterns but the last, and the last shard takes every file of the config the others do not
   name. To move a shard boundary or add a shard, edit `mutation-shards.json`.
-
+- `mutation-inputs.cli.ts`: prints the digest that keys a mutation row's incremental file in `ci.yml`. It reads the
+  files and npm packages that `nx show target inputs <project>:mutate-<config> --json` lists for the row and leaves
+  out the files Stryker sees: those the row mutates and the test files under its folder. So a change in a package
+  the row does not load keeps its cache. When a config loads a package that is not among its project's dependencies,
+  add the package's files to the target's inputs, as the `mutation` input in `nx.json` does for the runner and the
+  operators, or the key misses its changes.
 - `runtime-errors.cli.ts`: the RuntimeError check, which the `mutate-src` and `mutate-test-code` targets in `nx.json`
   run. It fails a mutation run whose report scored no mutant, or that holds a RuntimeError mutant that
   `runtime-errors.json` does not list, as the mutation score leaves those out.

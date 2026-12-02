@@ -53,7 +53,7 @@ describe('muirMutationMatrix', () => {
         config: 'src',
         slug: 'a',
         root: 'packages/a',
-        mutated: '!packages/a/src/**/*.ts',
+        mutated: 'packages/a/src/**/*.ts',
       },
     ]);
   });
@@ -68,22 +68,28 @@ describe('muirMutationMatrix', () => {
     );
   });
 
-  it('keys the cache on the source files a config leaves out, but not on the test files it leaves out', () => {
+  it('names the patterns a row mutates: its shard patterns, or else its config patterns, negated ones included', () => {
     assert.deepEqual(
       muirMutationMatrix(
         [
           {
             ...srcConfig,
-            mutate: [
-              'tools/a/*.ts',
-              '!tools/a/*.test.ts',
-              '!tools/a/*.fixtures.ts',
-            ],
+            mutate: ['packages/a/src/**/*.ts', '!packages/a/src/d.ts'],
           },
         ],
+        new Map([['@muirjs/a:mutate-src', [['packages/a/src/b.ts:1-20']]]]),
+      ).map(({ mutated }) => mutated),
+      [
+        'packages/a/src/b.ts:1-20',
+        'packages/a/src/**/*.ts,!packages/a/src/d.ts,!packages/a/src/b.ts',
+      ],
+    );
+    assert.deepEqual(
+      muirMutationMatrix(
+        [{ ...srcConfig, mutate: ['tools/a/*.ts', '!tools/a/*.test.ts'] }],
         new Map(),
       ).map(({ mutated }) => mutated),
-      ['!tools/a/*.ts\ntools/a/*.fixtures.ts'],
+      ['tools/a/*.ts,!tools/a/*.test.ts'],
     );
   });
 
@@ -122,16 +128,15 @@ describe('muirMutationMatrix', () => {
     );
 
     assert.deepEqual(
-      rows.map(({ project, config, slug, root, mutated }) => ({
+      rows.map(({ project, config, slug, root }) => ({
         project,
         config,
         slug,
         root,
-        mutated,
       })),
       [
-        muirMutationMatrix([srcConfig], new Map())[0],
-        muirMutationMatrix([srcConfig], new Map())[0],
+        { project: '@muirjs/a', config: 'src', slug: 'a', root: 'packages/a' },
+        { project: '@muirjs/a', config: 'src', slug: 'a', root: 'packages/a' },
       ],
     );
   });
