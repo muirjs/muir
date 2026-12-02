@@ -99,7 +99,17 @@ const clients = {
   },
 };
 
+// A page that rebinds its own host name to 127.0.0.1 still sends that name.
+const loopbackHost = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+
 const server = http.createServer(async (request, response) => {
+  if (!loopbackHost.test(request.headers.host ?? '')) {
+    response.writeHead(403);
+    response.end();
+
+    return;
+  }
+
   const url = new URL(request.url, 'http://x');
 
   if (url.pathname === '/redirect') {

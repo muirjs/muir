@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import http from 'node:http';
 import net from 'node:net';
 import { it } from 'node:test';
 
@@ -319,6 +320,29 @@ it("a request the server sends to another port with the server's own Host header
     }),
     'undefined',
   );
+});
+
+it('the server refuses a request whose Host is not a loopback name, so a rebound page cannot make it send requests', async (t) => {
+  const otherPort = await startHeaderEcho(t);
+  const selfRequesting = await startServer(t, { server });
+  const status = await new Promise<number | undefined>((resolve, reject) => {
+    http
+      .get(
+        {
+          host: '127.0.0.1',
+          port: selfRequesting.port,
+          path: `/fetch-string?port=${otherPort}`,
+          headers: { host: `rebind.example:${selfRequesting.port}` },
+        },
+        (response) => {
+          response.resume();
+          resolve(response.statusCode);
+        },
+      )
+      .on('error', reject);
+  });
+
+  assert.equal(status, 403);
 });
 
 it('a redirect from the server to another host carries no test id header', async (t) => {
