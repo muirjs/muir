@@ -22,13 +22,23 @@ const allDefault = readFileSync(
   'utf8',
 );
 
+const offBeforeDefault = readFileSync(
+  join(fixtures, 'reset-cases', 'F04OffBeforeDefault.stories.tsx.txt'),
+  'utf8',
+);
+
 /** Each ignore as its covers, its reason and the stub call's source. */
-function ignoresOf(fixture: 'no-main' | 'transformer', code: string) {
-  const project = muirMoiraStorybookProject(
+function ignoresOf(
+  fixture: 'no-main' | 'transformer',
+  code: string,
+  shufflesTests = false,
+) {
+  const loaded = muirMoiraStorybookProject(
     '@muirjs/example-package',
     join(fixtures, fixture, '.storybook'),
     { info: () => undefined, warn: () => undefined },
   );
+  const project = { ...loaded, shufflesTests };
   const fileName = join(fixtures, fixture, 'src', 'Stub.stories.tsx');
 
   return muirMoiraStorybookStubIgnores(
@@ -68,6 +78,23 @@ describe('stubIgnores', () => {
         ),
       ).map(({ covers }) => covers),
       ['arguments', 'call'],
+    );
+  });
+
+  it('places an order-dependent stub, as the tests run in the order the stories are defined', () => {
+    assert.deepEqual(
+      ignoresOf('no-main', offBeforeDefault).map(({ reason }) => reason),
+      [muirMoiraStorybookSpyStubReason('erased', pluginName)],
+    );
+  });
+
+  it('ignores an order-dependent stub when Vitest shuffles the tests', () => {
+    assert.deepEqual(
+      ignoresOf('no-main', offBeforeDefault, true).map(({ reason }) => reason),
+      [
+        muirMoiraStorybookSpyStubReason('order-dependent', pluginName),
+        muirMoiraStorybookSpyStubReason('erased', pluginName),
+      ],
     );
   });
 
@@ -162,10 +189,10 @@ describe('spyStubReason', () => {
     );
   });
 
-  it('says why an order-dependent stub is erased only in some orders', () => {
+  it('says why an order-dependent stub is erased only in some orders, which shuffled tests make possible', () => {
     assert.equal(
       muirMoiraStorybookSpyStubReason('order-dependent', pluginName),
-      `${pluginName}: order-dependent: another story in this file resets mocks before it renders, which erases this stub when that story renders first; ${fix}`,
+      `${pluginName}: order-dependent: Vitest shuffles the tests (sequence.shuffle), and another story in this file resets mocks before it renders, which erases this stub when that story renders first; ${fix}`,
     );
   });
 

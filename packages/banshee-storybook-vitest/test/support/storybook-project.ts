@@ -13,5 +13,6 @@ export function project(
     transformer,
     previewTest: {},
     testTags,
+    shufflesTests: false,
   } satisfies MuirMoiraStorybookProject;
 }

@@ -502,6 +502,21 @@ describe('storybookProject', () => {
       );
     });
 
+    it('reads whether the project that runs the stories shuffles their tests', () => {
+      const { project } = vitestSetup(
+        'vitest-tags',
+        'vitest.shuffle.config.ts',
+      );
+
+      assert.equal(project.shufflesTests, true);
+    });
+
+    it('reads that a project that sets no sequence.shuffle runs the tests in story order', () => {
+      const { project } = vitestSetup('vitest-tags', 'vitest.config.ts');
+
+      assert.equal(project.shufflesTests, false);
+    });
+
     it('reads an empty include as no include filter', () => {
       const { project } = vitestSetup(
         'vitest-tags',
@@ -629,8 +644,9 @@ describe('storybookProject', () => {
           project.testTags.include,
           project.testTags.exclude,
           project.testTags.skip,
+          project.shufflesTests,
         ],
-        [['test'], [], []],
+        [['test'], [], [], false],
       );
       assert.equal(lines.length, 1);
       assert.ok(
@@ -773,6 +789,24 @@ describe('storybookProject', () => {
       );
 
       assert.deepEqual(vitestTags, { kind: 'unreadable' });
+    });
+
+    it('reads a resolved shuffle that is not true as tests in story order', () => {
+      const shufflesTests = [undefined, 'true', { tests: true }].map(
+        (shuffle) => {
+          const { vitestTags } = muirMoiraStorybookParseLoaderResult(
+            {
+              kind: 'no-main',
+              testTags: { kind: 'resolved', shuffle },
+            },
+            packageName,
+          );
+
+          return vitestTags.kind === 'resolved' && vitestTags.shufflesTests;
+        },
+      );
+
+      assert.deepEqual(shufflesTests, [false, false, false]);
     });
 
     it('throws on a result of an unknown kind', () => {

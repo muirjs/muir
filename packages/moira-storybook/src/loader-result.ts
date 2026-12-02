@@ -16,6 +16,7 @@ export type MuirMoiraStorybookLoadResult =
 export type MuirMoiraStorybookLoaderTestTags =
   | {
       readonly kind: 'resolved';
+      readonly shuffle: unknown;
       readonly include: unknown;
       readonly exclude: unknown;
       readonly skip: unknown;

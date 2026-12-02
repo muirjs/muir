@@ -335,6 +335,15 @@ function setup(
   };
 }
 
+/** A reporter whose Vitest config shuffles the stories' tests, so the recorded report's order-dependent stub is a finding. */
+function shuffledSetup(t: TestContext) {
+  return setup(t, 'no-main', {
+    vitest: {
+      configFile: join(fixtures, 'vitest-tags', 'vitest.shuffle.config.ts'),
+    },
+  });
+}
+
 /** Storybook finds no story file from a working directory on another drive than the main file's globs, so the main file's fixture goes beside the temporary working directory. */
 function copiedFixture(t: TestContext): string {
   const root = mkdtempSync(join(tmpdir(), 'muir-storybook-reporter-fixture-'));
@@ -383,7 +392,7 @@ describe('storybookReporter', () => {
   });
 
   it('reports the order-dependent and unknown stubs with their files and lines', (t) => {
-    const { reporter, findings } = setup(t);
+    const { reporter, findings } = shuffledSetup(t);
 
     reporter.onMutationTestReportReady(recordedReport);
 
@@ -733,7 +742,7 @@ describe('storybookReporter', () => {
   });
 
   it('reports no finding for a Killed spy stub or a mutant ignored for another reason', (t) => {
-    const { reporter, findings } = setup(t);
+    const { reporter, findings } = shuffledSetup(t);
 
     reporter.onMutationTestReportReady(recordedReport);
 
@@ -819,7 +828,7 @@ describe('storybookReporter', () => {
   });
 
   it('opens its console block with the finding counts per verdict', (t) => {
-    const { reporter, consoleBlock } = setup(t);
+    const { reporter, consoleBlock } = shuffledSetup(t);
 
     reporter.onMutationTestReportReady(recordedReport);
 
@@ -830,7 +839,7 @@ describe('storybookReporter', () => {
   });
 
   it('prints one line per finding with its verdict, place, cause and fix', (t) => {
-    const { reporter, consoleBlock } = setup(t);
+    const { reporter, consoleBlock } = shuffledSetup(t);
     const erased = muirMoiraStorybookDescribeVerdict('erased');
 
     reporter.onMutationTestReportReady(recordedReport);
@@ -869,7 +878,7 @@ describe('storybookReporter', () => {
   });
 
   it('leaves the static line out when the run has no static story mutant', (t) => {
-    const { reporter, consoleBlock } = setup(t);
+    const { reporter, consoleBlock } = shuffledSetup(t);
 
     reporter.onMutationTestReportReady(recordedReport);
 
@@ -1341,14 +1350,14 @@ describe('storybookReporter', () => {
   });
 
   it('prints no hint section when no interaction mutant survived with a shape', (t) => {
-    const { reporter, consoleBlock } = setup(t);
+    const { reporter, consoleBlock } = shuffledSetup(t);
 
     reporter.onMutationTestReportReady(recordedReport);
 
     assert.deepEqual(consoleBlock(), [
       'info: @muirjs/banshee-storybook-vitest: 5 spy stub findings (1 unknown, 1 order-dependent, 1 erased, 1 unchecked, 1 outcome-unchecked)',
       "  unknown  src/muirsb/Imported.stories.tsx:14 mockReturnValue  the file sets this story's parameters.test, tags or story object in a way that cannot be read without running it, so whether the mock reset erases this stub is unknown; pass the implementation to fn(), as in fn(() => value), or return the value from the function fn() already takes, or set the stub in beforeEach",
-      '  order-dependent  src/muirsb/OrderDep.stories.tsx:13 mockReturnValue  another story in this file resets mocks before it renders, which erases this stub when that story renders first; pass the implementation to fn(), as in fn(() => value), or return the value from the function fn() already takes, or set the stub in beforeEach',
+      '  order-dependent  src/muirsb/OrderDep.stories.tsx:13 mockReturnValue  Vitest shuffles the tests (sequence.shuffle), and another story in this file resets mocks before it renders, which erases this stub when that story renders first; pass the implementation to fn(), as in fn(() => value), or return the value from the function fn() already takes, or set the stub in beforeEach',
       '  erased  src/SpyStubDefault.stories.tsx:15 mockReturnValue  the mock reset runs before the story renders, so this stub never takes effect; pass the implementation to fn(), as in fn(() => value), or return the value from the function fn() already takes, or set the stub in beforeEach',
       '  unchecked  src/SpyStubMetaOff.stories.tsx:24  no test fails without this stub, so no play checks what it changes; assert in the play what the stubbed value changes',
       '  outcome-unchecked  src/SpyStubOutcome.stories.tsx:17  a test fails or hangs without this stub, but none fails when it settles the other way, so no play checks what its outcome changes; assert in the play what the story shows for this outcome, such as its success or error message',

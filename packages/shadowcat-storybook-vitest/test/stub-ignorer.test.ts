@@ -27,9 +27,15 @@ function resetCase(name: string): string {
   );
 }
 
-async function setup(fixture: string, fileName: string, content: string) {
+async function setup(
+  fixture: string,
+  fileName: string,
+  content: string,
+  options: object = {},
+) {
   const ignorer = muirShadowcatStorybookVitestStubIgnorer(
     {
+      ...options,
       muirShadowcatStorybook: {
         configDir: join(fixtures, fixture, '.storybook'),
       },
@@ -105,11 +111,26 @@ describe('stubIgnorer', () => {
     ]);
   });
 
-  it('gives the order-dependent reason to a stub that only some orders erase', async () => {
+  it('places a stub that only some orders erase, as Vitest runs the stories in the order they are defined', async () => {
     const { reasonsOf } = await setup(
       'no-main',
       'F04OffBeforeDefault.stories.tsx',
       resetCase('F04OffBeforeDefault'),
+    );
+
+    assert.deepEqual(reasonsOf("mockReturnValue('stubbed')"), [undefined]);
+  });
+
+  it("gives the order-dependent reason to a stub that only some orders erase when Stryker's Vitest config shuffles the tests", async () => {
+    const { reasonsOf } = await setup(
+      'no-main',
+      'F04OffBeforeDefault.stories.tsx',
+      resetCase('F04OffBeforeDefault'),
+      {
+        vitest: {
+          configFile: join(fixtures, 'vitest-tags', 'vitest.shuffle.config.ts'),
+        },
+      },
     );
 
     assert.deepEqual(reasonsOf("mockReturnValue('stubbed')"), [

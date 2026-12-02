@@ -48,16 +48,19 @@ a definition-time stub. The mock reset can erase it, so the story renders with a
 
 The ignorer reads the reset settings of the preview, the meta and each story, and gives each definition-time stub a
 verdict. It reports the mutants of every stub that is not kept as Ignored, with a reason that starts with
-`muir-shadowcat-storybook-vitest:` and names the verdict:
+`muir-shadowcat-storybook-vitest:` and names the verdict. An `order-dependent` stub is the exception: Vitest runs a
+file's tests in the order its stories are defined, and in that order the stub takes effect before the story that
+erases it renders, so its mutants are placed. Only when the Vitest project that runs the stories sets
+`sequence.shuffle` are they Ignored, as a shuffled run can render the erasing story first.
 
-| Verdict                       | Meaning                                                                                                            |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `erased`                      | The mock reset runs before the story renders, so the stub never takes effect.                                      |
-| `order-dependent`             | Another story in the file resets mocks before it renders, which erases the stub when that story renders first.     |
-| `unknown`                     | The file sets the story's `parameters.test`, tags or story object in a way that cannot be read without running it. |
-| `once-not-rewritten`          | The mock transformer does not rewrite `Once` stubs, so the reset still erases this one.                            |
-| `chain-not-rewritten`         | The mock transformer rewrites only the first stub of a chain.                                                      |
-| `spy-arguments-not-rewritten` | The mock transformer does not rewrite a stub on a spy call that takes arguments, as in `fn(impl)`.                 |
+| Verdict                       | Meaning                                                                                                                                       |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `erased`                      | The mock reset runs before the story renders, so the stub never takes effect.                                                                 |
+| `order-dependent`             | Vitest shuffles the tests, and another story in the file resets mocks before it renders, which erases the stub when that story renders first. |
+| `unknown`                     | The file sets the story's `parameters.test`, tags or story object in a way that cannot be read without running it.                            |
+| `once-not-rewritten`          | The mock transformer does not rewrite `Once` stubs, so the reset still erases this one.                                                       |
+| `chain-not-rewritten`         | The mock transformer rewrites only the first stub of a chain.                                                                                 |
+| `spy-arguments-not-rewritten` | The mock transformer does not rewrite a stub on a spy call that takes arguments, as in `fn(impl)`.                                            |
 
 The last three verdicts appear only when the mock transformer of `@muirjs/pixie-storybook-vite` runs. Every finding
 gives the same fix: pass the implementation to `fn()`, as in `fn(() => value)`, return the value from the function

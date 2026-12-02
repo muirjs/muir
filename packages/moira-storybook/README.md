@@ -56,7 +56,8 @@ installing one of them installs this one. It has no Stryker peer dependency.
   `muirMoiraStorybookMockTransformerPluginName`: write and read the transformer record.
 - `muirMoiraStorybookProject`, `muirMoiraStorybookIsStoryFile` and `muirMoiraStorybookStoryFilePaths`, with the types
   `MuirMoiraStorybookProject` and `MuirMoiraStorybookProjectLog`: read one Storybook config folder once (its story
-  files, its preview's reset settings, the tag filter, and whether the mock transformer runs) and tell story files
+  files, its preview's reset settings, the tag filter, whether the mock transformer runs, and whether the Vitest
+  project that runs the stories shuffles their tests) and tell story files
   from other files. The caller passes its package name, which starts every message the reader logs or throws. The
   reader loads Storybook and Vitest in a child process. It throws when that process exits with an error or runs
   longer than 5 minutes, with what the process wrote to stderr.

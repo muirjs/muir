@@ -43,12 +43,15 @@ export interface MuirMoiraStorybookProject {
   readonly transformer: 'seen' | 'not-seen';
   readonly previewTest: MuirMoiraStorybookResetSettings;
   readonly testTags: MuirMoiraStorybookTestTags;
+  /** Whether the Vitest project that runs the stories shuffles their tests (`sequence.shuffle`), so a file's stories may render in any order. */
+  readonly shufflesTests: boolean;
 }
 
 type VitestTags =
   | {
       readonly kind: 'resolved';
       readonly tags: MuirMoiraStorybookTagFilter;
+      readonly shufflesTests: boolean;
     }
   | { readonly kind: 'failed'; readonly error: string }
   | { readonly kind: 'no-vitest' }
@@ -108,6 +111,8 @@ function loadProject(
     ...tagFilter(packageName, vitestTags, vitestConfigFile, log),
     previewTags,
   };
+  const shufflesTests =
+    vitestTags.kind === 'resolved' && vitestTags.shufflesTests;
 
   switch (result.kind) {
     case 'loaded': {
@@ -125,6 +130,7 @@ function loadProject(
           : 'not-seen',
         previewTest,
         testTags,
+        shufflesTests,
       };
     }
     case 'no-main': {
@@ -132,14 +138,14 @@ function loadProject(
         `${packageName}: no Storybook main file in ${configDir}, so ${fallbackStoryFiles}`,
       );
 
-      return fallbackProject(configDir, previewTest, testTags);
+      return fallbackProject(configDir, previewTest, testTags, shufflesTests);
     }
     case 'failed': {
       log.warn(
         `${packageName}: Storybook could not load ${configDir}, so ${fallbackStoryFiles}: ${result.error}`,
       );
 
-      return fallbackProject(configDir, previewTest, testTags);
+      return fallbackProject(configDir, previewTest, testTags, shufflesTests);
     }
   }
 }
@@ -214,6 +220,7 @@ function fallbackProject(
   configDir: string,
   previewTest: MuirMoiraStorybookResetSettings,
   testTags: MuirMoiraStorybookTestTags,
+  shufflesTests: boolean,
 ): MuirMoiraStorybookProject {
   return {
     configDir,
@@ -221,6 +228,7 @@ function fallbackProject(
     transformer: 'not-seen',
     previewTest,
     testTags,
+    shufflesTests,
   };
 }
 
@@ -386,6 +394,7 @@ function parseTestTags(value: unknown): VitestTags {
       exclude: exclude ?? [],
       skip: skip ?? [],
     },
+    shufflesTests: muirMoiraStorybookField(value, 'shuffle') === true,
   };
 }
 

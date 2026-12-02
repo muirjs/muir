@@ -31,7 +31,7 @@ const reasons: Readonly<Record<MuirMoiraStorybookReasonVerdict, string>> = {
   erased:
     'the mock reset runs before the story renders, so this stub never takes effect',
   'order-dependent':
-    'another story in this file resets mocks before it renders, which erases this stub when that story renders first',
+    'Vitest shuffles the tests (sequence.shuffle), and another story in this file resets mocks before it renders, which erases this stub when that story renders first',
   unknown:
     "the file sets this story's parameters.test, tags or story object in a way that cannot be read without running it, so whether the mock reset erases this stub is unknown",
   'once-not-rewritten':
@@ -87,29 +87,29 @@ export interface MuirMoiraStorybookStubIgnore {
 
 export function muirMoiraStorybookReasonSites(
   file: MuirMoiraStorybookStoryFile,
-  { previewTest, testTags, transformer }: MuirMoiraStorybookProject,
+  project: MuirMoiraStorybookProject,
 ): readonly MuirMoiraStorybookReasonSite[] {
   const { stubs } = muirMoiraStorybookClassifyStubs(
     file,
-    previewTest,
-    testTags,
+    project.previewTest,
+    project.testTags,
   );
 
-  return siteReasons(stubs, transformer);
+  return siteReasons(stubs, project);
 }
 
 /** Stryker ignores the whole subtree of an ignored node, so a stub call is ignored only when no stub before it in its chain is kept and its spy call takes no arguments; otherwise only its own arguments are. Each reason starts with `pluginName`, the ignorer the user configured. */
 export function muirMoiraStorybookStubIgnores(
   file: MuirMoiraStorybookStoryFile,
-  { previewTest, testTags, transformer }: MuirMoiraStorybookProject,
+  project: MuirMoiraStorybookProject,
   pluginName: string,
 ): readonly MuirMoiraStorybookStubIgnore[] {
   const { stubs } = muirMoiraStorybookClassifyStubs(
     file,
-    previewTest,
-    testTags,
+    project.previewTest,
+    project.testTags,
   );
-  const sites = siteReasons(stubs, transformer);
+  const sites = siteReasons(stubs, project);
 
   return sites.map((site) => {
     const { start, end, verdict } = site;
@@ -141,11 +141,16 @@ export function muirMoiraStorybookStubIgnores(
 
 function siteReasons(
   stubs: readonly MuirMoiraStorybookClassifiedStub[],
-  transformer: MuirMoiraStorybookProject['transformer'],
+  { transformer, shufflesTests }: MuirMoiraStorybookProject,
 ): readonly MuirMoiraStorybookReasonSite[] {
   return stubs.flatMap(
     ({ verdict, ...site }): readonly MuirMoiraStorybookReasonSite[] => {
-      if (verdict === 'kept') {
+      // Vitest runs a file's tests in the order its stories are defined unless it shuffles them, and in that order
+      // an order-dependent stub takes effect before the story that erases it renders.
+      if (
+        verdict === 'kept' ||
+        (verdict === 'order-dependent' && !shufflesTests)
+      ) {
         return [];
       }
 

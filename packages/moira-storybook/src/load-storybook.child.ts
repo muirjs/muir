@@ -90,14 +90,17 @@ async function testTags(
       );
       // Not realpathSync.native, which throws on a RAM disk and gives a mapped drive's UNC path (Vite 8.3.5 utils.ts safeRealpathSync).
       const realStoryFiles = storyFiles.map((file) => realpathSync(file));
-      const env: unknown = (
+      const config = (
         storybookProjects.find((project) =>
           realStoryFiles.some((file) => project.matchesTestGlob(file)),
         ) ?? storybookProjects[0]
-      )?.config.env;
+      )?.config;
+      const env: unknown = config?.env;
 
       return {
         kind: 'resolved',
+        // Vitest 5.1.0 resolveConfig.ts 850-853 resolves `sequence.shuffle` to whether it shuffles tests.
+        shuffle: config?.sequence.shuffle,
         include: muirMoiraStorybookField(env, '__VITEST_INCLUDE_TAGS__'),
         exclude: muirMoiraStorybookField(env, '__VITEST_EXCLUDE_TAGS__'),
         skip: muirMoiraStorybookField(env, '__VITEST_SKIP_TAGS__'),
