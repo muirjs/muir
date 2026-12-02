@@ -89,7 +89,9 @@ By default, the runner runs the files that `node --test` runs: `test.js`, every 
 `.cts`, outside `node_modules`. The default pattern is
 `**/{test,test/**/*,test-*,*[._-]test}.{js,mjs,cjs,ts,mts,cts}`. It does not match `.spec` files, so set `testFiles`
 for those. Set it too when built test files, such as `dist/test/app.test.js`, sit in the working directory, or the
-runner runs them as test files.
+runner runs them as test files, and when CommonJS test files (`.cjs`, `.cts`, or `.js` without
+`"type": "module"`) sit beside your ES module tests: the runner does not support them, so leave them out of
+`testFiles`.
 
 In an Nx workspace, give each project its own configuration, run Stryker from the workspace root, and set
 `testFiles` to the project's tests, relative to the root, as this repository does:

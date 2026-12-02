@@ -620,7 +620,7 @@ the run id and attempt so that each run saves its own file. With GitHub Actions:
     path: reports/stryker-incremental.json
     key: stryker-incremental-${{ runner.os }}-${{ hashFiles('package-lock.json', '.nvmrc', 'stryker.config.*', 'e2e/playwright.config.*', 'e2e/fixtures/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
     restore-keys: stryker-incremental-${{ runner.os }}-${{ hashFiles('package-lock.json', '.nvmrc', 'stryker.config.*', 'e2e/playwright.config.*', 'e2e/fixtures/**') }}-
-- run: npx stryker run --incremental
+- run: npx stryker run --incremental ${{ github.ref == 'refs/heads/main' && '--force' || '' }}
 ```
 
 Replace the paths with your lockfile, Node.js version file, Stryker config, Playwright config and fixture
@@ -629,8 +629,8 @@ job succeeds, so a run that fails `thresholds.break` leaves the older file in th
 
 The hash does not cover the hooks and top-level functions in the spec files, or the application files outside `mutate`.
 Add them to the hash if a full run after each such edit costs less than a result that is wrong and goes
-unnoticed. No hash covers a test that now kills a static mutant, so pass `--force` on the default branch, so
-that each push there runs every mutant and stores fresh results.
+unnoticed. No hash covers a test that now kills a static mutant, so the last step passes `--force` on the
+default branch, here `main`: each push there runs every mutant and stores fresh results.
 
 ## What the runner changes in the Playwright config
 
@@ -718,9 +718,9 @@ run sets.
   that test for a mutant that only such a timer reaches. Dev servers that load route modules at their
   first request, such as Vite's server rendering and Next.js in dev mode, load modules this way.
 - The `webServer` and Playwright global setup run once when a Stryker test runner process starts, not
-  before each mutant run. They run again only at the restarts that
-  [Isolate server-side mutants](#isolate-server-side-mutants) names, which need `webServer.mutate` on, and
-  a restart keeps what the server wrote to its backend, such as a database file. So what one run writes,
+  before each mutant run. They run again when a server stops answering, when a new test runner process
+  replaces one, and at the restarts that [Isolate server-side mutants](#isolate-server-side-mutants) names,
+  which need `webServer.mutate` on. A restart keeps what the server wrote to its backend, such as a database file. So what one run writes,
   in the server's memory or in its backend, is still there in the next, the dry run's writes included. A
   test that signs up user `alice` passes in the dry run, then fails in each later run of the same
   process that runs it, because `alice` exists, and kills a mutant that is not at fault. Write tests that leave the server's state as they
