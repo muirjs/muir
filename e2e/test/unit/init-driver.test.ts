@@ -43,6 +43,39 @@ describe('initKeys', () => {
     );
   });
 
+  it('reads a choice that escape sequences split', () => {
+    assert.equal(
+      muirInitKeys(`? ${runnerPrompt}\n❯ @muirsiryn/\u001b[1;36mnodetest`, {
+        prompt: runnerPrompt,
+        select: '@muirsiryn/nodetest',
+      }),
+      '\r',
+    );
+  });
+
+  it('enters once the cursor redrawn below the prompt is on the choice', () => {
+    assert.equal(
+      muirInitKeys(
+        `? ${runnerPrompt}\n❯ vitest\n  @muirsiryn/nodetest\n  vitest\n❯ @muirsiryn/nodetest`,
+        {
+          prompt: runnerPrompt,
+          select: '@muirsiryn/nodetest',
+        },
+      ),
+      '\r',
+    );
+  });
+
+  it('reads no cursor drawn before the prompt', () => {
+    assert.equal(
+      muirInitKeys(`? Pick one\n❯ @muirsiryn/nodetest\n? ${runnerPrompt}`, {
+        prompt: runnerPrompt,
+        select: '@muirsiryn/nodetest',
+      }),
+      down,
+    );
+  });
+
   it('enters at a prompt that takes the default', () => {
     assert.equal(
       muirInitKeys('? Which reporter(s) do you want to use?\n❯◉ html', {

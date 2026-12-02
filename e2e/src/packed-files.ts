@@ -14,13 +14,14 @@ export async function muirPackedFiles(packageDir: string): Promise<string[]> {
     throw new Error(`npm pack --dry-run failed in ${packageDir}:\n${stderr}`);
   }
 
+  return muirPackedPaths(stdout);
+}
+
+/** The file paths in what `npm pack --dry-run --json` printed. */
+export function muirPackedPaths(stdout: string): string[] {
   const packed: unknown = JSON.parse(stdout);
-  // npm 11 prints an array of packed packages, npm 12 an object keyed by package name.
-  const entries: readonly unknown[] = Array.isArray(packed)
-    ? packed
-    : muirIsRecord(packed)
-      ? Object.values(packed)
-      : [];
+  // npm 11 prints an array of packed packages, npm 12 an object keyed by package name; Object.values reads both.
+  const entries: readonly unknown[] = Object.values(packed ?? {});
   const [entry] = entries;
   const files = muirIsRecord(entry) ? entry['files'] : undefined;
 
