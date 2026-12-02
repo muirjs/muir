@@ -8,6 +8,8 @@ const galleryURL = `http://localhost:${port}/playwright/gallery/index.html`;
 export default defineConfig({
   testDir: './component-tests',
   fullyParallel: true,
+  // On CI, each failing test also shows as an annotation on the run, next to Playwright's CI default, dot.
+  reporter: process.env['CI'] ? [['dot'], ['github']] : 'list',
   projects: [
     {
       name: 'components',

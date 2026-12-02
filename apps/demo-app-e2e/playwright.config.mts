@@ -32,8 +32,16 @@ const baseURL = process.env['BASE_URL'] || webServerAddress;
  * `playwright.config.mts` via its extension list
  * (.ts/.js/.mts/.mjs/.cts/.cjs).
  */
+const preset = nxE2EPreset(import.meta.dirname, { testDir: './src' });
+const presetReporters =
+  typeof preset.reporter === 'string'
+    ? [[preset.reporter]]
+    : (preset.reporter ?? []);
+
 export default defineConfig({
-  ...nxE2EPreset(import.meta.dirname, { testDir: './src' }),
+  ...preset,
+  // On CI, each failing test also shows as an annotation on the run.
+  reporter: isCI ? [...presetReporters, ['github']] : presetReporters,
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     baseURL,
