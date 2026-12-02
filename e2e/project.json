@@ -98,7 +98,19 @@
         "react-16": { "env": { "MUIR_E2E_REACT": "16.14.0" } },
         "react-17": { "env": { "MUIR_E2E_REACT": "17.0.2" } },
         "react-18": { "env": { "MUIR_E2E_REACT": "18.3.1" } },
-        "react-19": { "env": { "MUIR_E2E_REACT": "19.3.1" } }
+        "react-19": { "env": { "MUIR_E2E_REACT": "19.3.1" } },
+        "happy-dom": {
+          "env": {
+            "MUIR_E2E_REACT": "19.3.1",
+            "MUIR_E2E_STORYBOOK_ENVIRONMENT": "happy-dom"
+          }
+        },
+        "jsdom": {
+          "env": {
+            "MUIR_E2E_REACT": "19.3.1",
+            "MUIR_E2E_STORYBOOK_ENVIRONMENT": "jsdom"
+          }
+        }
       }
     },
     "e2e-playwright": {

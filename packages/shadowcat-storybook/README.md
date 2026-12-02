@@ -41,8 +41,13 @@ Seven packages work together. This README describes the setup they share.
 - Vitest 4 or 5, tested on 5.1.0. Without Vitest, the plugins cannot read the addon's tag filter and take the stories
   tagged `test` as the tested stories.
 - Vite 5 to 8, for the Vite plugins of `@muirjs/pixie-storybook-vite`.
-- Vitest browser mode for the story tests. The setup below uses `@vitest/browser-playwright` with Chromium, which
-  `npx playwright install chromium` installs.
+- Vitest browser mode, happy-dom or jsdom for the story tests. The setup below uses browser mode with
+  `@vitest/browser-playwright` and Chromium, which `npx playwright install chromium` installs. For happy-dom or
+  jsdom, install it and set `test.environment` in the Storybook project instead of `test.browser`. With jsdom, also
+  give the window a clipboard in a setup file, as Storybook 10.6.5 gives a play function its `userEvent` only when
+  the window has one:
+  `Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: {} });`. The end-to-end tests
+  run the same Storybook project in all three, tested on happy-dom 21.0.4 and jsdom 31.0.1.
 - Node.js 22.18 or a later 22.x, 24.11 or a later 24.x, or 26.13 or a later 26.x.
 - One copy of `@babel/traverse` 8 shared by `@stryker-mutator/instrumenter` and its `@babel/core`. With two copies,
   Stryker walks each file without the file name, and the plugins stop the run with an error that says so. Run

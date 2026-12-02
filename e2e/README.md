@@ -21,7 +21,9 @@ a private Nx project.
   Stryker's instrumenter one copy of `@babel/traverse`, runs the story tests in Chromium, then both Stryker
   configurations, and checks the mutants and their statuses. Run it once per supported React major with `npx nx run e2e:e2e-storybook-react:react-16`,
   `:react-17`, `:react-18` or `:react-19`. It needs the Chromium of the `playwright` version in the fixture's
-  `package.json`, so CI runs it in the `browser` job; keep that version in step with the job's image.
+  `package.json`, so CI runs it in the `browser` job; keep that version in step with the job's image. The
+  `:happy-dom` and `:jsdom` configurations run the same test with React 19 in those simulated browser environments
+  instead (`MUIR_E2E_STORYBOOK_ENVIRONMENT`), and CI runs them in the `simulated-browser` job, which has no browser.
 - `test/browser/playwright.e2e.ts`: runs the Playwright test runner, `@muirjs/siryn-playwright`, on a small Vite page
   with one Playwright spec, `fixtures/playwright`, under each supported `@stryker-mutator/core` minor. It installs only
   the packed runner and one core version, runs Stryker, and checks the installed core version, the mutants and their

@@ -32,6 +32,21 @@ if (react === undefined || !/^\d+\.\d+\.\d+$/.test(react)) {
   );
 }
 
+// The fixture's Vitest config reads it too: the story tests run in Chromium, or in a simulated browser environment.
+const { MUIR_E2E_STORYBOOK_ENVIRONMENT: environment = 'browser' } = process.env;
+const projects: Readonly<Record<string, string>> = {
+  browser: 'storybook (chromium)',
+  'happy-dom': 'happy-dom',
+  jsdom: 'jsdom',
+};
+const project = projects[environment];
+
+if (project === undefined) {
+  throw new Error(
+    `Set MUIR_E2E_STORYBOOK_ENVIRONMENT to browser, happy-dom or jsdom, or leave it unset for browser. It is "${environment}".`,
+  );
+}
+
 const concurrency = muirConcurrency(process.env);
 const dirPrefix = 'muir-storybook-react-e2e-';
 
@@ -82,8 +97,17 @@ await muirInstallPacked(dir, [
 // First, on the fresh install: a Stryker run would leave Vite's dependency cache warm for the story tests.
 const storyTests = await muirExec(
   process.execPath,
-  [join('node_modules', 'vitest', 'vitest.mjs'), 'run'],
-  { cwd: dir, env: muirConsumerEnv(tmp, process.env), timeoutMs: 5 * 60_000 },
+  [join('node_modules', 'vitest', 'vitest.mjs'), 'run', '--reporter=verbose'],
+  {
+    cwd: dir,
+    // Plain text, so the story lines read without escape codes.
+    env: {
+      ...muirConsumerEnv(tmp, process.env),
+      NO_COLOR: '1',
+      FORCE_COLOR: '0',
+    },
+    timeoutMs: 5 * 60_000,
+  },
 );
 const reporters = ['muir-banshee-storybook-vitest'];
 const components = await muirStryker(dir, 'stryker.config.mjs', concurrency, {
@@ -152,6 +176,20 @@ it('installs every Muir package from a packed tarball, none from the registry', 
 
 it('passes the story tests on a fresh install', () => {
   assert.equal(storyTests.exitCode, 0, storyTests.stdout + storyTests.stderr);
+});
+
+it(`runs each story test in the ${environment} project`, () => {
+  assert.deepEqual(
+    [...storyTests.stdout.matchAll(/✓ \|([^|]+)\| (\S+ > \S+)/g)]
+      .map(([, name, story]) => `${String(name)} ${String(story)}`)
+      .sort(),
+    [
+      `${project} src/Counter.stories.tsx > Default`,
+      `${project} src/Counter.stories.tsx > Wrapped`,
+      `${project} src/Pinger.stories.tsx > Replies`,
+    ],
+    storyTests.stdout,
+  );
 });
 
 it('mutates the components with the React mutators and reports the class names as Ignored', () => {

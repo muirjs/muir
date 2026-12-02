@@ -2318,3 +2318,36 @@ override respects when given, or a way to name how many frames to skip.
 runner, and whether IDE integrations already rely on the current behaviour.
 
 Muir's side: `packages/madrox-node-test/README.md`, "Outcomes that come from `node:test`".
+
+## storybookjs/storybook: a play function gets no `userEvent` under jsdom
+
+**Versions.** `storybook` and `@storybook/addon-vitest` 10.6.5, `@storybook/react-vite` 10.6.5, Vitest 5.1.0,
+jsdom 26.1.0, 28.0.0, 30.0.0 and 31.0.1 (all the same), Node.js 26.13.1, Windows 11 arm64.
+
+**Reproduction.** A Storybook React project whose Vitest project runs `storybookTest({ configDir: '.storybook' })`
+with `test: { environment: 'jsdom' }` and no other plugin, and a story whose play function calls
+`await userEvent.click(canvas.getByRole('button'))` with `userEvent` taken from the play context. `vitest run`
+fails the story with `TypeError: userEvent.click is not a function`. The same project passes in happy-dom and in
+browser mode with Chromium.
+
+**Cause.** `enhanceContext` in `code/core/src/test/preview.ts` sets `context.userEvent` only when
+`globalThis.window?.navigator?.clipboard` exists, so that `userEvent.setup()` is not called where it would throw
+(React Native). jsdom has no `navigator.clipboard`, so the play context keeps a `userEvent` without the user-event
+methods.
+
+**Expected.** Storybook's docs name jsdom as an environment for the story tests, so a play function's `userEvent`
+works there; or the docs say what jsdom needs.
+
+**Suggested fix.** Check for a DOM (`globalThis.document`) rather than the clipboard before `userEvent.setup()`,
+which installs its own clipboard stub; Storybook already restores the original clipboard afterwards. Or document
+the workaround.
+
+**Workaround.** A Vitest setup file that runs before the stories:
+`Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: {} });`. Measured: all three
+stories of the fixture pass under jsdom 31.0.1.
+
+**Before filing.** Search the Storybook issues for "jsdom userEvent clipboard", and check the `next` branch's
+`preview.ts`.
+
+Muir's side: `e2e/fixtures/storybook-react/jsdom-clipboard.setup.ts`, and the `@muirjs/shadowcat-storybook` README's
+requirements.

@@ -76,6 +76,29 @@ jobs:
       - run: npx nx run e2e:e2e
       - run: npx nx run e2e:e2e-init
 
+  # The Storybook end-to-end run in the simulated browser environments Storybook supports, on a runner without
+  # Playwright's browsers, so a story test that needs a browser fails here.
+  simulated-browser:
+    name: Simulated browser (${{ matrix.environment }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MUIR_E2E_CONCURRENCY: 2
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [happy-dom, jsdom]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx nx run e2e:e2e-storybook-react:${{ matrix.environment }}
+
   # The mutation job's matrix: one row per Stryker config, or one per shard of a config that mutation-shards.json
   # cuts. Each row also holds `slug`, which names the report artifact, as an artifact name cannot hold the slash of a
   # project name; `root`, the config's folder; and `mutated`, the patterns of the files the row mutates.
