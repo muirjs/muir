@@ -100,7 +100,8 @@ the commit, so every commit in the history passes `prettier --check` on its own.
 
 The workspace mutation tests itself with its own packages: every package's Stryker config runs its tests on
 `@muirjs/siryn-node-test` and adds the `@muirjs/proteus-node` mutators, and the test-code configs use the
-`@muirjs/proteus-node-test` mutators. Every package config fails below a mutation score of 100; the demo app's
+`@muirjs/proteus-node-test` mutators. A config named `stryker.test-browser.config.mjs` mutates tests that drive a
+browser, so its CI row runs in Playwright's image. Every package config fails below a mutation score of 100; the demo app's
 three browser configs break one mutant below their last measured score
 ([ADR 0011](docs/adr/0011-gate-on-a-mutation-score-of-100.md)).
 

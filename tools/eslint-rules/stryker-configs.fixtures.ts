@@ -6,7 +6,7 @@ export const workspaceRoot = join(import.meta.dirname, '..', '..');
 export interface StrykerConfigRow {
   readonly file: string;
   readonly project: string;
-  readonly config: 'src' | 'test-code';
+  readonly config: 'src' | 'test-code' | 'test-browser';
   readonly mutate: readonly string[];
 }
 
@@ -172,6 +172,12 @@ export const configs: readonly StrykerConfigRow[] = [
     project: '@muirjs/siryn-playwright',
     config: 'test-code',
     mutate: ['packages/siryn-playwright/test/*.test.ts'],
+  },
+  {
+    file: 'packages/siryn-playwright/stryker.test-browser.config.mjs',
+    project: '@muirjs/siryn-playwright',
+    config: 'test-browser',
+    mutate: ['packages/siryn-playwright/test/browser/*.test.ts'],
   },
   {
     file: 'packages/test-util-ignorer-packages/stryker.config.mjs',

@@ -26,6 +26,8 @@ export interface MuirMutationMatrixRow {
   readonly shard?: string;
   /** The shard's `--mutate` value. */
   readonly mutate?: string;
+  /** Set when the config's tests drive a browser, which its name says (`stryker.test-browser.config.mjs`). */
+  readonly browser?: true;
 }
 
 /** Each sharded run's shards but the last, as Stryker `mutate` patterns, by `<project>:mutate-<config>`. */
@@ -159,12 +161,18 @@ export function muirMutationMatrix(
   }
 
   return configs.flatMap(({ file, project, config, mutate }) => {
+    const browser: Pick<MuirMutationMatrixRow, 'browser'> = config.endsWith(
+      'browser',
+    )
+      ? { browser: true }
+      : {};
     const row = {
       project,
       config,
       slug: project.slice(project.indexOf('/') + 1),
       root: posix.dirname(file),
       mutated: mutate.join(','),
+      ...browser,
     };
     const shards = cuts.get(muirRunKey({ project, config }));
 

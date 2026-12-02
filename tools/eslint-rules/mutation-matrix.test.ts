@@ -58,6 +58,27 @@ describe('muirMutationMatrix', () => {
     ]);
   });
 
+  it('flags the rows of a config named for a browser, shards included, and no other row', () => {
+    assert.deepEqual(
+      muirMutationMatrix(
+        [
+          srcConfig,
+          {
+            ...srcConfig,
+            file: 'packages/a/stryker.test-browser.config.mjs',
+            config: 'test-browser',
+          },
+        ],
+        new Map([['@muirjs/a:mutate-test-browser', [['packages/a/src/b.ts']]]]),
+      ).map(({ config, shard, browser }) => ({ config, shard, browser })),
+      [
+        { config: 'src', shard: undefined, browser: undefined },
+        { config: 'test-browser', shard: 'a', browser: true },
+        { config: 'test-browser', shard: 'b', browser: true },
+      ],
+    );
+  });
+
   it('keeps the name of a project without a scope as its slug', () => {
     assert.deepEqual(
       muirMutationMatrix(
@@ -574,6 +595,44 @@ describe('ci.yml', () => {
     assert.match(
       String(fieldOf(step, 'run')),
       /node --conditions=@muirjs\/source tools\/eslint-rules\/mutation-matrix\.cli\.ts\)\n.*"matrix=\$matrix" >> "\$GITHUB_OUTPUT"/,
+    );
+  });
+
+  it("runs a browser row in the browser job's Playwright image, and every other row on the runner", () => {
+    const browserImage = String(fieldOf(jobs, 'browser', 'container', 'image'));
+
+    assert.equal(
+      String(fieldOf(jobs, 'mutation', 'container', 'image')),
+      `\${{ matrix.browser && '${browserImage}' || '' }}`,
+    );
+  });
+});
+
+describe('the Playwright image', () => {
+  const workflows = ['ci.yml', 'mutation.yml'].map((name) =>
+    readFileSync(join(workspaceRoot, '.github/workflows', name), 'utf8'),
+  );
+  const root: unknown = JSON.parse(
+    readFileSync(join(workspaceRoot, 'package.json'), 'utf8'),
+  );
+  const playwright = String(
+    fieldOf(root, 'devDependencies', '@playwright/test'),
+  );
+
+  it('is one image in every workflow, of the Playwright version the workspace pins', () => {
+    assert.deepEqual(
+      [
+        ...new Set(
+          workflows.flatMap((text) =>
+            [...text.matchAll(/mcr\.microsoft\.com\/playwright:[^\s']+/g)].map(
+              ([image]) => image,
+            ),
+          ),
+        ),
+      ],
+      [
+        `mcr.microsoft.com/playwright:v${playwright}-noble@sha256:47b510dd9230bf0b9bfc9b20102241e577ea7a99334ab4c3ca19f19770e9b8ea`,
+      ],
     );
   });
 });

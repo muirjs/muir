@@ -74,9 +74,43 @@
           "{workspaceRoot}/tsconfig.base.json"
         ]
       },
-      "mutate": {},
+      "mutate": {
+        "dependsOn": [
+          "mutate-src",
+          "mutate-test-code",
+          "mutate-test-browser"
+        ]
+      },
       "mutate-src": {},
-      "mutate-test-code": {}
+      "mutate-test-code": {},
+      "mutate-test-browser": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "parallelism": false,
+        "dependsOn": [
+          "build"
+        ],
+        "inputs": [
+          "default",
+          "^production",
+          "mutation"
+        ],
+        "outputs": [
+          "{workspaceRoot}/reports/mutation/{projectName}.test-browser.html",
+          "{workspaceRoot}/reports/mutation/{projectName}.test-browser.json"
+        ],
+        "options": {
+          "cwd": "{workspaceRoot}",
+          "parallel": false,
+          "commands": [
+            "node --conditions=@muirjs/source node_modules/@stryker-mutator/core/bin/stryker.js run {projectRoot}/stryker.test-browser.config.mjs",
+            {
+              "command": "node tools/eslint-rules/runtime-errors.cli.ts reports/mutation/{projectName}.test-browser.json",
+              "forwardAllArgs": false
+            }
+          ]
+        }
+      }
     }
   },
   "scripts": {
