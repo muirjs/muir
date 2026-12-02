@@ -269,7 +269,11 @@ async function init(
 async function initWith(
   alias: string,
   { root, env }: { readonly root: string; readonly env: NodeJS.ProcessEnv },
-): Promise<{ readonly actual: unknown; readonly expected: unknown }> {
+): Promise<{
+  readonly projectDir: string;
+  readonly actual: unknown;
+  readonly expected: unknown;
+}> {
   const manifest = readManifest(join(packagesDir, alias));
   const aliasName = String(manifest['name']);
   const initConfig = manifest['initStrykerConfig'];
@@ -316,6 +320,7 @@ async function initWith(
   assert.ok(muirIsRecord(devDependencies));
 
   return {
+    projectDir,
     actual: {
       config: Object.fromEntries(
         Object.keys(initConfig).map((key) => [key, strykerConfig[key]]),
@@ -328,16 +333,64 @@ async function initWith(
   };
 }
 
+/**
+ * Adds a function with a test that kills each of its mutants to the project in `projectDir`, runs Stryker there with
+ * the config init wrote, unedited, and gives back its exit code and the score its clear-text table shows.
+ */
+async function runWithInitConfig(
+  projectDir: string,
+  env: NodeJS.ProcessEnv,
+): Promise<{ readonly exitCode: number | null; readonly score: string }> {
+  mkdirSync(join(projectDir, 'src'));
+  mkdirSync(join(projectDir, 'test'));
+  writeFileSync(
+    join(projectDir, 'src', 'sum.mjs'),
+    'export function sum(a, b) {\n  return a + b;\n}\n',
+  );
+  writeFileSync(
+    join(projectDir, 'test', 'sum.test.mjs'),
+    [
+      "import assert from 'node:assert/strict';",
+      "import { test } from 'node:test';",
+      "import { sum } from '../src/sum.mjs';",
+      '',
+      "test('sum', () => {",
+      '  assert.equal(sum(1, 2), 3);',
+      '});',
+      '',
+    ].join('\n'),
+  );
+  const { exitCode, stdout, stderr } = await muirExec(
+    process.execPath,
+    [npmCli, 'exec', '--', 'stryker', 'run'],
+    {
+      cwd: projectDir,
+      // Plain text, so the score reads from the table.
+      env: { ...env, NO_COLOR: '1', FORCE_COLOR: '0' },
+      timeoutMs: initTimeoutMs,
+    },
+  );
+
+  return {
+    exitCode,
+    score:
+      /All files\s*\|\s*([\d.]+)/.exec(stdout)?.[1] ?? `${stdout}\n${stderr}`,
+  };
+}
+
 describe('npm init stryker with the workspace packages in a registry', () => {
   // One registry for both runners: publishing takes most of the time.
-  it('lists each runner and writes its init config', async (t) => {
+  it('lists each runner and writes an init config that runs unedited', async (t) => {
     const registry = await startRegistry(t);
     const nodeTest = await initWith('muirsiryn-nodetest', registry);
     const playwright = await initWith('muirsiryn-playwright', registry);
+    // The Playwright runner needs a browser and a web app to run; the node:test one runs here.
+    const run = await runWithInitConfig(nodeTest.projectDir, registry.env);
 
     assert.deepEqual(
       [nodeTest.actual, playwright.actual],
       [nodeTest.expected, playwright.expected],
     );
+    assert.deepEqual(run, { exitCode: 0, score: '100.00' });
   });
 });
