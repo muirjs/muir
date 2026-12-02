@@ -27,6 +27,13 @@ a private Nx project.
   the packed runner and one core version, runs Stryker, and checks the installed core version, the mutants and their
   statuses. Run it with `npx nx run e2e:e2e-playwright:stryker-10-0` or `:stryker-10-1`. Like the Storybook test, it
   needs the Chromium of the `@playwright/test` version in the fixture's `package.json` and runs in the `browser` job.
+- `test/registry/init.e2e.ts`: starts a Verdaccio registry with the config in `verdaccio/`, publishes the two
+  `node:test` and Playwright runners and their `@muirsiryn/*` names to it, and runs `npm init stryker` in an empty
+  project for each name. It checks that the wizard lists the name as a test runner and writes the name's
+  `initStrykerConfig` and devDependencies. Verdaccio answers no keyword search, so the plugin
+  `src/keyword-search.ts` answers the one `npm init stryker` makes. Packages from npmjs come through Verdaccio's
+  uplink. Run it with `npx nx run e2e:e2e-init`. `npx nx run e2e:local-registry` starts the same registry on port
+  4873 for a manual run; it changes no npm config.
 - `src/oss/`: the driver that runs Stryker on pinned open-source `node:test` projects twice, with this runner and with
   Stryker's `command` runner, and compares the two reports. Run it with `npx nx run e2e:oss`.
 - `test/unit/`: the unit tests of the driver and of the report tools in `src/`. Run them with `npx nx test e2e`.

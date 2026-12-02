@@ -1,0 +1,40 @@
+# The local registry of the init end-to-end test (target e2e:local-registry). The test publishes the workspace's
+# packages to it, and `npm init stryker` finds the test runners through the keyword-search middleware.
+storage: ../../tmp/local-registry/storage
+plugins: ./plugins
+
+# Verdaccio 6.11.2 loads the plugin whatever `enabled` says; without it, `npm init stryker` lists no runner.
+middlewares:
+  keyword-search:
+    enabled: true
+
+uplinks:
+  npmjs:
+    url: https://registry.npmjs.org/
+    maxage: 60m
+    # npm caches the tarballs itself; Verdaccio's own copy fails to save on Windows when two installs fetch one.
+    cache: false
+
+packages:
+  # The workspace's packages come only from this registry, never from npmjs.
+  '@muirjs/*':
+    access: $all
+    publish: $all
+    unpublish: $all
+  '@muirsiryn/*':
+    access: $all
+    publish: $all
+    unpublish: $all
+  '**':
+    access: $all
+    publish: $all
+    unpublish: $all
+    proxy: npmjs
+
+log:
+  type: stdout
+  format: pretty
+  level: warn
+
+publish:
+  allow_offline: true

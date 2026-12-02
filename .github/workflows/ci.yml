@@ -74,6 +74,7 @@ jobs:
       - run: npm ci
       # demo-app-e2e's e2e target drives a browser, so the browser job runs it.
       - run: npx nx run e2e:e2e
+      - run: npx nx run e2e:e2e-init
 
   # The mutation job's matrix: one row per Stryker config, or one per shard of a config that mutation-shards.json
   # cuts. Each row also holds `slug`, which names the report artifact, as an artifact name cannot hold the slash of a

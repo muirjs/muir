@@ -123,6 +123,34 @@
         "stryker-10-1": { "env": { "MUIR_E2E_STRYKER": "10.1.1" } }
       }
     },
+    "e2e-init": {
+      "command": "node --test \"e2e/test/registry/init.e2e.ts\"",
+      "options": { "cwd": "{workspaceRoot}" },
+      "cache": true,
+      "parallelism": false,
+      "dependsOn": ["^build"],
+      "inputs": [
+        "default",
+        "!{projectRoot}/src/oss/**/*",
+        "!{projectRoot}/test/unit/**/*",
+        "!{projectRoot}/stryker*.config.mjs",
+        "!{projectRoot}/tsconfig.stryker.json",
+        "^production",
+        "nodeVersion",
+        "{workspaceRoot}/package.json",
+        { "externalDependencies": ["verdaccio"] }
+      ]
+    },
+    "local-registry": {
+      "executor": "@nx/js:verdaccio",
+      "options": {
+        "port": 4873,
+        "listenAddress": "127.0.0.1",
+        "config": "e2e/verdaccio/config.yml",
+        "storage": "tmp/local-registry/storage",
+        "location": "none"
+      }
+    },
     "mutate": {},
     "mutate-src": {},
     "mutate-test-code": {}

@@ -3,8 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
-import { muirExec } from '../src/exec.ts';
-import { muirNpmCli } from '../src/fixture.ts';
+import { muirPackedFiles } from '../src/packed-files.ts';
 import { muirIsRecord } from '../src/report.ts';
 
 const packagesDir = join(import.meta.dirname, '..', '..', 'packages');
@@ -26,27 +25,8 @@ function isPublished(manifest: Record<string, unknown>): boolean {
 }
 
 /** The files that `npm pack` would put in the tarball of `packages/<name>`. */
-async function packedFiles(name: string): Promise<string[]> {
-  const { exitCode, stdout, stderr } = await muirExec(
-    process.execPath,
-    [muirNpmCli(process.env, process.execPath), 'pack', '--dry-run', '--json'],
-    { cwd: join(packagesDir, name) },
-  );
-  assert.equal(exitCode, 0, stderr);
-  const packed: unknown = JSON.parse(stdout);
-  // npm 11 prints an array of packed packages, npm 12 an object keyed by package name.
-  const entries: readonly unknown[] = Array.isArray(packed)
-    ? packed
-    : muirIsRecord(packed)
-      ? Object.values(packed)
-      : [];
-  const [entry] = entries;
-  const files = muirIsRecord(entry) ? entry['files'] : undefined;
-  assert.ok(Array.isArray(files), `npm pack printed no files:\n${stdout}`);
-
-  return files.map((file: unknown) =>
-    muirIsRecord(file) ? String(file['path']) : '',
-  );
+function packedFiles(name: string): Promise<string[]> {
+  return muirPackedFiles(join(packagesDir, name));
 }
 
 /** The files a consumer's import can resolve to: every target of `exports` except the workspace's source condition. */
