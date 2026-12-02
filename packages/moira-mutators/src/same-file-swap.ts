@@ -61,8 +61,8 @@ export function muirMoiraMutatorsSwapMutator<const TName extends string>(
           `${name}: Stryker's instrumenter walked a file without Babel's File, so this mutator cannot read the file's ` +
             "other calls. This happens when the project's install holds two copies of @babel/traverse, one for " +
             '@stryker-mutator/instrumenter and one for its @babel/core. Run `npm ls @babel/traverse` to see them, ' +
-            'then give the instrumenter the copy its @babel/core uses with an npm override in package.json, such as ' +
-            '"overrides": { "@stryker-mutator/instrumenter": { "@babel/traverse": "8.1.4" } }, and install again.',
+            'then pin every @babel/traverse 8 to the version your @babel/core uses with an npm override in ' +
+            'package.json, such as "overrides": { "@babel/traverse@^8": "8.1.4" }, and install again.',
         );
       }
 

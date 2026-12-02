@@ -21,9 +21,9 @@ are experimental. The package is private and not on npm yet.
 - One copy of `@babel/traverse` 8 shared by `@stryker-mutator/instrumenter` and its `@babel/core`. With two copies,
   Stryker walks each file without Babel's File, and the mutators that swap one literal for another of the same file
   (`MuirProteusPlaywrightTestIdLocator`, `MuirProteusPlaywrightRoleLocator` and `MuirProteusPlaywrightMountStory`)
-  stop the run with an error that says so. Run `npm ls @babel/traverse` to see the copies, then point the
-  instrumenter at the copy its `@babel/core` uses with an npm override and install again, for example
-  `"overrides": { "@stryker-mutator/instrumenter": { "@babel/traverse": "8.1.4" } }`.
+  stop the run with an error that says so. Run `npm ls @babel/traverse` to see the copies, then pin every
+  `@babel/traverse` 8 to the version your `@babel/core` uses with an npm override and install again, for example
+  `"overrides": { "@babel/traverse@^8": "8.1.4" }`.
 
 ## Turn the mutators on
 

@@ -2282,9 +2282,11 @@ instrumenter's folder, build `new File({ filename: 'example.ts' }, { code, ast, 
 copy that built the File; or take `traverse` from `@babel/core` (`import { traverse } from '@babel/core'`) and drop
 the direct `@babel/traverse` dependency.
 
-**Workaround.** `"overrides": { "@stryker-mutator/instrumenter": { "@babel/traverse": "8.1.4" } }`, with the version
-`@babel/core` resolves, then install again. Measured: one copy, `path.hub` present, and a Storybook project's Stryker
-run completes.
+**Workaround.** `"overrides": { "@babel/traverse@^8": "8.1.4" }`, with the version `@babel/core` resolves, then
+install again. Measured: one copy, `path.hub` present, and a Storybook project's Stryker run completes. An override
+scoped to the instrumenter (`"@stryker-mutator/instrumenter": { "@babel/traverse": "8.1.4" }`) splits the copies
+again as soon as a newer `@babel/traverse` comes out: measured on 2026-12-02, when 8.1.5 went to `@babel/core` at the
+root and the instrumenter kept 8.1.4.
 
 **Evidence.** The hub probe and both installs (one copy and two copies) of the Muir end-to-end Storybook run; the
 folders are not in the repository. Muir's side: `docs/adr/0014-pin-babel-so-the-instrumenter-shares-one-traverse.md`.

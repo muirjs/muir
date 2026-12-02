@@ -70,9 +70,7 @@
   },
   "overrides": {
     "mutation-testing-elements": "3.9.0",
-    "@stryker-mutator/instrumenter": {
-      "@babel/traverse": "8.1.4"
-    },
+    "@babel/traverse@^8": "8.1.4",
     "eslint-plugin-import": {
       "eslint": "$eslint"
     },

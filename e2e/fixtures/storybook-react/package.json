@@ -3,9 +3,7 @@
   "private": true,
   "type": "module",
   "overrides": {
-    "@stryker-mutator/instrumenter": {
-      "@babel/traverse": "8.1.4"
-    }
+    "@babel/traverse@^8": "8.1.4"
   },
   "devDependencies": {
     "@storybook/addon-vitest": "10.6.5",

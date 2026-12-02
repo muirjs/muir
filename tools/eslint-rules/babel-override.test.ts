@@ -5,10 +5,7 @@ import { describe, it } from 'node:test';
 
 import { muirTestEach } from '@muirjs/madrox-node-test';
 
-import {
-  instrumenterOverrideSnippet,
-  instrumenterTraverseOverride,
-} from './babel-override.ts';
+import { traverseOverride, traverseOverrideSnippet } from './babel-override.ts';
 import { workspaceRoot } from './stryker-configs.fixtures.ts';
 
 function read(path: string): string {
@@ -19,49 +16,49 @@ function manifest(path: string): unknown {
   return JSON.parse(read(path));
 }
 
-describe('instrumenterTraverseOverride', () => {
-  it("reads the @babel/traverse version a manifest's overrides give @stryker-mutator/instrumenter", () => {
+describe('traverseOverride', () => {
+  it("reads the version a manifest's overrides pin every @babel/traverse 8 to", () => {
     assert.equal(
-      instrumenterTraverseOverride({
-        overrides: {
-          '@stryker-mutator/instrumenter': { '@babel/traverse': '8.1.4' },
-        },
-      }),
+      traverseOverride({ overrides: { '@babel/traverse@^8': '8.1.4' } }),
       '8.1.4',
     );
   });
 
   it('finds none in a manifest without that override', () => {
-    assert.equal(instrumenterTraverseOverride({}), undefined);
+    assert.equal(traverseOverride({}), undefined);
     assert.equal(
-      instrumenterTraverseOverride({ overrides: { other: { x: '1' } } }),
+      traverseOverride({ overrides: { '@babel/traverse': '8.1.4' } }),
       undefined,
     );
     assert.equal(
-      instrumenterTraverseOverride({
+      traverseOverride({
         overrides: {
-          '@stryker-mutator/instrumenter': { '@babel/traverse': 8 },
+          '@stryker-mutator/instrumenter': { '@babel/traverse': '8.1.4' },
         },
       }),
+      undefined,
+    );
+    assert.equal(
+      traverseOverride({ overrides: { '@babel/traverse@^8': 8 } }),
       undefined,
     );
   });
 });
 
-describe('instrumenterOverrideSnippet', () => {
-  it('writes the override as the README and the error message show it', () => {
+describe('traverseOverrideSnippet', () => {
+  it('writes the override as the READMEs and the error messages show it', () => {
     assert.equal(
-      instrumenterOverrideSnippet('8.1.4'),
-      '"overrides": { "@stryker-mutator/instrumenter": { "@babel/traverse": "8.1.4" } }',
+      traverseOverrideSnippet('8.1.4'),
+      '"overrides": { "@babel/traverse@^8": "8.1.4" }',
     );
   });
 });
 
 describe("the workspace's @babel/traverse override", () => {
   const root = manifest('package.json');
-  const version = instrumenterTraverseOverride(root);
+  const version = traverseOverride(root);
 
-  it('gives the instrumenter the @babel/traverse the workspace root installs', () => {
+  it('pins @babel/traverse 8 to the version the workspace root installs', () => {
     const installed =
       typeof root === 'object' &&
       root !== null &&
@@ -78,9 +75,7 @@ describe("the workspace's @babel/traverse override", () => {
 
   it('is the override of the Storybook end-to-end fixture', () => {
     assert.equal(
-      instrumenterTraverseOverride(
-        manifest('e2e/fixtures/storybook-react/package.json'),
-      ),
+      traverseOverride(manifest('e2e/fixtures/storybook-react/package.json')),
       version,
     );
   });
@@ -92,8 +87,8 @@ describe("the workspace's @babel/traverse override", () => {
     'packages/moira-mutators/src/same-file-swap.ts',
   ])('is the override %s names', (path) => {
     assert.ok(
-      read(path).includes(instrumenterOverrideSnippet(version ?? '')),
-      `${path} does not name ${instrumenterOverrideSnippet(version ?? '')}`,
+      read(path).includes(traverseOverrideSnippet(version ?? '')),
+      `${path} does not name ${traverseOverrideSnippet(version ?? '')}`,
     );
   });
 });

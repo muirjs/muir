@@ -35,3 +35,8 @@ change that breaks the documented setup fails here first.
   `@muirjs/proteus-storybook-test` use, read the file through `path.hub` too. They now throw the same error, and the
   `@muirjs/proteus-playwright` README lists the override among its requirements; before, a split install made the
   self-check blame a second copy of the instrumenter.
+- 2026-12-02: the override now pins every `@babel/traverse` 8, `"@babel/traverse@^8": "8.1.4"`, instead of only the
+  instrumenter's copy. When `@babel/traverse` 8.1.5 came out, a fresh install of the Storybook end-to-end fixture
+  resolved it for `@babel/core` at the root while the override kept the instrumenter on 8.1.4, so the copies split
+  again and the plugins stopped every run. With the range key, the same install holds one 8.x copy, 8.1.4, and
+  leaves `react-docgen`'s Babel 7 copy alone; a later Babel release cannot split it.
