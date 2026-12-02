@@ -391,7 +391,7 @@ describe('storybookReporter', () => {
     );
   });
 
-  it('reports the order-dependent and unknown stubs with their files and lines', (t) => {
+  it('reports the order-dependent stubs with their files and lines', (t) => {
     const { reporter, findings } = shuffledSetup(t);
 
     reporter.onMutationTestReportReady(recordedReport);
@@ -400,16 +400,9 @@ describe('storybookReporter', () => {
       findings().filter(
         (finding) =>
           muirMoiraStorybookIsRecord(finding) &&
-          (finding['verdict'] === 'order-dependent' ||
-            finding['verdict'] === 'unknown'),
+          finding['verdict'] === 'order-dependent',
       ),
       [
-        {
-          file: 'src/muirsb/Imported.stories.tsx',
-          line: 14,
-          method: 'mockReturnValue',
-          ...muirMoiraStorybookDescribeVerdict('unknown'),
-        },
         {
           file: 'src/muirsb/OrderDep.stories.tsx',
           line: 13,
@@ -750,13 +743,7 @@ describe('storybookReporter', () => {
       findings().map(
         (finding) => muirMoiraStorybookIsRecord(finding) && finding['verdict'],
       ),
-      [
-        'unknown',
-        'order-dependent',
-        'erased',
-        'unchecked',
-        'outcome-unchecked',
-      ],
+      ['order-dependent', 'erased', 'unchecked', 'outcome-unchecked'],
     );
   });
 
@@ -834,7 +821,7 @@ describe('storybookReporter', () => {
 
     assert.equal(
       consoleBlock()[0],
-      'info: @muirjs/banshee-storybook-vitest: 5 spy stub findings (1 unknown, 1 order-dependent, 1 erased, 1 unchecked, 1 outcome-unchecked)',
+      'info: @muirjs/banshee-storybook-vitest: 4 spy stub findings (1 order-dependent, 1 erased, 1 unchecked, 1 outcome-unchecked)',
     );
   });
 
@@ -845,7 +832,7 @@ describe('storybookReporter', () => {
     reporter.onMutationTestReportReady(recordedReport);
 
     assert.equal(
-      consoleBlock()[3],
+      consoleBlock()[2],
       `  erased  src/SpyStubDefault.stories.tsx:15 mockReturnValue  ${erased.reason}; ${erased.fix}`,
     );
   });
@@ -882,7 +869,7 @@ describe('storybookReporter', () => {
 
     reporter.onMutationTestReportReady(recordedReport);
 
-    assert.equal(consoleBlock().length, 6);
+    assert.equal(consoleBlock().length, 5);
   });
 
   it('says there are no findings above the static line when only static mutants exist', (t) => {
@@ -1355,8 +1342,7 @@ describe('storybookReporter', () => {
     reporter.onMutationTestReportReady(recordedReport);
 
     assert.deepEqual(consoleBlock(), [
-      'info: @muirjs/banshee-storybook-vitest: 5 spy stub findings (1 unknown, 1 order-dependent, 1 erased, 1 unchecked, 1 outcome-unchecked)',
-      "  unknown  src/muirsb/Imported.stories.tsx:14 mockReturnValue  the file sets this story's parameters.test, tags or story object in a way that cannot be read without running it, so whether the mock reset erases this stub is unknown; pass the implementation to fn(), as in fn(() => value), or return the value from the function fn() already takes, or set the stub in beforeEach",
+      'info: @muirjs/banshee-storybook-vitest: 4 spy stub findings (1 order-dependent, 1 erased, 1 unchecked, 1 outcome-unchecked)',
       '  order-dependent  src/muirsb/OrderDep.stories.tsx:13 mockReturnValue  Vitest shuffles the tests (sequence.shuffle), and another story in this file resets mocks before it renders, which erases this stub when that story renders first; pass the implementation to fn(), as in fn(() => value), or return the value from the function fn() already takes, or set the stub in beforeEach',
       '  erased  src/SpyStubDefault.stories.tsx:15 mockReturnValue  the mock reset runs before the story renders, so this stub never takes effect; pass the implementation to fn(), as in fn(() => value), or return the value from the function fn() already takes, or set the stub in beforeEach',
       '  unchecked  src/SpyStubMetaOff.stories.tsx:24  no test fails without this stub, so no play checks what it changes; assert in the play what the stubbed value changes',

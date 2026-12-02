@@ -343,7 +343,9 @@ _Avoid_: story ignorer, Storybook ignorer
 
 **Stub ignorer**:
 The `muir-shadowcat-storybook-vitest` ignorer, which reports as Ignored the mutants of a spy stub that the mock reset
-erases, or cannot be told to keep, and of one it may erase when Vitest shuffles the tests (`sequence.shuffle`). Stryker ignores everything inside an ignored node, and a stub call
+erases, and of one it may erase when Vitest shuffles the tests (`sequence.shuffle`). It places the mutants of a stub
+whose verdict is unknown, as the mutation run decides whether the reset erases it. Stryker ignores everything inside
+an ignored node, and a stub call
 holds the stubs before it in its chain, so when one of those is kept the ignorer reports only the stub's own
 arguments as Ignored.
 It does the same when the spy call takes arguments (`fn(impl)`), which the story runs after the mock reset.

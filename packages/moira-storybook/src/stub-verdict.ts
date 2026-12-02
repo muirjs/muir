@@ -19,7 +19,7 @@ export const muirMoiraStorybookSpyStubOutcomeName =
   'MuirProteusStorybookTestSpyStubOutcome';
 
 export type MuirMoiraStorybookReasonVerdict =
-  | Exclude<MuirMoiraStorybookStubVerdict, 'kept'>
+  | Exclude<MuirMoiraStorybookStubVerdict, 'kept' | 'unknown'>
   | Exclude<MuirMoiraStorybookStubRewrite, 'rewritten'>;
 
 export interface MuirMoiraStorybookReasonSite
@@ -32,8 +32,6 @@ const reasons: Readonly<Record<MuirMoiraStorybookReasonVerdict, string>> = {
     'the mock reset runs before the story renders, so this stub never takes effect',
   'order-dependent':
     'Vitest shuffles the tests (sequence.shuffle), and another story in this file resets mocks before it renders, which erases this stub when that story renders first',
-  unknown:
-    "the file sets this story's parameters.test, tags or story object in a way that cannot be read without running it, so whether the mock reset erases this stub is unknown",
   'once-not-rewritten':
     'the mock transformer does not rewrite *Once stubs, so the mock reset still erases this stub',
   'chain-not-rewritten':
@@ -146,9 +144,11 @@ function siteReasons(
   return stubs.flatMap(
     ({ verdict, ...site }): readonly MuirMoiraStorybookReasonSite[] => {
       // Vitest runs a file's tests in the order its stories are defined unless it shuffles them, and in that order
-      // an order-dependent stub takes effect before the story that erases it renders.
+      // an order-dependent stub takes effect before the story that erases it renders. The mutation run decides an
+      // unknown stub.
       if (
         verdict === 'kept' ||
+        verdict === 'unknown' ||
         (verdict === 'order-dependent' && !shufflesTests)
       ) {
         return [];
@@ -160,7 +160,11 @@ function siteReasons(
 
       const rewrite = muirMoiraStorybookMockTransformerRewrite(site);
 
-      return rewrite === 'rewritten' ? [] : [{ ...site, verdict: rewrite }];
+      if (rewrite === 'rewritten') {
+        return [];
+      }
+
+      return [{ ...site, verdict: verdict === 'erased' ? rewrite : verdict }];
     },
   );
 }

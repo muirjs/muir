@@ -164,6 +164,18 @@ describe('classifyStubs stub verdicts', () => {
     });
   });
 
+  it('keeps a stub order-dependent when an unreadable story before its owner may also erase it, so a shuffled run still ignores it', () => {
+    const verdicts = verdictsOf(
+      `import { shared } from './shared';
+export default {};
+export const U = { parameters: { test: shared } };
+export const A = { parameters: { test: { restoreMocks: false } }, args: { g: fn().mockReturnValue(1) } };
+export const B = {};`,
+    );
+
+    assert.deepEqual(verdicts, ['order-dependent']);
+  });
+
   it('gives a meta stub that a story after the first one erases the verdict order-dependent', () => {
     const verdicts = verdictsOf(
       `export default { parameters: { test: { restoreMocks: false } }, args: { g: fn().mockReturnValue(1) } };

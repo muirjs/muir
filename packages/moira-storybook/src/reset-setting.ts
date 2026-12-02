@@ -377,6 +377,8 @@ function siteVerdict(
       : 'kept';
   }
 
+  // An unreadable story before a user may erase too, which makes the stub erased or order-dependent. Order-dependent
+  // gives what both share: Ignored in a shuffled run, and placed (unsure) in definition order.
   return users.every((user) => user >= firstEraser)
     ? 'erased'
     : 'order-dependent';

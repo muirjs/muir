@@ -141,19 +141,14 @@ describe('stubIgnorer', () => {
     ]);
   });
 
-  it('gives the unknown reason to a stub in a file whose reset setting cannot be read', async () => {
+  it('places a stub in a file whose reset setting cannot be read', async () => {
     const { reasonsOf } = await setup(
       'no-main',
       'F11Imported.stories.tsx',
       resetCase('F11Imported'),
     );
 
-    assert.deepEqual(reasonsOf("mockReturnValue('stubbed')"), [
-      muirMoiraStorybookSpyStubReason(
-        'unknown',
-        muirShadowcatStorybookVitestPluginName,
-      ),
-    ]);
+    assert.deepEqual(reasonsOf("mockReturnValue('stubbed')"), [undefined]);
   });
 
   it('reads the reset setting from the preview in the config folder', async () => {

@@ -27,6 +27,11 @@ const offBeforeDefault = readFileSync(
   'utf8',
 );
 
+const imported = readFileSync(
+  join(fixtures, 'reset-cases', 'F11Imported.stories.tsx.txt'),
+  'utf8',
+);
+
 /** Each ignore as its covers, its reason and the stub call's source. */
 function ignoresOf(
   fixture: 'no-main' | 'transformer',
@@ -95,6 +100,24 @@ describe('stubIgnores', () => {
         muirMoiraStorybookSpyStubReason('order-dependent', pluginName),
         muirMoiraStorybookSpyStubReason('erased', pluginName),
       ],
+    );
+  });
+
+  it('places a stub whose verdict is unknown, as the mutation run decides whether the reset erases it', () => {
+    assert.deepEqual(ignoresOf('no-main', imported, true), []);
+  });
+
+  it('gives an order-dependent stub that the mock transformer does not rewrite its order-dependent reason', () => {
+    assert.deepEqual(
+      ignoresOf(
+        'transformer',
+        offBeforeDefault.replace(
+          "mockReturnValue('stubbed')",
+          "mockReturnValueOnce('stubbed')",
+        ),
+        true,
+      ).map(({ reason }) => reason),
+      [muirMoiraStorybookSpyStubReason('order-dependent', pluginName)],
     );
   });
 
@@ -193,13 +216,6 @@ describe('spyStubReason', () => {
     assert.equal(
       muirMoiraStorybookSpyStubReason('order-dependent', pluginName),
       `${pluginName}: order-dependent: Vitest shuffles the tests (sequence.shuffle), and another story in this file resets mocks before it renders, which erases this stub when that story renders first; ${fix}`,
-    );
-  });
-
-  it('says why an unknown verdict could not be read', () => {
-    assert.equal(
-      muirMoiraStorybookSpyStubReason('unknown', pluginName),
-      `${pluginName}: unknown: the file sets this story's parameters.test, tags or story object in a way that cannot be read without running it, so whether the mock reset erases this stub is unknown; ${fix}`,
     );
   });
 
