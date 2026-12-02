@@ -118,9 +118,10 @@ Each response gets two mutants:
 
 A handler behaves like app code for the code under test: it decides what the server answers. An analysis of 130
 built-in mutants sampled from one open-source repository's msw handlers and other test doubles turned no built-in
-off. It kept nine of them and left the rest undecided, most for lack of test outcomes. `MuirProteusMswResponse` adds
-two changes that no built-in makes: a network error, and a body emptied by its kind instead of every object literal
-emptied.
+off. It found real test gaps with nine of them; the other eight had too few outcomes for a verdict or placed no
+mutant, and stay on, because no outcome showed them adding noise that a disable comment cannot remove
+([ADR 0001](docs/adr/0001-built-in-mutators-stay-on-in-handler-code.md)). `MuirProteusMswResponse` adds two changes
+that no built-in makes: a network error, and a body emptied by its kind instead of every object literal emptied.
 
 ## Turn a mutator off
 
@@ -151,6 +152,15 @@ status from a network error. Read a survivor as a missing check first. These sur
   only the status of.
 - Both mutants survive in a handler that exists only to keep an unhandled request from failing the test, when
   nothing reads its response.
+
+Built-in mutants in a handler's module that survive without a missing check sit mostly in three kinds of code:
+
+- A condition that reads `process.env`, directly or through a module-level constant set from it, such as a switch
+  that lets requests pass through outside tests. Disable the mutant with a comment that says so.
+- Logging: `console.*` calls and msw's `print.*` in `onUnhandledRequest`. Disable these mutants too.
+- Functions in the handler's module that the test process or a seed script also imports, such as one that writes a
+  user to a fixture file. Their mutants can also be killed or not depending on the order the mutants run in. Keep
+  these functions out of `mutate`, with a line range or a module of their own.
 
 What the mutator does not see:
 
