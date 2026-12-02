@@ -49,11 +49,8 @@ skip.
   that claims every key the row names, so a skip over an unknown value shows as a change. A row with a proof that cannot load fails the test unless the test lists it as one Storybook
   cannot load either. Each test names the proof reasons its rows must exercise, and fails when one of them, or any
   proof at all, gets no cut. The check covers the case rows only, not every story file.
-- The check's harness, `test/support/compose-skips.ts` with its `temp-tree.ts`, is a byte copy in each mutator
-  package: the workspace has no shared test-support project, and a test may not import another project's files
-  (`@nx/enforce-module-boundaries` refuses the relative path, and each spec project's `rootDir` excludes them). The
-  Storybook test mutators' `test/copies.test.ts` fails when a copy differs from the Storybook mutators' file, and its
-  test target lists those files as inputs.
+- The check's harness lives in one place, `@muirjs/test-util-mutator-packages/compose-skips`
+  (`packages/test-util-mutator-packages/src/compose-skips.ts`), which each mutator package's tests import.
 - A `Proven` is bound to the property node in the body a mutator passes to `sitesOf`, not to the file: a mutator
   that passed a body it built itself, holding the real property node, would get a real `Proven` for it. Both
   mutators pass Stryker's `program.body`; if one ever needs another body, binding the proofs to the Program is the
