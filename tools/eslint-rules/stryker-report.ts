@@ -4,6 +4,7 @@ export interface MuirMutant {
   readonly mutatorName: string;
   readonly status: string;
   readonly statusReason: string | undefined;
+  readonly replacement: string | undefined;
   readonly line: number;
   readonly column: number;
 }
@@ -25,6 +26,7 @@ function parseMutant(value: unknown): MuirMutant {
     typeof value['mutatorName'] !== 'string' ||
     typeof value['status'] !== 'string' ||
     !['string', 'undefined'].includes(typeof value['statusReason']) ||
+    !['string', 'undefined'].includes(typeof value['replacement']) ||
     typeof start['line'] !== 'number' ||
     typeof start['column'] !== 'number'
   ) {
@@ -37,6 +39,10 @@ function parseMutant(value: unknown): MuirMutant {
     statusReason:
       typeof value['statusReason'] === 'string'
         ? value['statusReason']
+        : undefined,
+    replacement:
+      typeof value['replacement'] === 'string'
+        ? value['replacement']
         : undefined,
     line: start['line'],
     column: start['column'],
