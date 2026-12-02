@@ -168,6 +168,12 @@ export const configs: readonly StrykerConfigRow[] = [
     mutate: ['packages/siryn-playwright/src/**/*.ts'],
   },
   {
+    file: 'packages/siryn-playwright/stryker.test-code.config.mjs',
+    project: '@muirjs/siryn-playwright',
+    config: 'test-code',
+    mutate: ['packages/siryn-playwright/test/*.test.ts'],
+  },
+  {
     file: 'packages/test-util-ignorer-packages/stryker.config.mjs',
     project: '@muirjs/test-util-ignorer-packages',
     config: 'src',

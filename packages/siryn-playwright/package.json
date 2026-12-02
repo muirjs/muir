@@ -74,7 +74,9 @@
           "{workspaceRoot}/tsconfig.base.json"
         ]
       },
-      "mutate-src": {}
+      "mutate": {},
+      "mutate-src": {},
+      "mutate-test-code": {}
     }
   },
   "scripts": {
