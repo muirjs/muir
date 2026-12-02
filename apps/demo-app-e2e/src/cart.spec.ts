@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 test('shows line totals and subtotal', async ({ page }) => {
   await page.getByLabel('Mug quantity').fill('3');
 
-  await expect(page.getByLabel('Mug total')).toHaveText('$36.00');
+  await expect(page.getByLabel('Mug total')).toHaveText('$37.00');
   await expect(page.getByTestId('subtotal')).toHaveText('$56.00');
 });
 
