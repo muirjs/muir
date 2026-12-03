@@ -10,6 +10,12 @@
       "type:app"
     ],
     "targets": {
+      "build": {
+        "options": {
+          "cwd": "{projectRoot}",
+          "command": "vite build"
+        }
+      },
       "mutate-ct": {
         "command": "stryker run stryker.ct.config.ts",
         "options": {

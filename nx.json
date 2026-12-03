@@ -59,6 +59,18 @@
     ]
   },
   "targetDefaults": {
+    "typecheck": {
+      "options": {
+        "cwd": ".",
+        "command": "tsc --build {projectRoot}/tsconfig.json --emitDeclarationOnly"
+      }
+    },
+    "build": {
+      "options": {
+        "cwd": ".",
+        "command": "tsc --build {projectRoot}/tsconfig.lib.json"
+      }
+    },
     "lint": {
       "inputs": [
         "default",
