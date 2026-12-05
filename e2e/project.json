@@ -33,7 +33,7 @@
       "inputs": [
         "default",
         "^production",
-        "nodeVersion",
+        "nodeRuntime",
         "{workspaceRoot}/tools/stryker-checkpoint.ts"
       ]
     },
@@ -57,7 +57,7 @@
         "!{projectRoot}/stryker*.config.mjs",
         "!{projectRoot}/tsconfig.stryker.json",
         "^production",
-        "nodeVersion",
+        "nodeRuntime",
         "{workspaceRoot}/package.json",
         {
           "externalDependencies": [
@@ -82,7 +82,7 @@
         "!{projectRoot}/stryker*.config.mjs",
         "!{projectRoot}/tsconfig.stryker.json",
         "^production",
-        "nodeVersion",
+        "nodeRuntime",
         "{workspaceRoot}/package.json",
         {
           "externalDependencies": [
@@ -126,7 +126,7 @@
         "!{projectRoot}/stryker*.config.mjs",
         "!{projectRoot}/tsconfig.stryker.json",
         "^production",
-        "nodeVersion",
+        "nodeRuntime",
         "{workspaceRoot}/package.json"
       ],
       "defaultConfiguration": "stryker-10-1",
@@ -148,7 +148,7 @@
         "!{projectRoot}/stryker*.config.mjs",
         "!{projectRoot}/tsconfig.stryker.json",
         "^production",
-        "nodeVersion",
+        "nodeRuntime",
         "{workspaceRoot}/package.json",
         { "externalDependencies": ["verdaccio"] }
       ]

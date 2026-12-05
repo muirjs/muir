@@ -11,7 +11,9 @@
       "!{projectRoot}/tsconfig.spec.json"
     ],
     "sharedGlobals": [],
-    "nodeVersion": [{ "runtime": "node -v" }],
+    "nodeRuntime": [
+      { "runtime": "node -p process.platform+process.arch+process.version" }
+    ],
     "eslintPlugins": [
       {
         "externalDependencies": [
@@ -32,7 +34,7 @@
       }
     ],
     "mutation": [
-      "nodeVersion",
+      "nodeRuntime",
       "{workspaceRoot}/stryker.base.mjs",
       "{workspaceRoot}/tsconfig.base.json",
       "{workspaceRoot}/packages/siryn-node-test/package.json",
@@ -83,11 +85,11 @@
     },
     "test": {
       "cache": true,
-      "inputs": ["default", "^production", "nodeVersion"]
+      "inputs": ["default", "^production", "nodeRuntime"]
     },
     "test-integration": {
       "cache": true,
-      "inputs": ["default", "^production", "nodeVersion"]
+      "inputs": ["default", "^production", "nodeRuntime"]
     },
     "mutate-src": {
       "executor": "nx:run-commands",
