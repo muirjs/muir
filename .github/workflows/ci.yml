@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Nx Cloud CI runs the Nx Cloud pipeline (.nx/pipelines/ci.yaml); this workflow keeps CI on GitHub's runners alone.
+  NX_NO_CLOUD: 'true'
+
 # A new push to a pull request cancels the run of the one before; main finishes every run, as each saves the
 # baseline of the mutation caches.
 concurrency:

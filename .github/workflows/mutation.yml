@@ -36,6 +36,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Runs without Nx Cloud, as ci.yml does.
+  NX_NO_CLOUD: 'true'
+
 jobs:
   mutation:
     name: ${{ inputs.project }}:mutate-${{ inputs.config }} (copy ${{ matrix.copy }})

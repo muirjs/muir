@@ -81,7 +81,8 @@
         ],
         "inputs": [
           "default",
-          "^default"
+          "^default",
+          "nodeRuntime"
         ]
       },
       "lint": {
