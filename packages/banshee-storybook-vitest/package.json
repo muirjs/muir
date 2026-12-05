@@ -88,7 +88,7 @@
         "inputs": [
           "default",
           "^production",
-          "nodeVersion",
+          "nodeRuntime",
           "{workspaceRoot}/packages/moira-storybook/test/fixtures/**/*"
         ]
       },

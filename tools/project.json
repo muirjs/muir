@@ -11,6 +11,7 @@
         "{projectRoot}/stryker-checkpoint.test.ts",
         "{projectRoot}/clean-dist.ts",
         "{projectRoot}/clean-dist.test.ts",
+        "nodeRuntime",
         { "externalDependencies": ["@stryker-mutator/api"] }
       ],
       "outputs": []

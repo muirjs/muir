@@ -27,7 +27,7 @@
     "test-integration": {
       "command": "node --conditions=@muirjs/source --test \"workspace/*.test.ts\"",
       "options": { "cwd": "{projectRoot}" },
-      "inputs": ["default", "{workspaceRoot}/**/*"]
+      "inputs": ["default", "{workspaceRoot}/**/*", "nodeRuntime"]
     },
     "mutate": {},
     "mutate-src": {
