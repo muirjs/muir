@@ -1,0 +1,25 @@
+launch-templates:
+  # Large: ESLint ran out of heap on medium machines (2 vCPU); this matches a GitHub-hosted Linux runner (4 vCPU).
+  linux-large-browser:
+    resource-class: docker_linux_amd64/large
+    image: ubuntu24.04-node24.22-v2
+    init-steps:
+      - name: Checkout
+        uses: nrwl/nx-cloud-workflows/5655c2bc5ccb62a86fdb036daa9db961720e1bc9/workflow-steps/checkout/main.yaml # v6.1.1
+      - name: Restore node_modules
+        uses: nrwl/nx-cloud-workflows/5655c2bc5ccb62a86fdb036daa9db961720e1bc9/workflow-steps/cache/main.yaml # v6.1.1
+        inputs:
+          key: 'package-lock.json|patches/**|.node-version'
+          paths: 'node_modules'
+          base-branch: 'main'
+      # install-node reads NODE_VERSION, so .node-version stays the one place that names the version.
+      - name: Read .node-version
+        script: echo "NODE_VERSION=$(cat .node-version)" >> "$NX_CLOUD_ENV"
+      - name: Install Node.js
+        uses: nrwl/nx-cloud-workflows/5655c2bc5ccb62a86fdb036daa9db961720e1bc9/workflow-steps/install-node/main.yaml # v6.1.1
+      - name: Install node_modules
+        uses: nrwl/nx-cloud-workflows/5655c2bc5ccb62a86fdb036daa9db961720e1bc9/workflow-steps/install-node-modules/main.yaml # v6.1.1
+        inputs:
+          npm_legacy_install: 'false'
+      - name: Install Chromium
+        script: npx playwright install --with-deps chromium

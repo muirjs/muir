@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=https://cloud.nx.app/nx-cloud/static/schemas/workflow.schema.json
+# Runs beside the GitHub Actions workflow (.github/workflows/ci.yml), which also runs Windows, the other Node.js
+# versions, the sharded mutation targets, and the simulated-browser tests on a runner without browsers.
+name: CI
+
+on:
+  pull-requests:
+    event: PR
+    branches: [main]
+  main-pushes:
+    event: PUSH
+    branches: [main]
+
+env:
+  # The Stryker workers each e2e run may start; the suite requires it.
+  MUIR_E2E_CONCURRENCY: '2'
+
+# In a file of their own, which `npx nx-cloud validate --workflow-file=./.nx/pipelines/launch-templates.yaml` checks.
+launch-templates: .nx/pipelines/launch-templates.yaml
+
+jobs:
+  main:
+    runs-on: linux-large-browser
+    workers: 2 linux-large-browser
+    timeout-minutes: 60
+    steps:
+      - name: Check formatting
+        run: npx prettier --check .
+      - name: Lint, typecheck, build and test
+        if: always()
+        run: npx nx affected -t lint typecheck build test test-integration test-browser
+      # The Playwright plugin also infers an e2e target for e2e/fixtures/playwright, which only the e2e project's tests
+      # run (under Stryker), and for the demo app; GitHub Actions runs neither on its own.
+      - name: End-to-end tests
+        if: always()
+        run: npx nx affected -t e2e e2e-init --exclude=muir-e2e-playwright,@muirjs/demo-app-e2e
+      - name: Storybook end-to-end tests
+        if: always()
+        run: |
+          status=0
+          for configuration in happy-dom jsdom react-16 react-17 react-18 react-19; do
+            npx nx affected -t e2e-storybook-react -c "$configuration" || status=1
+          done
+          exit "$status"
+      - name: Playwright runner end-to-end tests
+        if: always()
+        run: |
+          status=0
+          for configuration in stryker-10-0 stryker-10-1; do
+            npx nx affected -t e2e-playwright -c "$configuration" || status=1
+          done
+          exit "$status"
