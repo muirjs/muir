@@ -1,6 +1,6 @@
 {
   "name": "@muirjs/proteus-js",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "StrykerJS mutators for any JavaScript or TypeScript code: statements and literals Stryker leaves alone",
   "license": "MIT",
   "publishConfig": {
@@ -42,7 +42,7 @@
     "test": "node --conditions=@muirjs/source --test \"test/unit/**/*.test.ts\" \"test/synthetic/**/*.test.ts\""
   },
   "dependencies": {
-    "@muirjs/moira-mutators": "0.0.1"
+    "@muirjs/moira-mutators": "0.0.2"
   },
   "peerDependencies": {
     "@babel/core": "~8.0.0",

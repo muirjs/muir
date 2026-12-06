@@ -1,6 +1,6 @@
 {
   "name": "@muirjs/shadowcat-storybook",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "StrykerJS ignorer for Storybook stories and their play functions",
   "keywords": [
     "stryker",
@@ -39,7 +39,7 @@
     "node": "^22.18.0 || ^24.11.0 || ^26.13.0"
   },
   "dependencies": {
-    "@muirjs/moira-storybook": "0.0.1",
+    "@muirjs/moira-storybook": "0.0.2",
     "@stryker-mutator/api": "10.1.1"
   },
   "peerDependencies": {
@@ -52,8 +52,8 @@
     }
   },
   "devDependencies": {
-    "@muirjs/madrox-node-test": "0.0.1",
-    "@muirjs/proteus-storybook-test": "0.0.1",
+    "@muirjs/madrox-node-test": "0.0.2",
+    "@muirjs/proteus-storybook-test": "0.0.2",
     "@muirjs/test-util-ignorer-packages": "0.0.0",
     "@storybook/addon-vitest": "10.6.5",
     "ajv": "8.20.0",

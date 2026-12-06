@@ -1,6 +1,6 @@
 {
   "name": "@muirjs/moira-mutators",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Installs custom mutators into StrykerJS for the @muirjs mutator packages",
   "keywords": [
     "stryker",
@@ -45,7 +45,7 @@
   },
   "devDependencies": {
     "@babel/core": "8.0.9",
-    "@muirjs/madrox-node-test": "0.0.1",
+    "@muirjs/madrox-node-test": "0.0.2",
     "@muirjs/test-util-mutator-packages": "0.0.0"
   },
   "nx": {

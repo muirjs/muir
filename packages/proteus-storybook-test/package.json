@@ -1,6 +1,6 @@
 {
   "name": "@muirjs/proteus-storybook-test",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "StrykerJS mutators for Storybook play functions that story tests can kill",
   "keywords": [
     "stryker",
@@ -49,12 +49,12 @@
     }
   },
   "dependencies": {
-    "@muirjs/moira-mutators": "0.0.1",
-    "@muirjs/moira-storybook": "0.0.1"
+    "@muirjs/moira-mutators": "0.0.2",
+    "@muirjs/moira-storybook": "0.0.2"
   },
   "devDependencies": {
     "@babel/core": "8.0.9",
-    "@muirjs/madrox-node-test": "0.0.1",
+    "@muirjs/madrox-node-test": "0.0.2",
     "@muirjs/test-util-mutator-packages": "0.0.0",
     "storybook": "10.6.5"
   },

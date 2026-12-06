@@ -1,6 +1,6 @@
 {
   "name": "@muirjs/proteus-msw",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "StrykerJS mutators for the responses of msw request handlers",
   "keywords": [
     "stryker",
@@ -48,11 +48,11 @@
     }
   },
   "dependencies": {
-    "@muirjs/moira-mutators": "0.0.1"
+    "@muirjs/moira-mutators": "0.0.2"
   },
   "devDependencies": {
     "@babel/core": "8.0.9",
-    "@muirjs/madrox-node-test": "0.0.1",
+    "@muirjs/madrox-node-test": "0.0.2",
     "@muirjs/test-util-mutator-packages": "0.0.0"
   },
   "nx": {
