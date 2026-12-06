@@ -20,6 +20,29 @@ describe('muirLooseInternalRanges', () => {
     );
   });
 
+  it('leaves the ranges of a private package alone', () => {
+    assert.deepEqual(
+      muirLooseInternalRanges([
+        { name: '@muirjs/moira-mutators', version: '0.0.1' },
+        {
+          name: '@muirjs/test-util-ignorer-packages',
+          version: '0.0.0',
+          private: true,
+          dependencies: { '@muirjs/moira-mutators': '*' },
+        },
+        {
+          name: '@muirjs/proteus-js',
+          version: '0.0.1',
+          private: false,
+          dependencies: { '@muirjs/moira-mutators': '*' },
+        },
+      ]),
+      [
+        '@muirjs/proteus-js dependencies: "@muirjs/moira-mutators": "*" must be "0.0.1"',
+      ],
+    );
+  });
+
   it('accepts the exact version and leaves dev dependencies and outside packages alone', () => {
     assert.deepEqual(
       muirLooseInternalRanges([

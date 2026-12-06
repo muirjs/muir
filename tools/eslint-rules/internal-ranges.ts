@@ -30,7 +30,10 @@ export function muirLooseInternalRanges(
     ]),
   );
 
-  return records.flatMap((manifest) =>
+  // npm never publishes a private package, so its ranges reach no user.
+  const published = records.filter((manifest) => manifest['private'] !== true);
+
+  return published.flatMap((manifest) =>
     publishedFields.flatMap((field) => {
       const ranges = manifest[field];
 
