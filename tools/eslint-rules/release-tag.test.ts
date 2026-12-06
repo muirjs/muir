@@ -244,6 +244,37 @@ function runCli(args: readonly string[]): {
   return { code: status, stdout, stderr };
 }
 
+describe('release.yml', () => {
+  it("marks as latest the release of a group that nx.json's release groups name", () => {
+    const root = join(import.meta.dirname, '..', '..');
+    const workflow = readFileSync(
+      join(root, '.github', 'workflows', 'release.yml'),
+      'utf8',
+    );
+    const workspace: unknown = JSON.parse(
+      readFileSync(join(root, 'nx.json'), 'utf8'),
+    );
+    const groups =
+      typeof workspace === 'object' &&
+      workspace !== null &&
+      'release' in workspace &&
+      typeof workspace.release === 'object' &&
+      workspace.release !== null &&
+      'groups' in workspace.release &&
+      typeof workspace.release.groups === 'object' &&
+      workspace.release.groups !== null
+        ? Object.keys(workspace.release.groups)
+        : [];
+
+    assert.deepEqual(
+      [...workflow.matchAll(/outputs\.group == '([^']*)'/g)].map(([, group]) =>
+        groups.includes(group ?? ''),
+      ),
+      [true],
+    );
+  });
+});
+
 describe('release-tag.cli.ts', () => {
   function versionOf(packageName: string): string {
     const manifest: unknown = JSON.parse(

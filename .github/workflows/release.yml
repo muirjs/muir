@@ -30,6 +30,9 @@ jobs:
       contents: read
       # npm trusted publishing and provenance.
       id-token: write
+    outputs:
+      group: ${{ steps.group.outputs.group }}
+      roots: ${{ steps.group.outputs.roots }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,3 +73,29 @@ jobs:
         env:
           ROOTS: ${{ steps.group.outputs.roots }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  github-release:
+    name: GitHub release ${{ github.ref_name }}
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      # The notes join each package's CHANGELOG.md section for the version; the shared version's release is the latest.
+      - name: Create the GitHub release
+        run: |
+          node tools/eslint-rules/release-notes.cli.ts $ROOTS > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/notes.md" --latest="$LATEST"
+        env:
+          ROOTS: ${{ needs.publish.outputs.roots }}
+          LATEST: ${{ needs.publish.outputs.group == 'muir' }}
+          GH_TOKEN: ${{ github.token }}

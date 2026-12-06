@@ -201,7 +201,9 @@
       }
     },
     "changelog": {
-      "projectChangelogs": true
+      "projectChangelogs": {
+        "entryWhenNoChanges": "No changes apart from the version."
+      }
     },
     "version": {
       "conventionalCommits": true,

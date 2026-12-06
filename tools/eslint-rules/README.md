@@ -58,3 +58,7 @@ Scripts around a mutation run:
 - `release-tag.cli.ts`: prints the release group of a release tag and its projects' roots, as GitHub Actions step
   outputs, by matching the tag against each group's `releaseTag.pattern` in `nx.json`. It fails when a package of the
   group holds another version than the tag. `.github/workflows/release.yml` runs it first.
+- `release-notes.cli.ts`: prints the GitHub release notes of a release from the project roots it is given: each
+  package's `CHANGELOG.md` section for the version in its `package.json`, under a heading that links that version on
+  npm. It leaves out a package whose section is only the `entryWhenNoChanges` text that `nx.json` sets for project
+  changelogs. `.github/workflows/release.yml` runs it after the publish.

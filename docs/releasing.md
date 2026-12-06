@@ -1,7 +1,8 @@
 # Release the packages
 
 You version, commit and tag on your machine. Pushing a tag publishes the new versions from GitHub Actions, with
-provenance. [ADR 0020](adr/0020-publish-from-github-actions-on-a-release-tag.md) says why.
+provenance, and then creates the tag's GitHub release.
+[ADR 0020](adr/0020-publish-from-github-actions-on-a-release-tag.md) says why.
 
 There are two release groups, as [ADR 0017](adr/0017-one-shared-version-whose-major-is-the-strykerjs-major.md)
 decides:
@@ -79,6 +80,14 @@ These GitHub settings must exist:
    npm dist-tag ls @muirjs/siryn-playwright
    ```
 
+10. Check the GitHub releases. Each tag has one, and the release of the `v<version>` tag is marked **Latest**. Its
+    notes hold each package's `CHANGELOG.md` section for the version. A package whose section only says
+    `No changes apart from the version.` is left out.
+
+    ```sh
+    gh release list --repo muirjs/muir --limit 2
+    ```
+
 ## Create the first-release token
 
 Do this only for the first release, or when the token expired before the first release was published.
@@ -146,6 +155,28 @@ Then [cut the release](#cut-a-release). If a trusted publisher expired, delete i
   files, and the log names each package. This run published nothing, but the run of the release's other tag publishes
   every version that npm lacks. Delete the tag as for a wrong tag, then tag the release commit with the version its
   packages hold, and push that tag.
+
+- **The job GitHub release failed.** The packages are published. If the failure was outside the repository, such as a
+  GitHub outage, click **Re-run failed jobs**. The re-run creates the GitHub release and does not publish again.
+  Otherwise, run the job's commands yourself, on a checkout of the tag:
+  1. Print the group's project roots:
+
+     ```sh
+     node tools/eslint-rules/release-tag.cli.ts <tag>
+     ```
+
+  2. Write the notes from those roots:
+
+     ```sh
+     node tools/eslint-rules/release-notes.cli.ts <roots> > notes.md
+     ```
+
+  3. Create the release. Pass `--latest=true` for a `v<version>` tag and `--latest=false` for a
+     `madrox-node-test@<version>` tag:
+
+     ```sh
+     gh release create <tag> --verify-tag --title <tag> --notes-file notes.md --latest=<true or false>
+     ```
 
 - **A published version is broken.** Deprecate it, and release a fix:
 

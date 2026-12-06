@@ -63,7 +63,7 @@ _Avoid_: release set
 
 **Release tag**:
 The Git tag that names a release group's new version, `v<version>` for the shared version or
-`madrox-node-test@<version>`. Pushing it publishes the release.
+`madrox-node-test@<version>`. Pushing it publishes the release and creates its GitHub release.
 _Avoid_: version tag
 
 **Trusted publisher**:

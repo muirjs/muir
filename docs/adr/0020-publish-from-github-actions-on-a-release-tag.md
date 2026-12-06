@@ -26,6 +26,10 @@ stored in GitHub.
   version, which [ADR 0017](0017-one-shared-version-whose-major-is-the-strykerjs-major.md) records.
 - Build in one job and publish from another that has `id-token: write`: the publish job still runs `npm ci` for Nx,
   so dependency install scripts still run where a publish token can be minted.
+- Create the GitHub releases with Nx's `createRelease`: for project changelogs it creates one GitHub release per
+  project, so the shared version's tag would get 21.
+- Let GitHub generate the release notes: they list the pull requests merged since the previous tag, not what changed
+  in each package.
 - Also publish to GitHub Packages: its npm registry needs an access token to install even a public package, it has no
   npm provenance, and a package's scope must be the GitHub account that hosts it, which `@muirsiryn` is not.
 
@@ -46,6 +50,11 @@ stored in GitHub.
   second time, seconds after the first, which npm refused with a 409 while its registry did not yet list the new
   version. Runs go one at a time, so the run of a release's second tag finds its versions published and only moves
   the dist-tags of its group.
+- After the publish, a second job creates the tag's GitHub release. It has `contents: write` and no `id-token`, and
+  runs no `npm ci`. `tools/eslint-rules/release-notes.cli.ts` writes the notes from each package's `CHANGELOG.md`
+  section for the version, and leaves out a package whose section is only the `entryWhenNoChanges` text that
+  `nx.json` sets. Nx writes that text for an unchanged package, since the fixed group versions every package. The
+  shared version's release is marked latest.
 - The workflow file name `release.yml` and the environment name `npm` are part of every package's trusted publisher.
   Renaming either breaks publishing until each trusted publisher is replaced.
 - npm deletes a new trusted publisher if no publish through it succeeds within 2 days. So the trusted publishers are
