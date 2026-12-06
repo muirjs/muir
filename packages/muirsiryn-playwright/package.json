@@ -1,6 +1,6 @@
 {
   "name": "@muirsiryn/playwright",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "The name stryker init lists for @muirjs/siryn-playwright, a StrykerJS test runner for Playwright Test",
   "license": "MIT",
   "publishConfig": {
@@ -43,7 +43,7 @@
     "test": "node --conditions=@muirjs/source --test \"test/*.test.ts\""
   },
   "dependencies": {
-    "@muirjs/siryn-playwright": "0.0.0"
+    "@muirjs/siryn-playwright": "0.0.1"
   },
   "initStrykerConfig": {
     "appendPlugins": [

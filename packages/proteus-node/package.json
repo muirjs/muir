@@ -1,6 +1,6 @@
 {
   "name": "@muirjs/proteus-node",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "StrykerJS mutators for code that uses Node.js APIs and node:assert",
   "license": "MIT",
   "publishConfig": {
@@ -51,7 +51,7 @@
     "test-integration": "node --conditions=@muirjs/source --test \"test/integration/**/*.test.ts\""
   },
   "dependencies": {
-    "@muirjs/moira-mutators": "0.0.0"
+    "@muirjs/moira-mutators": "0.0.1"
   },
   "peerDependencies": {
     "@babel/core": "~8.0.0",

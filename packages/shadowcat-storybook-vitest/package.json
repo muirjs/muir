@@ -1,6 +1,6 @@
 {
   "name": "@muirjs/shadowcat-storybook-vitest",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "StrykerJS ignorer for Storybook spy stubs that the mock reset of Storybook's Vitest addon erases",
   "keywords": [
     "stryker",
@@ -39,8 +39,8 @@
     "node": "^22.18.0 || ^24.11.0 || ^26.13.0"
   },
   "dependencies": {
-    "@muirjs/moira-storybook": "0.0.0",
-    "@muirjs/shadowcat-storybook": "0.0.0",
+    "@muirjs/moira-storybook": "0.0.1",
+    "@muirjs/shadowcat-storybook": "0.0.1",
     "@stryker-mutator/api": "10.1.1"
   },
   "peerDependencies": {
@@ -57,7 +57,7 @@
     }
   },
   "devDependencies": {
-    "@muirjs/proteus-storybook-test": "0.0.0",
+    "@muirjs/proteus-storybook-test": "0.0.1",
     "@muirjs/test-util-ignorer-packages": "0.0.0",
     "@storybook/addon-vitest": "10.6.5",
     "storybook": "10.6.5",

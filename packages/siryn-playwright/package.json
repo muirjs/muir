@@ -1,6 +1,6 @@
 {
   "name": "@muirjs/siryn-playwright",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "StrykerJS test runner plugin for Playwright Test (e2e and component tests)",
   "keywords": [
     "stryker",
@@ -47,7 +47,7 @@
     "@stryker-mutator/api": "10.1.1"
   },
   "devDependencies": {
-    "@muirjs/madrox-node-test": "0.0.0",
+    "@muirjs/madrox-node-test": "0.0.1",
     "@muirjs/proteus-playwright": "*",
     "@muirjs/proteus-react": "*",
     "ajv": "8.20.0"

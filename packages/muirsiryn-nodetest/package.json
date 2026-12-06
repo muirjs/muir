@@ -1,6 +1,6 @@
 {
   "name": "@muirsiryn/nodetest",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "The name stryker init lists for @muirjs/siryn-node-test, a StrykerJS test runner for node:test",
   "license": "MIT",
   "publishConfig": {
@@ -43,7 +43,7 @@
     "test": "node --conditions=@muirjs/source --test \"test/*.test.ts\""
   },
   "dependencies": {
-    "@muirjs/siryn-node-test": "0.0.0"
+    "@muirjs/siryn-node-test": "0.0.1"
   },
   "initStrykerConfig": {
     "testRunner": "muir-siryn-node-test",

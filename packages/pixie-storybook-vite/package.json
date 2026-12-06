@@ -1,6 +1,6 @@
 {
   "name": "@muirjs/pixie-storybook-vite",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "Vite plugins for Storybook's story tests: keep definition-time spy stubs through the mock reset, reset module mock spies, and run in Stryker's sandbox",
   "keywords": [
     "storybook",
@@ -40,7 +40,7 @@
   },
   "dependencies": {
     "@babel/parser": "7.29.11",
-    "@muirjs/moira-storybook": "0.0.0",
+    "@muirjs/moira-storybook": "0.0.1",
     "magic-string": "1.4.4"
   },
   "peerDependencies": {
