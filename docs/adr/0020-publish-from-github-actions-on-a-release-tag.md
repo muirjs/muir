@@ -13,8 +13,9 @@ stored in GitHub.
 
 - Run all of `nx release` in GitHub Actions from a manual dispatch: the workflow would need a credential that can push
   the release commit to `main`.
-- Bootstrap trusted publishing with staged publishing: npm creates a `0.0.0-stage` placeholder for each new
-  package, which stays in every package's version history.
+- Bootstrap trusted publishing with staged publishing: each new package's first version would wait for a 2FA
+  approval. It was turned down for the `0.0.0-stage` placeholder it leaves in each package's version history, but
+  the token publish of 0.0.1 left one in every package too.
 - Publish 0.0.1 from the maintainer's machine: 0.0.1 would have no provenance.
 - Allow only staged publishing for the trusted publishers: every release would need a 2FA approval for each package.
 - Write the changelog at the first release: it would list every commit since the repository began, breaking changes
@@ -25,6 +26,8 @@ stored in GitHub.
   version, which [ADR 0017](0017-one-shared-version-whose-major-is-the-strykerjs-major.md) records.
 - Build in one job and publish from another that has `id-token: write`: the publish job still runs `npm ci` for Nx,
   so dependency install scripts still run where a publish token can be minted.
+- Also publish to GitHub Packages: its npm registry needs an access token to install even a public package, it has no
+  npm provenance, and a package's scope must be the GitHub account that hosts it, which `@muirsiryn` is not.
 
 ## Consequences
 
@@ -37,10 +40,12 @@ stored in GitHub.
 - `tools/eslint-rules/release-tag.cli.ts` finds the release group by each group's `releaseTag.pattern` in `nx.json`,
   and fails when the packages hold another version than the tag. The tag patterns also appear in the workflow's
   trigger and the environment's rules, which GitHub cannot read from `nx.json`.
-- The workflow publishes with `nx release publish`, the command of Nx's CI guide. It publishes every release project
-  whose version npm lacks, whichever tag started the run, and `targetDefaults` in `nx.json` builds each one first.
-  Runs go one at a time, so the run of a release's second tag finds its versions published and only moves the
-  dist-tags of its group.
+- The workflow builds every project tagged `type:lib`, the projects of both release groups, then publishes with `nx release publish --excludeTaskDependencies`. It publishes
+  every release project whose version npm lacks, whichever tag started the run. Nx publishes one release group at a
+  time, and without `--excludeTaskDependencies` the shared version's run published `@muirjs/madrox-node-test` a
+  second time, seconds after the first, which npm refused with a 409 while its registry did not yet list the new
+  version. Runs go one at a time, so the run of a release's second tag finds its versions published and only moves
+  the dist-tags of its group.
 - The workflow file name `release.yml` and the environment name `npm` are part of every package's trusted publisher.
   Renaming either breaks publishing until each trusted publisher is replaced.
 - npm deletes a new trusted publisher if no publish through it succeeds within 2 days. So the trusted publishers are

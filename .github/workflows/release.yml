@@ -47,10 +47,13 @@ jobs:
       - id: group
         name: Resolve the release group
         run: node tools/eslint-rules/release-tag.cli.ts "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
-      # Publishes every release project whose version npm lacks, each built first (nx.json targetDefaults), whichever
-      # tag started the run. Filtering by group would publish the group's dependents unbuilt.
+      - name: Build
+        run: npx nx run-many -t build --projects=tag:type:lib
+      # Publishes every release project whose version npm lacks, whichever tag started the run. Nx publishes one release
+      # group at a time; without --excludeTaskDependencies, a later group's run publishes an earlier group's packages
+      # again, seconds after the first publish, and npm refuses that with a 409 while its registry still lacks them.
       - name: Publish to npm
-        run: npx nx release publish
+        run: npx nx release publish --excludeTaskDependencies
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_PROVENANCE: 'true'

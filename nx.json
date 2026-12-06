@@ -138,9 +138,6 @@
     "mutate": {
       "executor": "nx:noop",
       "dependsOn": ["mutate-src", "mutate-test-code"]
-    },
-    "nx-release-publish": {
-      "dependsOn": ["build"]
     }
   },
   "plugins": [
