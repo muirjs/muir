@@ -12,8 +12,6 @@ left out of the score.
 The package also exports the call matcher and the option reader that `@muirjs/shadowcat-telemetry` and
 `@muirjs/shadowcat-react` build on.
 
-The package is private and not on npm yet.
-
 ## Requirements
 
 - `@stryker-mutator/core` 10.1, tested on 10.1.1.

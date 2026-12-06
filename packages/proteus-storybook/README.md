@@ -10,8 +10,7 @@ at a time from a story that runs a play function or a `.test()` call. When the s
 depends on that arg.
 
 The package keeps Stryker's 17 built-in mutators on and adds 1 of its own: 0 run by default, 0 are opt-in and 1 is
-experimental. So `await muirProteusStorybookMutators()` with no options adds no mutator. The package is private and
-not on npm yet.
+experimental. So `await muirProteusStorybookMutators()` with no options adds no mutator.
 
 ## Requirements
 

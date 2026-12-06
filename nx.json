@@ -138,6 +138,9 @@
     "mutate": {
       "executor": "nx:noop",
       "dependsOn": ["mutate-src", "mutate-test-code"]
+    },
+    "nx-release-publish": {
+      "dependsOn": ["build"]
     }
   },
   "plugins": [
@@ -158,6 +161,7 @@
     },
     {
       "plugin": "@nx/eslint/plugin",
+      "exclude": ["packages/moira-storybook/test/fixtures/**"],
       "options": {
         "targetName": "lint"
       }
@@ -177,6 +181,7 @@
     },
     {
       "plugin": "@nx/playwright/plugin",
+      "exclude": ["e2e/fixtures/**"],
       "options": {
         "targetName": "e2e"
       }
@@ -197,6 +202,9 @@
           "pattern": "madrox-node-test@{version}"
         }
       }
+    },
+    "changelog": {
+      "projectChangelogs": true
     },
     "version": {
       "conventionalCommits": true,

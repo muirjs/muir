@@ -11,7 +11,7 @@ interaction it follows, or remove a spy stub. When the story tests still pass, a
 what the play checks, or a check is missing.
 
 The package turns Stryker's 17 built-in mutators off and adds 9 of its own: 2 run by default, 0 are opt-in and 7 are
-experimental. The package is private and not on npm yet.
+experimental.
 
 ## Requirements
 

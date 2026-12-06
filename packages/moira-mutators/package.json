@@ -1,7 +1,6 @@
 {
   "name": "@muirjs/moira-mutators",
   "version": "0.0.0",
-  "private": true,
   "description": "Installs custom mutators into StrykerJS for the @muirjs mutator packages",
   "keywords": [
     "stryker",

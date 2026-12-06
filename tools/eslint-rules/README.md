@@ -53,4 +53,8 @@ Scripts around a mutation run:
 - `dist-tags.cli.ts`: prints the npm dist-tags a release moves to a package's new version besides `latest`, one per
   line, computed from its `package.json` as `docs/adr/0017-one-shared-version-whose-major-is-the-strykerjs-major.md`
   defines them. A package of the shared version with no `@stryker-mutator/core` peer gets the StrykerJS majors of
-  the other packages' peers; the package that `nx.json`'s `muir` release group leaves out gets none. Nothing calls it yet: it is for the release workflow.
+  the other packages' peers; the package that `nx.json`'s `muir` release group leaves out gets none.
+  `.github/workflows/release.yml` runs it for each package of the release tag's group.
+- `release-tag.cli.ts`: prints the release group of a release tag and its projects' roots, as GitHub Actions step
+  outputs, by matching the tag against each group's `releaseTag.pattern` in `nx.json`. It fails when a package of the
+  group holds another version than the tag. `.github/workflows/release.yml` runs it first.

@@ -10,7 +10,7 @@ response into a network error. When the tests still pass, no test outcome depend
 work with any test runner and are not tied to Storybook.
 
 The package keeps Stryker's 17 built-in mutators on and adds 1 of its own: 1 runs by default, 0 are opt-in and 0 are
-experimental. The package is private and not on npm yet.
+experimental.
 
 ## Requirements
 

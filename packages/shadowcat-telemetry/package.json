@@ -1,7 +1,6 @@
 {
   "name": "@muirjs/shadowcat-telemetry",
   "version": "0.0.0",
-  "private": true,
   "description": "StrykerJS ignorer for analytics and error-monitoring calls, such as Google Analytics, PostHog and Sentry",
   "keywords": [
     "stryker",

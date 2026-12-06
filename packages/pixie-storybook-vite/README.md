@@ -17,8 +17,7 @@ plugin changes nothing outside a Stryker run.
 
 The package has no Stryker dependency. The stub ignorer of `@muirjs/shadowcat-storybook-vitest` and the reporter of
 `@muirjs/banshee-storybook-vitest` read what the mock transformer did. The
-[`@muirjs/shadowcat-storybook` README](../shadowcat-storybook/README.md) shows the full Stryker setup. The package is
-private and not on npm yet.
+[`@muirjs/shadowcat-storybook` README](../shadowcat-storybook/README.md) shows the full Stryker setup.
 
 ## Requirements
 

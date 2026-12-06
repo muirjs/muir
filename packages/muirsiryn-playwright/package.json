@@ -1,7 +1,6 @@
 {
   "name": "@muirsiryn/playwright",
   "version": "0.0.0",
-  "private": true,
   "description": "The name stryker init lists for @muirjs/siryn-playwright, a StrykerJS test runner for Playwright Test",
   "license": "MIT",
   "publishConfig": {

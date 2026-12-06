@@ -1,7 +1,6 @@
 {
   "name": "@muirjs/banshee-storybook-vitest",
   "version": "0.0.0",
-  "private": true,
   "description": "StrykerJS reporter for Storybook stories run through Storybook's Vitest addon: spy stubs the mock reset erases or no play checks, interaction hints and static story mutants",
   "keywords": [
     "stryker",

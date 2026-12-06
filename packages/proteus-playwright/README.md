@@ -10,7 +10,7 @@ change what a route mock returns. When the suite still passes, a line of the tes
 checks, or an assertion is missing. Run the mutants with `@muirjs/siryn-playwright`.
 
 The package turns Stryker's 17 built-in mutators off and adds 16 of its own: 9 run by default, 4 are opt-in and 3
-are experimental. The package is private and not on npm yet.
+are experimental.
 
 ## Requirements
 

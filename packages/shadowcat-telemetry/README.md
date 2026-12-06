@@ -8,8 +8,6 @@ A StrykerJS ignorer for analytics and error-monitoring calls. Those calls send d
 the mutants in their arguments survive. The opt-in `muir-shadowcat-telemetry` ignorer reports them as Ignored, with a
 reason. Ignored mutants stay in the report and are left out of the score.
 
-The package is private and not on npm yet.
-
 ## Requirements
 
 - `@stryker-mutator/core` 10.1, tested on 10.1.1.

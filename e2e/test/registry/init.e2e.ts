@@ -149,7 +149,7 @@ async function startRegistry(t: TestContext): Promise<{
   return { root, env };
 }
 
-/** Publishes a copy of `packages/<name>` without `private`, which keeps the workspace's packages off npmjs until a release. */
+/** Publishes a copy of the files `npm pack` takes from `packages/<name>`. */
 async function publish(
   name: string,
   root: string,
@@ -163,13 +163,6 @@ async function publish(
     cpSync(join(source, file), join(copy, file));
   }
 
-  const manifest = Object.entries(readManifest(copy)).filter(
-    ([key]) => key !== 'private',
-  );
-  writeFileSync(
-    join(copy, 'package.json'),
-    JSON.stringify(Object.fromEntries(manifest), null, 2),
-  );
   const { exitCode, stderr } = await muirExec(
     process.execPath,
     [npmCli, 'publish', '--ignore-scripts'],

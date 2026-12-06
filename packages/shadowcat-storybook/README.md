@@ -17,8 +17,6 @@ checks. It also gives hints for surviving interaction mutants and lists the stor
 Vite plugins in [`@muirjs/pixie-storybook-vite`](../pixie-storybook-vite/README.md) keep definition-time stubs
 through the mock reset, reset module mock spies before each test, and let the story tests run in Stryker's sandbox.
 
-The package is private and not on npm yet.
-
 ## The Storybook packages
 
 Seven packages work together. This README describes the setup they share.

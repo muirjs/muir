@@ -9,8 +9,8 @@
   for node:test
 - [OSS evaluation](./e2e/GLOSSARY.md): compares this runner with Stryker's command runner on pinned open-source
   projects, and runs the packed packages in fixture projects
-- [Workspace](./docs/GLOSSARY.md): how the workspace loads its own source and gates every project on a mutation score
-  of 100
+- [Workspace](./docs/GLOSSARY.md): how the workspace loads its own source, gates every project on a mutation score
+  of 100, and publishes the packages to npm when a release tag is pushed
 - [Playwright runner](./packages/siryn-playwright/GLOSSARY.md): runs Playwright e2e and component tests as
   Stryker tests, with per-test coverage, and gives each run's mutant to the pages, the Playwright workers and, with
   server support, the `webServer`. Covers `packages/muirsiryn-playwright`, its init alias.

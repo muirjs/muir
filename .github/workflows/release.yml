@@ -1,0 +1,69 @@
+name: Release
+
+# `nx release --skip-publish`, run by a maintainer, versions, commits and tags; pushing a tag publishes its release
+# group from here. The file name is part of each package's npm trusted publisher, so renaming it breaks publishing.
+on:
+  push:
+    tags:
+      - 'v*'
+      - 'madrox-node-test@*'
+
+permissions:
+  contents: read
+
+env:
+  NX_NO_CLOUD: 'true'
+
+# One release run at a time: the run of a release's second tag finds its versions published and moves only dist-tags.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Its required reviewer approves each run, and it accepts only the two release tags.
+    environment: npm
+    permissions:
+      contents: read
+      # npm trusted publishing and provenance.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          registry-url: https://registry.npmjs.org
+          # npm advises against caching in release builds.
+          package-manager-cache: false
+      - run: npm ci
+      # Dist-tags through trusted publishing need npm 11.21 or later; Node.js 26.13 bundles 11.20.
+      - run: npm install --global npm@12.2.0
+      # Fails on a tag whose version differs from the packages' versions.
+      - id: group
+        name: Resolve the release group
+        run: node tools/eslint-rules/release-tag.cli.ts "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+      # Publishes every release project whose version npm lacks, each built first (nx.json targetDefaults), whichever
+      # tag started the run. Filtering by group would publish the group's dependents unbuilt.
+      - name: Publish to npm
+        run: npx nx release publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: 'true'
+      - name: Move the dist-tags of ADR 0017
+        run: |
+          for root in $ROOTS; do
+            name=$(node -p "require('./$root/package.json').name")
+            version=$(node -p "require('./$root/package.json').version")
+            tags=$(node tools/eslint-rules/dist-tags.cli.ts "$root/package.json")
+            for tag in $tags; do
+              npm dist-tag add "$name@$version" "$tag"
+            done
+          done
+        env:
+          ROOTS: ${{ steps.group.outputs.roots }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

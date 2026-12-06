@@ -8,8 +8,6 @@ A StrykerJS ignorer for React styling code. StrykerJS mutates class name and inl
 rarely sees those changes, so their mutants survive and lower the score. The opt-in `muir-shadowcat-react-styling`
 ignorer reports them as Ignored, with a reason. Ignored mutants stay in the report and are left out of the score.
 
-The package is private and not on npm yet.
-
 ## Requirements
 
 - `@stryker-mutator/core` 10.1, tested on 10.1.1.

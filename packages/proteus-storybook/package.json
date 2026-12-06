@@ -1,7 +1,6 @@
 {
   "name": "@muirjs/proteus-storybook",
   "version": "0.0.0",
-  "private": true,
   "description": "StrykerJS mutators for Storybook story data that story tests can kill",
   "keywords": [
     "stryker",

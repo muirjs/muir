@@ -1,7 +1,6 @@
 {
   "name": "@muirjs/madrox-node-test",
   "version": "0.0.0",
-  "private": true,
   "description": "Table tests for node:test: muirTestEach and muirTestFor work like Vitest's test.each and test.for",
   "license": "MIT",
   "publishConfig": {

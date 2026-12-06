@@ -5,6 +5,7 @@
   "type": "module",
   "main": "./index.ts",
   "devDependencies": {
+    "@nx/devkit": "24.0.1",
     "@typescript-eslint/types": "8.72.0",
     "eslint": "10.13.0"
   }

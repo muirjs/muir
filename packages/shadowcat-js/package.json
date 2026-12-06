@@ -1,7 +1,6 @@
 {
   "name": "@muirjs/shadowcat-js",
   "version": "0.0.0",
-  "private": true,
   "description": "StrykerJS ignorer for console output in JavaScript and TypeScript, and the call matcher the other Shadowcat ignorers share",
   "keywords": [
     "stryker",

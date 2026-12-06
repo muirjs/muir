@@ -1,7 +1,6 @@
 {
   "name": "@muirsiryn/nodetest",
   "version": "0.0.0",
-  "private": true,
   "description": "The name stryker init lists for @muirjs/siryn-node-test, a StrykerJS test runner for node:test",
   "license": "MIT",
   "publishConfig": {

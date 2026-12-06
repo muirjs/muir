@@ -1,7 +1,6 @@
 {
   "name": "@muirjs/proteus-js",
   "version": "0.0.0",
-  "private": true,
   "description": "StrykerJS mutators for any JavaScript or TypeScript code: statements and literals Stryker leaves alone",
   "license": "MIT",
   "publishConfig": {

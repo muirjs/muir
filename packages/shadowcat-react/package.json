@@ -1,7 +1,6 @@
 {
   "name": "@muirjs/shadowcat-react",
   "version": "0.0.0",
-  "private": true,
   "description": "StrykerJS ignorer for class names and inline styles in React JSX",
   "keywords": [
     "stryker",

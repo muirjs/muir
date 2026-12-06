@@ -78,6 +78,10 @@ supports the old floor. Lars ruled "Option C" (2026-11-28) for this package only
 - A minor release of the shared version can stop `@muirjs/siryn-playwright` from installing beside an old
   Playwright. The runner stops with an error that names the Playwright internals it did not find, and the old
   `playwright-<major>.<minor>` tag names the version to stay on.
+- 2026-12-06: the shared version now covers twenty-one packages, with the two alias packages of
+  [ADR 0019](0019-stryker-init-lists-an-alias-package-for-each-runner.md).
+  `.github/workflows/release.yml` moves the dist-tags with `tools/eslint-rules/dist-tags.cli.ts`
+  ([ADR 0020](0020-publish-from-github-actions-on-a-release-tag.md)).
 
 Evidence: the `release` section of `nx.json`; ADR 0015 for what `<technology>` names;
 `packages/siryn-playwright/README.md` for the Playwright versions it supports.

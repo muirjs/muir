@@ -8,8 +8,6 @@ A StrykerJS ignorer for Storybook story files that run as tests through Storyboo
 `muir-shadowcat-storybook-vitest` ignorer, the stub ignorer, reports as Ignored the mutants of spy stubs that the
 addon's mock reset erases before the story renders: no test can see a change to them.
 
-The package is private and not on npm yet.
-
 ## Requirements
 
 - StrykerJS 10.1 with its Vitest runner, and Vitest 4 or 5.

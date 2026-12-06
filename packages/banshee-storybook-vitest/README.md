@@ -8,8 +8,6 @@ A StrykerJS reporter for Storybook story files that run as tests through Storybo
 `muir-banshee-storybook-vitest` reporter lists the spy stubs that the addon's mock reset erases, the stubs no play
 checks, hints for surviving interaction mutants, and the story mutants that run every test.
 
-The package is private and not on npm yet.
-
 ## Requirements
 
 - StrykerJS 10.1 with its Vitest runner, and Vitest 4 or 5.
