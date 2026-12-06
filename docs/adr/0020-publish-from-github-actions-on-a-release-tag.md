@@ -37,7 +37,7 @@ stored in GitHub.
 
 - npm adds a trusted publisher only to a package that exists. So the first release, 0.0.1, publishes with a granular
   access token that expires within days. The token is stored as `NPM_TOKEN` in the GitHub environment `npm`, and is
-  deleted once 0.0.1 is out.
+  deleted once 0.0.1 is out. The first version of a package added later needs a publish token too.
 - The first release writes no changelog. Each package's `CHANGELOG.md` starts at the release after 0.0.1.
 - The job runs in the environment `npm`, which accepts only the two tag patterns and needs the maintainer's approval
   for each run. A tag ruleset lets only repository admins create, move or delete those tags.

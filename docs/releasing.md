@@ -18,38 +18,24 @@ publishes, so a release of an older version line would move them backwards.
 These GitHub settings must exist:
 
 - The environment `npm`. Its required reviewer is LayZeeDK, and its deployment rules allow only the tags `v*` and
-  `madrox-node-test@*`. Before the first release, it must also hold the secret `NPM_TOKEN`
-  ([Create the first-release token](#create-the-first-release-token)).
+  `madrox-node-test@*`.
+- A trusted publisher on every package ([Add a trusted publisher](#add-a-trusted-publisher)).
 - The tag ruleset **Release tags**. It lets only repository admins create, move or delete the tags `v*` and
   `madrox-node-test@*`.
 
 1. Check out `main`. Make sure that it is clean, equal to `origin/main`, and green in CI.
 2. Preview the release. The pre-version command builds every package, so this takes a few minutes.
-   - First release:
 
-     ```sh
-     npx nx release version 0.0.1 --first-release --dry-run
-     ```
+   ```sh
+   npx nx release --skip-publish --dry-run
+   ```
 
-   - Later releases:
+3. Check the preview: the new versions, the tags, and the changelog entries.
+4. Version, commit and tag:
 
-     ```sh
-     npx nx release --skip-publish --dry-run
-     ```
-
-3. Check the preview: the new versions, the tags, and, after the first release, the changelog entries.
-4. Version, commit and tag.
-   - First release, which writes no changelog:
-
-     ```sh
-     npx nx release version 0.0.1 --first-release --git-commit --git-tag
-     ```
-
-   - Later releases:
-
-     ```sh
-     npx nx release --skip-publish
-     ```
+   ```sh
+   npx nx release --skip-publish
+   ```
 
 5. Push the release commit:
 
@@ -88,42 +74,16 @@ These GitHub settings must exist:
     gh release list --repo muirjs/muir --limit 2
     ```
 
-## Create the first-release token
+## Add a trusted publisher
 
-Do this only for the first release, or when the token expired before the first release was published.
+The workflow publishes through each package's npm trusted publisher, with no token. npm adds a trusted publisher only
+to a package it already has, so the first version of a new package needs a publish token, as 0.0.1 did
+([ADR 0020](adr/0020-publish-from-github-actions-on-a-release-tag.md)).
 
-1. On npmjs.com, click your profile picture, then **Access Tokens** > **Generate New Token**.
-2. Fill in the form:
-   - **Token name**: `muir-first-release`.
-   - **Bypass two-factor authentication**: selected. GitHub Actions cannot answer a 2FA prompt.
-   - **Packages and scopes**: **Read and write (publish and stage)**, for the scopes `@muirjs` and `@muirsiryn`.
-   - **Organizations**: **No access**.
-   - **Expiration**: a few days.
-3. Click **Generate Token** and copy the token.
-4. Store it in the environment `npm`. Paste the token when `gh` asks for it:
+npm deletes a new trusted publisher if no publish through it succeeds within 2 days. So add one only when the next
+release is ready to push.
 
-   ```sh
-   gh secret set NPM_TOKEN --env npm --repo muirjs/muir
-   ```
-
-## Remove the token after the first release
-
-1. Delete the secret:
-
-   ```sh
-   gh secret delete NPM_TOKEN --env npm --repo muirjs/muir
-   ```
-
-2. On npmjs.com, open **Access Tokens** and delete `muir-first-release`.
-3. In `.github/workflows/release.yml`, delete the two `NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}` lines, and commit
-   the change before the next release.
-
-## Switch to trusted publishing
-
-npm deletes a new trusted publisher if no publish through it succeeds within 2 days. So add the trusted publishers
-of a release group only when its next release is ready to push.
-
-For each package of the group:
+For each package without one:
 
 1. On npmjs.com, open the package and click **Settings**.
 2. Under **Trusted Publisher**, click **GitHub Actions** and fill in the form:

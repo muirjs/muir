@@ -58,7 +58,6 @@ jobs:
       - name: Publish to npm
         run: npx nx release publish --excludeTaskDependencies
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_PROVENANCE: 'true'
       - name: Move the dist-tags of ADR 0017
         run: |
@@ -72,7 +71,6 @@ jobs:
           done
         env:
           ROOTS: ${{ steps.group.outputs.roots }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   github-release:
     name: GitHub release ${{ github.ref_name }}
