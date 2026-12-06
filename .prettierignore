@@ -9,3 +9,5 @@ package-lock.json
 # Instrumented bundles that runner.test.ts and jsx-mutators.test.ts write before each run. Prettier reads
 # only the root ignore files, so the fixtures' own ignore files do not cover them.
 /packages/siryn-playwright/test/**/public/*.js
+# nx release writes the package changelogs, with no newline at the end, and prepends each release's entry.
+/packages/*/CHANGELOG.md
