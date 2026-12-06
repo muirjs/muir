@@ -26,7 +26,7 @@
   },
   "dependencies": {
     "@babel/core": "8.0.9",
-    "@muirjs/moira-storybook": "0.0.0",
+    "@muirjs/moira-storybook": "*",
     "storybook": "10.6.5"
   },
   "nx": {
