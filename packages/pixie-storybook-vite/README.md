@@ -154,6 +154,11 @@ In a Stryker worker, the plugin adds the workspace root and the real `node_modul
 the workspace root to `server.fs.allow`. Outside a Stryker run it changes nothing. A list that your configuration
 sets stays, and the plugin adds its folders to it.
 
+In Stryker's sandbox, the plugin also points the worker's temporary folder (`TMPDIR`, `TEMP` and `TMP`) at `.muir-tmp`
+inside the sandbox. Stryker kills a worker whose browser takes too long to close, before Playwright removes the
+browser's temporary folders. Stryker deletes the sandbox, and those folders with it, when the run ends. Stryker's
+in-place mode has no sandbox, and there the temporary folder stays as it is.
+
 ## License
 
 MIT
