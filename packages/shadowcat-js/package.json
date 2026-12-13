@@ -1,6 +1,6 @@
 {
   "name": "@muirjs/shadowcat-js",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "StrykerJS ignorer for console output in JavaScript and TypeScript, and the call matcher the other Shadowcat ignorers share",
   "keywords": [
     "stryker",
@@ -41,7 +41,7 @@
     "@stryker-mutator/core": "~10.1.0"
   },
   "dependencies": {
-    "@muirjs/moira-mutators": "0.0.2",
+    "@muirjs/moira-mutators": "0.0.3",
     "@stryker-mutator/api": "10.1.1"
   },
   "devDependencies": {

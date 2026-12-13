@@ -1,6 +1,6 @@
 {
   "name": "@muirjs/proteus-react",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "StrykerJS mutators for JSX that Playwright tests can kill",
   "keywords": [
     "stryker",
@@ -49,7 +49,7 @@
     }
   },
   "dependencies": {
-    "@muirjs/moira-mutators": "0.0.2"
+    "@muirjs/moira-mutators": "0.0.3"
   },
   "devDependencies": {
     "@babel/core": "8.0.9",

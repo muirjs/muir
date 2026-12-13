@@ -1,6 +1,6 @@
 {
   "name": "@muirjs/proteus-storybook",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "StrykerJS mutators for Storybook story data that story tests can kill",
   "keywords": [
     "stryker",
@@ -49,8 +49,8 @@
     }
   },
   "dependencies": {
-    "@muirjs/moira-mutators": "0.0.2",
-    "@muirjs/moira-storybook": "0.0.2"
+    "@muirjs/moira-mutators": "0.0.3",
+    "@muirjs/moira-storybook": "0.0.3"
   },
   "devDependencies": {
     "@babel/core": "8.0.9",

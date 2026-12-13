@@ -1,6 +1,6 @@
 {
   "name": "@muirjs/siryn-playwright",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "StrykerJS test runner plugin for Playwright Test (e2e and component tests)",
   "keywords": [
     "stryker",

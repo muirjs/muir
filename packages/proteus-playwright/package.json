@@ -1,6 +1,6 @@
 {
   "name": "@muirjs/proteus-playwright",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "StrykerJS mutators for Playwright test code that Playwright tests of the app can kill",
   "keywords": [
     "stryker",
@@ -43,7 +43,7 @@
     "@stryker-mutator/core": "~10.1.0"
   },
   "dependencies": {
-    "@muirjs/moira-mutators": "0.0.2",
+    "@muirjs/moira-mutators": "0.0.3",
     "@stryker-mutator/api": "10.1.1"
   },
   "devDependencies": {

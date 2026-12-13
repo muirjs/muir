@@ -1,6 +1,6 @@
 {
   "name": "@muirjs/shadowcat-react",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "StrykerJS ignorer for class names and inline styles in React JSX",
   "keywords": [
     "stryker",
@@ -49,8 +49,8 @@
     }
   },
   "dependencies": {
-    "@muirjs/moira-mutators": "0.0.2",
-    "@muirjs/shadowcat-js": "0.0.2",
+    "@muirjs/moira-mutators": "0.0.3",
+    "@muirjs/shadowcat-js": "0.0.3",
     "@stryker-mutator/api": "10.1.1"
   },
   "devDependencies": {

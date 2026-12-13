@@ -1,6 +1,6 @@
 {
   "name": "@muirjs/moira-storybook",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Reads Storybook story files and spy stubs for the @muirjs Storybook packages",
   "keywords": [
     "storybook",

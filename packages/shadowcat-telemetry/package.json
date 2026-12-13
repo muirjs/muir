@@ -1,6 +1,6 @@
 {
   "name": "@muirjs/shadowcat-telemetry",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "StrykerJS ignorer for analytics and error-monitoring calls, such as Google Analytics, PostHog and Sentry",
   "keywords": [
     "stryker",
@@ -43,8 +43,8 @@
     "@stryker-mutator/core": "~10.1.0"
   },
   "dependencies": {
-    "@muirjs/moira-mutators": "0.0.2",
-    "@muirjs/shadowcat-js": "0.0.2",
+    "@muirjs/moira-mutators": "0.0.3",
+    "@muirjs/shadowcat-js": "0.0.3",
     "@stryker-mutator/api": "10.1.1"
   },
   "devDependencies": {
