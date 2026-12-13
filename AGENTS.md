@@ -26,7 +26,10 @@
   pull request instead. Never rewrite a release cut or anything before it.
 - So fold the fix of a mistake into the commit that made it, instead of adding a commit that repairs it.
 - Before the push, compare the rewritten branch's tree with the old one (`git diff <old> <new>` prints nothing unless
-  the rewrite was meant to change content), and push with `git push --force-with-lease`.
+  the rewrite was meant to change content), and push with `git push --force-with-lease`. A push to `main` of
+  commits that no check ran on, such as a rewritten `main`, goes through only for a repository admin, by the branch
+  ruleset's bypass
+  ([ADR 0021](docs/adr/0021-a-pull-request-into-main-needs-ci-codeql-and-nx-cloud-ci-to-pass.md)).
 - Lint, typecheck and test a change before you commit it; a formatting check alone is not enough.
 
 ## Domain language

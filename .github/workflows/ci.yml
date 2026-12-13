@@ -283,3 +283,21 @@ jobs:
           name: browser-mutation-report-${{ matrix.report }}
           path: reports/${{ matrix.report }}/
           if-no-files-found: error
+
+  # The one check of this workflow that the main branch's ruleset requires, by the name "CI result" (ADR 0021). The
+  # mutation rows change with the plan, so the ruleset cannot name them; this job fails when any job above failed or
+  # was cancelled, and a test in tools/eslint-rules checks that `needs` lists every other job. Keep `always()`: with
+  # `!cancelled()`, a cancelled run skips this job, and GitHub counts a skipped required check as passed.
+  result:
+    name: CI result
+    if: always()
+    needs: [check, e2e, simulated-browser, plan, mutation, browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS"
+          exit 1

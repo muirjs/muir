@@ -28,7 +28,7 @@
   ],
   "targets": {
     "test": {
-      "command": "node --test \"e2e/test/unit/*.test.ts\"",
+      "command": "node --conditions=@muirjs/source --test \"e2e/test/unit/*.test.ts\"",
       "options": { "cwd": "{workspaceRoot}" },
       "inputs": [
         "default",

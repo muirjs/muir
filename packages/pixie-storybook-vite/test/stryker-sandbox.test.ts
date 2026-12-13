@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
@@ -21,8 +22,16 @@ import {
 
 const workerVariable = 'STRYKER_MUTATOR_WORKER';
 
+/**
+ * Sets the worker variable for one test. A Stryker run of this package starts the tests in its own sandbox, where the
+ * sandbox config also moves the temporary folder, so the temporary folder variables are put back too.
+ */
 function setWorker(t: TestContext, value: string | undefined): void {
-  const previous = process.env[workerVariable];
+  const names = [workerVariable, 'TMPDIR', 'TEMP', 'TMP'];
+  const previous = names.map((name): [string, string | undefined] => [
+    name,
+    process.env[name],
+  ]);
 
   if (value === undefined) {
     Reflect.deleteProperty(process.env, workerVariable);
@@ -31,10 +40,12 @@ function setWorker(t: TestContext, value: string | undefined): void {
   }
 
   t.after(() => {
-    if (previous === undefined) {
-      Reflect.deleteProperty(process.env, workerVariable);
-    } else {
-      process.env[workerVariable] = previous;
+    for (const [name, before] of previous) {
+      if (before === undefined) {
+        Reflect.deleteProperty(process.env, name);
+      } else {
+        process.env[name] = before;
+      }
     }
   });
 }
@@ -46,13 +57,8 @@ function linkedWorkspace(t: TestContext): {
   workspace: string;
   installed: string;
 } {
-  const folder = realpathSync(mkdtempSync(join(tmpdir(), 'muir-sandbox-')));
-  t.after(() => {
-    rmSync(folder, { recursive: true, force: true });
-  });
-  const workspace = join(folder, 'sandbox');
-  const installed = join(folder, 'project', 'node_modules');
-  mkdirSync(workspace);
+  const workspace = folderIn(t, 'sandbox');
+  const installed = join(dirname(workspace), 'project', 'node_modules');
   mkdirSync(installed, { recursive: true });
   writeFileSync(join(workspace, 'package.json'), '{ "workspaces": [] }');
   symlinkSync(installed, join(workspace, 'node_modules'), 'junction');
@@ -66,24 +72,55 @@ function allowList(
   return config?.server?.fs?.allow ?? [];
 }
 
-/** The allow list of a Stryker worker that runs in `cwd` with the given Vite config. */
-function allowListIn(cwd: string, config: object): unknown {
+/** The last line a child script in `support` prints when it runs in `cwd`, with `env` added to this process's. */
+function childOutput(
+  script: string,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+  args: string[] = [],
+): string {
   const stdout = execFileSync(
     process.execPath,
     [
       ...process.execArgv,
-      join(import.meta.dirname, 'support', 'allow-list.child.ts'),
-      JSON.stringify(config),
+      join(import.meta.dirname, 'support', script),
+      ...args,
     ],
     {
       cwd,
       encoding: 'utf8',
-      env: { ...process.env, [workerVariable]: '1' },
+      env: { ...process.env, ...env },
       windowsHide: true,
     },
   );
 
-  return JSON.parse(stdout.trimEnd().split('\n').at(-1) ?? '');
+  return stdout.trimEnd().split('\n').at(-1) ?? '';
+}
+
+/** The allow list of a Stryker worker that runs in `cwd` with the given Vite config. */
+function allowListIn(cwd: string, config: object): unknown {
+  return JSON.parse(
+    childOutput('allow-list.child.ts', cwd, { [workerVariable]: '1' }, [
+      JSON.stringify(config),
+    ]),
+  );
+}
+
+/** The temporary folder variables of a process that runs the sandbox config in `cwd`, with `env` added to its own. */
+function tempVariablesIn(cwd: string, env: NodeJS.ProcessEnv): unknown {
+  return JSON.parse(childOutput('temp-dir.child.ts', cwd, env));
+}
+
+/** A folder with the given name, in a folder of its own. */
+function folderIn(t: TestContext, name: string): string {
+  const folder = realpathSync(mkdtempSync(join(tmpdir(), 'muir-stryker-')));
+  t.after(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+  const sandbox = join(folder, name);
+  mkdirSync(sandbox);
+
+  return sandbox;
 }
 
 describe('muirPixieStorybookViteStrykerPlugin', () => {
@@ -124,6 +161,42 @@ describe('muirPixieStorybookViteStrykerPlugin', () => {
 });
 
 describe('sandboxConfig', () => {
+  it("moves a Stryker worker's temporary folder into Stryker's sandbox", (t) => {
+    const sandbox = folderIn(t, 'sandbox-a1B2c3');
+    const temp = join(sandbox, '.muir-tmp');
+
+    assert.deepEqual(
+      {
+        variables: tempVariablesIn(sandbox, { [workerVariable]: '1' }),
+        exists: existsSync(temp),
+      },
+      { variables: { TMPDIR: temp, TEMP: temp, TMP: temp }, exists: true },
+    );
+  });
+
+  for (const { name, reason } of [
+    { name: 'project', reason: "as in Stryker's in-place mode" },
+    { name: 'my-sandbox-a1B2c3', reason: 'which only ends like a sandbox' },
+    { name: 'sandbox-a1B2c3x', reason: 'which only starts like a sandbox' },
+  ]) {
+    it(`keeps a Stryker worker's temporary folder in a folder named ${name}, ${reason}`, (t) => {
+      const project = folderIn(t, name);
+      const temp = folderIn(t, 'temp');
+      const variables = { TMPDIR: temp, TEMP: temp, TMP: temp };
+
+      assert.deepEqual(
+        {
+          variables: tempVariablesIn(project, {
+            [workerVariable]: '1',
+            ...variables,
+          }),
+          created: existsSync(join(project, '.muir-tmp')),
+        },
+        { variables, created: false },
+      );
+    });
+  }
+
   it('changes nothing outside a Stryker worker', async (t) => {
     setWorker(t, undefined);
 

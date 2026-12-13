@@ -2380,3 +2380,48 @@ vitest-runner's `init()` on `master`.
 
 Muir's side: `muirConsumerEnv` in `e2e/src/fixture.ts` drops `GITHUB_ACTIONS` for the Storybook end-to-end test's
 Stryker runs.
+
+## stryker-mutator/stryker-js: a killed test runner worker leaves its temporary files in the system temporary folder
+
+Status: draft, not filed (2026-12-13).
+
+**Versions.** `@stryker-mutator/core` and `@stryker-mutator/vitest-runner` 10.1.1 (the dispose waits are unchanged on
+`master`), Vitest 5.1.0 in browser mode with `@vitest/browser-playwright` 5.1.0, Playwright 1.64.1, Linux (Nx Cloud
+agents) and Windows 11 on ARM64.
+
+**What happens.** To dispose a test runner worker, `ChildProcessTestRunnerProxy.dispose` waits up to
+`MAX_WAIT_FOR_DISPOSE` (2000 ms, `packages/core/src/test-runner/child-process-test-runner-proxy.ts`) for the runner's
+`dispose()`, then `ChildProcessProxy.dispose` waits up to `TIMEOUT_FOR_DISPOSE` (2000 ms,
+`packages/core/src/child-proxy/child-process-proxy.ts`) and kills the process tree. Neither wait is an option. The
+Vitest runner's `dispose()` closes Vitest, which closes the Playwright browser, and Playwright removes the browser's
+`playwright-artifacts-*` and `playwright_chromiumdev_profile-*` folders only after a graceful close. When Chromium
+takes over 4 s to exit, the kill comes first and both folders stay in the system temporary folder, one pair per
+worker. The worker is forked with the main process's environment plus `STRYKER_MUTATOR_WORKER`
+(`child-process-proxy.ts`), so it uses the same temporary folder as everything else on the machine, and
+`cleanTempDir` cannot reach what it leaves there.
+
+**Reproduction.** A Vitest browser-mode project with one Chromium instance; fork a worker as Stryker does, send the
+dispose, and kill the process tree 4 s later while the browser closes. Muir's Windows probe left exactly one
+`playwright-artifacts-*` and one `playwright_chromiumdev_profile-*` folder per killed worker; a graceful close left
+none. On Nx Cloud's Linux agents the Muir end-to-end Storybook run left two pairs with a concurrency of 2.
+
+**Expected.** Files that a killed worker's processes leave behind are deleted with the rest of Stryker's temporary
+files.
+
+**Suggested fix.** Fork each worker with `TMPDIR`, `TEMP` and `TMP` pointing at a folder inside Stryker's temporary
+directory (the sandbox, or the backup directory in in-place mode), so `cleanTempDir` deletes what a killed worker
+leaves. Separately, an option for the dispose wait would let a slow browser close gracefully.
+
+**Workaround.** Muir's `muirPixieStorybookViteStrykerPlugin()` moves the worker's temporary folder into the sandbox
+when the worker runs there: `packages/shadowcat-storybook/docs/adr/0009-the-sandbox-plugin-moves-a-workers-temporary-folder-into-the-sandbox.md`.
+
+**Evidence.** The Windows dispose probe (a Vitest 5.1.0 worker sent Stryker's dispose sequence, then tree-killed),
+the Nx Cloud log of the failing `e2e:e2e-storybook-react:react-16` task on PR #5, and the Linux container runs of
+that test before and after Muir's workaround; the probe and container folders are not in the repository. In the
+Linux arm64 container (Playwright's `v1.64.1-noble` image), the browser closed within the waits in all five runs, so
+none left a folder, with or without the workaround; with it, the Stryker runs' Playwright folders were inside
+`.stryker-tmp/sandbox-*/.muir-tmp`.
+
+**Before filing.** Search the StrykerJS issues for "dispose timeout" and "tmpdir worker". Reproduce on an x64 Linux
+runner, where Nx Cloud saw the leak, with Stryker's debug log for the dispose and kill timestamps (on the Vitest
+runner, `--logLevel debug` failed with "Converting circular structure to JSON", so take them another way).

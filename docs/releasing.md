@@ -22,6 +22,8 @@ These GitHub settings must exist:
 - A trusted publisher on every package ([Add a trusted publisher](#add-a-trusted-publisher)).
 - The tag ruleset **Release tags**. It lets only repository admins create, move or delete the tags `v*` and
   `madrox-node-test@*`.
+- The branch ruleset **Main requires CI, CodeQL and Nx Cloud CI**, which lets repository admins bypass it
+  ([ADR 0021](adr/0021-a-pull-request-into-main-needs-ci-codeql-and-nx-cloud-ci-to-pass.md)).
 
 1. Check out `main`. Make sure that it is clean, equal to `origin/main`, and green in CI.
 2. Preview the release. The pre-version command builds every package, so this takes a few minutes.
@@ -37,7 +39,8 @@ These GitHub settings must exist:
    npx nx release --skip-publish
    ```
 
-5. Push the release commit:
+5. Push the release commit. Only a repository admin can push it, through the branch ruleset's bypass, since no
+   check has run on the new commit:
 
    ```sh
    git push origin main
