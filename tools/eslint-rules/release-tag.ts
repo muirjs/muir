@@ -27,11 +27,11 @@ function versionIn(tag: string, pattern: string): string | undefined {
   return new RegExp(`^${prefix}(.+)${suffix}$`).exec(tag)?.[1];
 }
 
-/**
- * The release that `tag` starts, found by matching it against each release group's `releaseTag.pattern` in
- * `nxJson`, such as `v{version}` or `madrox-node-test@{version}`.
- */
-export function muirReleaseOfTag(tag: string, nxJson: unknown): MuirRelease {
+function releaseGroupsOf(nxJson: unknown): {
+  readonly group: string;
+  readonly pattern: string;
+  readonly projects: string;
+}[] {
   const release = muirIsRecord(nxJson) ? nxJson['release'] : undefined;
   const groups = muirIsRecord(release) ? release['groups'] : undefined;
 
@@ -39,7 +39,7 @@ export function muirReleaseOfTag(tag: string, nxJson: unknown): MuirRelease {
     throw new TypeError('nx.json has no release groups.');
   }
 
-  for (const [group, config] of Object.entries(groups)) {
+  return Object.entries(groups).map(([group, config]) => {
     const releaseTag = muirIsRecord(config) ? config['releaseTag'] : undefined;
     const pattern = muirIsRecord(releaseTag)
       ? releaseTag['pattern']
@@ -58,16 +58,31 @@ export function muirReleaseOfTag(tag: string, nxJson: unknown): MuirRelease {
       );
     }
 
+    return { group, pattern, projects: projects.join(',') };
+  });
+}
+
+/**
+ * The release that `tag` starts, found by matching it against each release group's `releaseTag.pattern` in
+ * `nxJson`, such as `v{version}` or `madrox-node-test@{version}`.
+ */
+export function muirReleaseOfTag(tag: string, nxJson: unknown): MuirRelease {
+  for (const { group, pattern, projects } of releaseGroupsOf(nxJson)) {
     const version = versionIn(tag, pattern);
 
     if (version !== undefined) {
-      return { group, version, projects: projects.join(',') };
+      return { group, version, projects };
     }
   }
 
   throw new Error(
     `${tag} matches the release tag pattern of no release group in nx.json.`,
   );
+}
+
+/** The project patterns of each release group in `nxJson`; `nx release publish` publishes the projects of all of them. */
+export function muirReleaseGroupProjects(nxJson: unknown): string[] {
+  return releaseGroupsOf(nxJson).map(({ projects }) => projects);
 }
 
 /** The project names that `nx show projects --json` printed. */

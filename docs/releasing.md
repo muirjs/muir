@@ -10,8 +10,9 @@ decides:
 - `muir`: the packages of the shared version, tagged `v<version>`.
 - `madrox-node-test`: `@muirjs/madrox-node-test` alone, tagged `madrox-node-test@<version>`.
 
-Release only the newest version of a group. The workflow moves the dist-tags of ADR 0017 to the version it
-publishes, so a release of an older version line would move them backwards.
+Release only the newest version of a group. The workflow moves `latest` and the dist-tags of ADR 0017 to the
+version it publishes. Its publish step covers every release group, so before it builds, it fails the run when a
+package of any group holds a version lower than its npm `latest`.
 
 ## Cut a release
 
@@ -233,6 +234,11 @@ GitHub release, or deprecate a version yourself. An agent reads the logs and pre
   git push origin <tag>
   ```
 
+- **The step Refuse a version lower than npm latest failed.** The tagged commit is older than a release already on
+  npm, as when a failed run is re-run after the next release shipped. The log names each package and its npm
+  `latest`. This run published nothing. Do not re-run it. If none of the tag's versions reached npm, delete the tag
+  as for a wrong tag. Release the changes it held in a new release from `main`.
+
 - **The job GitHub release failed.** The packages are published. If the failure was outside the repository, such as a
   GitHub outage, click **Re-run failed jobs**. The re-run creates the GitHub release and does not publish again.
   Otherwise, create the release yourself, at the root of a checkout of the tag:
@@ -243,7 +249,7 @@ GitHub release, or deprecate a version yourself. An agent reads the logs and pre
      node tools/eslint-rules/release-tag.cli.ts <tag>
      ```
 
-     The command prints `group=<group>` and `roots=<roots>`.
+     The command prints `group=<group>`, `roots=<roots>` and `published=<published roots>`. Use the `roots=` line here.
 
   2. Write the notes. Pass the space-separated folders after `roots=` as `<roots>`:
 

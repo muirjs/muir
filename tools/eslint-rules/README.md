@@ -56,8 +56,14 @@ Scripts around a mutation run:
   the other packages' peers; the package that `nx.json`'s `muir` release group leaves out gets none.
   `.github/workflows/release.yml` runs it for each package of the release tag's group.
 - `release-tag.cli.ts`: prints the release group of a release tag and its projects' roots, as GitHub Actions step
-  outputs, by matching the tag against each group's `releaseTag.pattern` in `nx.json`. It fails when a package of the
-  group holds another version than the tag. `.github/workflows/release.yml` runs it first.
+  outputs, by matching the tag against each group's `releaseTag.pattern` in `nx.json`. It also prints, as `published`,
+  the roots of every release group's projects, which `nx release publish` covers whichever tag started the run. It
+  fails when a package of the tag's group holds another version than the tag. `.github/workflows/release.yml` runs it
+  first.
+- `newest-version.cli.ts`: fails when a package in the project roots it is given holds a version lower than the one
+  its npm `latest` dist-tag names, read from the registry that `npm_config_registry` names. It passes a package that
+  npm does not have or that has no `latest` dist-tag. `.github/workflows/release.yml` runs it on the `published` roots
+  before the build. Nx publishes with `--tag=latest`, so npm's own refusal does not apply.
 - `release-notes.cli.ts`: prints the GitHub release notes of a release from the project roots it is given: each
   package's `CHANGELOG.md` section for the version in its `package.json`, under a heading that links that version on
   npm. It leaves out a package whose section is only the `entryWhenNoChanges` text that `nx.json` sets for project

@@ -8,6 +8,7 @@ import {
   muirCheckReleaseVersions,
   muirProjectNames,
   muirProjectRoots,
+  muirReleaseGroupProjects,
   muirReleaseOfTag,
 } from './release-tag.ts';
 
@@ -18,24 +19,29 @@ if (tag === undefined) {
 }
 
 const root = join(import.meta.dirname, '..', '..');
-const release = muirReleaseOfTag(
-  tag,
-  JSON.parse(await readFile(join(root, 'nx.json'), 'utf8')),
+const nxJson: unknown = JSON.parse(
+  await readFile(join(root, 'nx.json'), 'utf8'),
 );
+const release = muirReleaseOfTag(tag, nxJson);
 const nxBin = createRequire(import.meta.url).resolve('nx/bin/nx.js');
-const projects = muirProjectNames(
-  JSON.parse(
-    execFileSync(
-      process.execPath,
-      [nxBin, 'show', 'projects', '--projects', release.projects, '--json'],
-      { cwd: root, encoding: 'utf8' },
+const { nodes } = await createProjectGraphAsync();
+const rootsOf = (projects: string): string[] =>
+  muirProjectRoots(
+    muirProjectNames(
+      JSON.parse(
+        execFileSync(
+          process.execPath,
+          [nxBin, 'show', 'projects', '--projects', projects, '--json'],
+          { cwd: root, encoding: 'utf8' },
+        ),
+      ),
     ),
-  ),
-);
-const roots = muirProjectRoots(
-  projects,
-  (await createProjectGraphAsync()).nodes,
-);
+    nodes,
+  );
+const roots = rootsOf(release.projects);
+const published = [
+  ...new Set(muirReleaseGroupProjects(nxJson).flatMap(rootsOf)),
+];
 muirCheckReleaseVersions(
   tag,
   release.version,
@@ -50,4 +56,6 @@ muirCheckReleaseVersions(
   ),
 );
 
-process.stdout.write(`group=${release.group}\nroots=${roots.join(' ')}\n`);
+process.stdout.write(
+  `group=${release.group}\nroots=${roots.join(' ')}\npublished=${published.join(' ')}\n`,
+);

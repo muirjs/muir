@@ -50,6 +50,13 @@ jobs:
       - id: group
         name: Resolve the release group
         run: node tools/eslint-rules/release-tag.cli.ts "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+      # Nx publishes with --tag=latest, which turns off npm's refusal of a version lower than latest. The publish step
+      # covers every release group, so this checks every group's packages, not only the tag's.
+      - name: Refuse a version lower than npm latest
+        run: node tools/eslint-rules/newest-version.cli.ts $PUBLISHED
+        env:
+          PUBLISHED: ${{ steps.group.outputs.published }}
+          npm_config_registry: https://registry.npmjs.org/
       - name: Build
         run: npx nx run-many -t build --projects=tag:type:lib
       # Publishes every release project whose version npm lacks, whichever tag started the run. Nx publishes one release
