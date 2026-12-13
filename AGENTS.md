@@ -32,6 +32,11 @@
   ([ADR 0021](docs/adr/0021-a-pull-request-into-main-needs-ci-codeql-and-nx-cloud-ci-to-pass.md)).
 - Lint, typecheck and test a change before you commit it; a formatting check alone is not enough.
 
+## Releases
+
+- Cut, check or recover a release by [docs/releasing.md](docs/releasing.md). The steps it gives to the maintainer
+  are theirs: stop and hand over before each one.
+
 ## Domain language
 
 Before you name a type, function, option, test or heading, read the glossary of the context you work in.

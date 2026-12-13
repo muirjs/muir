@@ -25,7 +25,21 @@ These GitHub settings must exist:
 - The branch ruleset **Main requires CI, CodeQL and Nx Cloud CI**, which lets repository admins bypass it
   ([ADR 0021](adr/0021-a-pull-request-into-main-needs-ci-codeql-and-nx-cloud-ci-to-pass.md)).
 
-1. Check out `main`. Make sure that it is clean, equal to `origin/main`, and green in CI.
+Run steps 5 to 7 yourself. They push to `main` through the admin bypass, push the tags that start publishing, and
+approve the publish. An agent may run steps 1 to 4 and 8 to 10, and stops after step 4 to hand over.
+
+1. Check out `main`, and make sure that it is clean, equal to `origin/main`, and green in CI:
+
+   ```sh
+   git fetch origin
+   git status --porcelain
+   git rev-parse HEAD origin/main
+   gh run list --repo muirjs/muir --branch main --workflow ci.yml --limit 1
+   ```
+
+   `git status --porcelain` prints nothing, `git rev-parse` prints the same hash twice, and the CI run is completed
+   and successful.
+
 2. Preview the release. The pre-version command builds every package, so this takes a few minutes.
 
    ```sh
@@ -56,17 +70,21 @@ These GitHub settings must exist:
 7. Open **Actions** > **Release**. For each run that is **Waiting**, click **Review deployments**, select **npm**,
    and click **Approve and deploy**. With two tags, the second run stays **Queued** until the first run ends, and
    then waits for its own approval.
-8. When the runs are green, check that npm has the new versions with provenance. For each package, this command
-   prints `https://slsa.dev/provenance/v1`:
+8. When the runs are green, check that npm has the new versions with provenance. In this step and the next,
+   `<name>`, `<version>` and `<root>` are the `name` and `version` fields and the folder of each released package's
+   `package.json`. `node tools/eslint-rules/release-tag.cli.ts <tag>` prints the released packages' folders after
+   `roots=`. For each released package, this command prints `https://slsa.dev/provenance/v1`:
 
    ```sh
-   npm view @muirjs/proteus-js@0.0.1 dist.attestations.provenance.predicateType
+   npm view <name>@<version> dist.attestations.provenance.predicateType
    ```
 
-9. Check the dist-tags that ADR 0017 lists:
+9. Check the dist-tags that ADR 0017 lists. For each released package, the first command prints the tags the
+   release moved, and the second shows each of them, and `latest`, on `<version>`:
 
    ```sh
-   npm dist-tag ls @muirjs/siryn-playwright
+   node tools/eslint-rules/dist-tags.cli.ts <root>/package.json
+   npm dist-tag ls <name>
    ```
 
 10. Check the GitHub releases. Each tag has one, and the release of the `v<version>` tag is marked **Latest**. Its
@@ -138,8 +156,8 @@ The workflow publishes through each package's npm trusted publisher, with no tok
 to a package it already has, so a new package needs its placeholder version first
 ([Publish a package that is new to npm](#publish-a-package-that-is-new-to-npm)).
 
-npm deletes a new trusted publisher if no publish through it succeeds within 2 days. So add one only when the next
-release is ready to push.
+A new trusted publisher expires if no publish through it succeeds within 2 days. npm keeps an expired one, but no
+publish can use it. So add one only when the next release is ready to push.
 
 For each package without one:
 
@@ -158,11 +176,27 @@ Then [cut the release](#cut-a-release). If a trusted publisher expired, delete i
 
 ## Recover from a failed release
 
+Run the recovery steps that re-run, cancel or reject a run, push or delete a tag, create a GitHub release, or
+deprecate a version yourself. An agent reads the logs and prepares the commands, then stops and hands over.
+
 - **A run failed.** Read the log with `gh run view <run-id> --log-failed`. If the failure was outside the repository,
-  such as an npm outage, click **Re-run failed jobs**. The publish step skips each version that npm already has.
-  A re-run uses the workflow file of the tagged commit. A fix to the workflow ships with the next release.
-- **You pushed a wrong tag.** Before approval, click **Review deployments** and reject the run. Then delete the tag.
-  The tag ruleset allows this only for a repository admin.
+  such as an npm outage, click **Re-run failed jobs**, and approve the re-run if it waits as in step 7 of
+  [Cut a release](#cut-a-release). The publish step skips each version that npm already has. A re-run uses the
+  workflow file of the tagged commit. A fix to the workflow ships with the next release.
+- **`npm publish` failed to authenticate for a package** (`ENEEDAUTH`). Its trusted publisher may have expired.
+  [Add a trusted publisher](#add-a-trusted-publisher) again, then re-run the failed jobs.
+- **The push of step 5 was rejected.** `main` moved after step 1, so the release commit and its tags are stale.
+  Delete the local tags, reset `main`, and start again at step 1:
+
+  ```sh
+  git tag -d <tag>
+  git reset --hard origin/main
+  ```
+
+- **You pushed a wrong tag.** If its run is **Queued**, cancel it with `gh run cancel <run-id>`. If its run is
+  **Waiting**, click **Review deployments** and reject it. If its run was approved, the versions are on npm: see
+  **A published version is broken** below. Then delete the tag. The tag ruleset allows this
+  only for a repository admin.
 
   ```sh
   git push origin :refs/tags/<tag>
@@ -170,34 +204,45 @@ Then [cut the release](#cut-a-release). If a trusted publisher expired, delete i
   ```
 
 - **The step Resolve the release group failed.** The tag names another version than the packages' `package.json`
-  files, and the log names each package. This run published nothing, but the run of the release's other tag publishes
-  every version that npm lacks. Delete the tag as for a wrong tag, then tag the release commit with the version its
-  packages hold, and push that tag.
+  files, and the log names each package. This run published nothing. If the release has another tag, its run
+  publishes every version that npm lacks. Otherwise nothing is published yet. Delete the tag as for a wrong tag. Then
+  tag the release commit with the version its packages hold, push that tag, and approve its run as in step 7:
+
+  ```sh
+  git tag <tag> <release commit>
+  git push origin <tag>
+  ```
 
 - **The job GitHub release failed.** The packages are published. If the failure was outside the repository, such as a
   GitHub outage, click **Re-run failed jobs**. The re-run creates the GitHub release and does not publish again.
-  Otherwise, run the job's commands yourself, on a checkout of the tag:
-  1. Print the group's project roots:
+  Otherwise, create the release yourself, at the root of a checkout of the tag:
+  1. Install the dependencies, and print the release group and its packages' folders:
 
      ```sh
+     npm ci
      node tools/eslint-rules/release-tag.cli.ts <tag>
      ```
 
-  2. Write the notes from those roots:
+     The command prints `group=<group>` and `roots=<roots>`.
+
+  2. Write the notes. Pass the space-separated folders after `roots=` as `<roots>`:
 
      ```sh
      node tools/eslint-rules/release-notes.cli.ts <roots> > notes.md
      ```
 
-  3. Create the release. Pass `--latest=true` for a `v<version>` tag and `--latest=false` for a
-     `madrox-node-test@<version>` tag:
+  3. Create the release. Pass `--latest=true` when step 1 printed `group=muir`, and `--latest=false` when it printed
+     `group=madrox-node-test`:
 
      ```sh
      gh release create <tag> --verify-tag --title <tag> --notes-file notes.md --latest=<true or false>
      ```
 
-- **A published version is broken.** Deprecate it, and release a fix:
+- **A published version is broken.** Deprecate it, and release a fix. `<name>` is the package's `name` field, scope
+  included. npm asks for 2FA, and the logout leaves no npm session on the machine:
 
   ```sh
-  npm deprecate @muirjs/<package>@<version> "<what is broken and which version fixes it>"
+  npm login
+  npm deprecate <name>@<version> "<what is broken and which version fixes it>"
+  npm logout
   ```
