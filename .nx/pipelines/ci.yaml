@@ -1,6 +1,8 @@
 # yaml-language-server: $schema=https://cloud.nx.app/nx-cloud/static/schemas/workflow.schema.json
 # Runs beside the GitHub Actions workflow (.github/workflows/ci.yml), which also runs Windows, the other Node.js
 # versions, the sharded mutation targets, and the simulated-browser tests on a runner without browsers.
+# Nx Cloud posts this pipeline's result as the commit status "Nx Cloud: CI", which the main branch's ruleset requires
+# by that name (ADR 0021).
 name: CI
 
 on:
