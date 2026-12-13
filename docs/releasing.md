@@ -77,11 +77,66 @@ These GitHub settings must exist:
     gh release list --repo muirjs/muir --limit 2
     ```
 
+## Publish a package that is new to npm
+
+Before the first release that includes a new package, publish a placeholder version `0.0.0` of it from your machine,
+with 2FA and no token. [Add a trusted publisher](#add-a-trusted-publisher) says why, and
+[ADR 0020](adr/0020-publish-from-github-actions-on-a-release-tag.md) records the decision. The release then publishes
+the package's first real version, with provenance.
+
+Do these steps when the release is ready to push, because of the 2-day limit on the trusted publisher of step 7.
+
+Run steps 2 to 7 yourself. They publish to npm and change its settings, and npm asks for your 2FA. An agent prepares
+step 1, then stops and hands over.
+
+In the steps, `<name>` is the `name` field of the new package's `package.json`, scope included: `@muirjs/<package>`
+or `@muirsiryn/<package>`.
+
+1. In an empty folder outside the repository, create a `package.json`:
+
+   ```json
+   {
+     "name": "<name>",
+     "version": "0.0.0",
+     "description": "Placeholder. Install a later version.",
+     "license": "MIT"
+   }
+   ```
+
+2. Log in as a maintainer of the package's scope:
+
+   ```sh
+   npm login
+   ```
+
+3. In that folder, publish the placeholder. npm asks for 2FA:
+
+   ```sh
+   npm publish --access public
+   ```
+
+4. Deprecate the placeholder. npm asks for 2FA:
+
+   ```sh
+   npm deprecate <name>@0.0.0 "Placeholder. Install a later version."
+   ```
+
+5. Log out, so that no npm session stays on the machine:
+
+   ```sh
+   npm logout
+   ```
+
+6. Delete the folder.
+7. [Add a trusted publisher](#add-a-trusted-publisher) to the package.
+8. [Cut the release](#cut-a-release). The release publishes the package's first real version and moves `latest` to
+   it.
+
 ## Add a trusted publisher
 
 The workflow publishes through each package's npm trusted publisher, with no token. npm adds a trusted publisher only
-to a package it already has, so the first version of a new package needs a publish token, as 0.0.1 did
-([ADR 0020](adr/0020-publish-from-github-actions-on-a-release-tag.md)).
+to a package it already has, so a new package needs its placeholder version first
+([Publish a package that is new to npm](#publish-a-package-that-is-new-to-npm)).
 
 npm deletes a new trusted publisher if no publish through it succeeds within 2 days. So add one only when the next
 release is ready to push.
@@ -96,7 +151,7 @@ For each package without one:
    - **Environment name**: `npm`
    - **Allowed actions**: `npm publish` and **Allow npm dist-tag**.
 3. Save, and confirm with 2FA.
-4. Under **Publishing access**, select **Require two-factor authentication and disallow tokens**, and click
+4. Under **Publishing access**, select **Require two-factor authentication and disallow bypass 2fa tokens**, and click
    **Update Package Settings**.
 
 Then [cut the release](#cut-a-release). If a trusted publisher expired, delete it and add it again.

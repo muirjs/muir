@@ -37,7 +37,12 @@ stored in GitHub.
 
 - npm adds a trusted publisher only to a package that exists. So the first release, 0.0.1, publishes with a granular
   access token that expires within days. The token is stored as `NPM_TOKEN` in the GitHub environment `npm`, and is
-  deleted once 0.0.1 is out. The first version of a package added later needs a publish token too.
+  deleted once 0.0.1 is out.
+- A package added later gets no token. The maintainer publishes a deprecated placeholder version `0.0.0` of it from
+  their machine with 2FA, adds its trusted publisher, and the next release publishes its first real version with
+  provenance. A token for the first version was turned down: npm stops 2FA-bypass tokens from publishing directly
+  in January 2027, and the published packages disallow them. Publishing the first real version from the maintainer's
+  machine was turned down because that version would have no provenance.
 - The first release writes no changelog. Each package's `CHANGELOG.md` starts at the release after 0.0.1.
 - The job runs in the environment `npm`, which accepts only the two tag patterns and needs the maintainer's approval
   for each run. A tag ruleset lets only repository admins create, move or delete those tags.

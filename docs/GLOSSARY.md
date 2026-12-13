@@ -70,3 +70,8 @@ _Avoid_: version tag
 An npm trusted publisher narrowed to one workflow: the setting on a package that lets the workspace's release
 workflow, in its GitHub environment, publish the package and move its dist-tags without a token.
 _Avoid_: OIDC publisher
+
+**Placeholder version**:
+The deprecated version `0.0.0` of a package new to npm, which the maintainer publishes from their machine so that the
+package exists and can get a trusted publisher before its first release.
+_Avoid_: stub version, bootstrap version
