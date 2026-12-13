@@ -598,6 +598,32 @@ describe('ci.yml', () => {
     );
   });
 
+  it('makes the CI result job, which the ruleset requires, need every other job', () => {
+    const others = muirIsRecord(jobs)
+      ? Object.keys(jobs).filter((name) => name !== 'result')
+      : [];
+    const steps = fieldOf(jobs, 'result', 'steps');
+    const step: unknown = Array.isArray(steps) ? steps[0] : undefined;
+
+    assert.deepEqual(
+      {
+        name: fieldOf(jobs, 'result', 'name'),
+        if: fieldOf(jobs, 'result', 'if'),
+        needs: fieldOf(jobs, 'result', 'needs'),
+        failsOn: fieldOf(step, 'if'),
+        exits: /^exit 1$/m.test(String(fieldOf(step, 'run'))),
+      },
+      {
+        name: 'CI result',
+        if: 'always()',
+        needs: others,
+        failsOn:
+          "contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')",
+        exits: true,
+      },
+    );
+  });
+
   it("runs a browser row in the browser job's Playwright image, and every other row on the runner", () => {
     const browserImage = String(fieldOf(jobs, 'browser', 'container', 'image'));
 
