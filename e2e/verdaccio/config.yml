@@ -38,3 +38,11 @@ log:
 
 publish:
   allow_offline: true
+
+# Verdaccio 7 and later reject an auth token they did not sign, such as Nx's placeholder token or the init test's
+# `muir-e2e`, unless API tokens are JWTs; then they treat it as anonymous. Verdaccio 6 accepts this block too.
+security:
+  api:
+    jwt:
+      sign:
+        expiresIn: 7d
