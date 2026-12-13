@@ -26,6 +26,12 @@ The ruleset also requires a pull request's branch to be up to date with `main` b
 hold. A branch catches up by a rebase or by merging `main`, and GitHub offers the update on each pull request that is
 behind.
 
+The ruleset also blocks deleting `main`, force pushes to it, and any change to it that does not come from a pull
+request. A pull request needs no approving review, since the maintainer cannot approve their own. Nobody can bypass
+the ruleset, repository admins included (the maintainer, 2026-12-13: "Disable admin bypass" and "Use protection
+rulesets to prevent `main` branch mistakes/malicious actions"). An agent that works with the maintainer's GitHub
+login has an admin's rights, so a bypass for admins would also be a bypass for the agent.
+
 `CI result` needs every other job of `ci.yml` and fails when any of them failed or was cancelled. The mutation job's
 rows come from the `plan` job, so their names change with each pull request and the ruleset cannot list them. A test
 in `tools/eslint-rules/mutation-matrix.test.ts` checks that `CI result` needs every other job and fails on a failed
@@ -43,20 +49,25 @@ or cancelled one. The job runs on
   It saves a CI run per open pull request each time `main` moves; the maintainer chose to catch the break first.
 - Requiring a linear history, which would force a rebase: it also rules out the merge commits that pull requests merge
   with.
+- Keeping the admin bypass, so that the maintainer could push the release commit and a rewritten `main` directly: an
+  agent with the maintainer's login could use it too.
+- Claude Code deny rules for pushes to `main` and for release tags, in place of the ruleset rules: the maintainer
+  turned them down ("No push deny rules"), and a rule on a command's spelling misses other spellings.
 
 ## Consequences
 
 - Each update of `main` leaves every open pull request behind, and its full CI, mutation rows included, runs again
   once the branch is updated. Auto-merge waits until then.
 
-- Repository admins can bypass the ruleset. Pushing the release commit to `main` ([Release the
-  packages](../releasing.md), step 5) and pushing a rewritten `main` (AGENTS.md, Git history) need that bypass, as a
-  required check also rejects a direct push of a commit that no check ran on.
+- The release commit reaches `main` through a pull request that merges with a merge commit, so that the release tags
+  name a commit `main` holds ([Release the packages](../releasing.md), steps 6 and 7). The release tags are pushed
+  after the merge. If `main` moves before the merge, the release starts again.
+- Nothing on `main` can be rewritten. A mistake that reached `main` is fixed by another pull request.
 - When a new push cancels a run, its `CI result` job still waits for a runner before it fails, and the new run waits
   for the concurrency group until then: on pull request #5, about four minutes while `main`'s run held most runners.
 - A language that CodeQL's default setup adds later is analysed but not required until the ruleset names its
   `Analyze` check.
 - Whether Nx Cloud posts `Nx Cloud: CI` on a pull request from a fork is not known yet. If it does not, a fork's pull
-  request waits for that check until a maintainer merges it with the bypass.
+  request cannot merge, and its change goes in through a branch of this repository instead.
 
 Evidence: pull request #4 and its Nx Cloud CI run (`e2e:test` failed with `ERR_MODULE_NOT_FOUND`); ruleset 29415988.

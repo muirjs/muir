@@ -21,15 +21,14 @@
 
 ## Git history
 
-- Until the first release is cut, and after that between release cuts, you may amend, fix up and rewrite the commits
-  on `main` back to the previous release cut. Once pull requests are in use, the limit is the last merge commit of a
-  pull request instead. Never rewrite a release cut or anything before it.
-- So fold the fix of a mistake into the commit that made it, instead of adding a commit that repairs it.
-- Before the push, compare the rewritten branch's tree with the old one (`git diff <old> <new>` prints nothing unless
-  the rewrite was meant to change content), and push with `git push --force-with-lease`. A push to `main` of
-  commits that no check ran on, such as a rewritten `main`, goes through only for a repository admin, by the branch
-  ruleset's bypass
-  ([ADR 0021](docs/adr/0021-a-pull-request-into-main-needs-ci-codeql-and-nx-cloud-ci-to-pass.md)).
+- `main` changes only through a pull request, and nothing on it can be rewritten: the branch ruleset blocks direct
+  pushes and force pushes, and nobody can bypass it
+  ([ADR 0021](docs/adr/0021-a-pull-request-into-main-needs-ci-codeql-and-nx-cloud-ci-to-pass.md)). Fix a mistake
+  that reached `main` with another pull request.
+- On a pull request's branch, fold the fix of a mistake into the commit that made it, instead of adding a commit that
+  repairs it.
+- Before you push a rewritten branch, compare its tree with the old one (`git diff <old> <new>` prints nothing unless
+  the rewrite was meant to change content), and push with `git push --force-with-lease`.
 - Lint, typecheck and test a change before you commit it; a formatting check alone is not enough.
 
 ## Releases
