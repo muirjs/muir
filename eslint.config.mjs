@@ -2,11 +2,26 @@ import comments from '@eslint-community/eslint-plugin-eslint-comments/configs';
 import { fixupConfigRules } from '@eslint/compat';
 import nx from '@nx/eslint-plugin';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
+import react from 'eslint-plugin-react';
+import reactHooks from 'eslint-plugin-react-hooks';
 import n from 'eslint-plugin-n';
 import nodeTest from 'eslint-node-test';
 import playwright from 'eslint-plugin-playwright';
 import jsoncParser from 'jsonc-eslint-parser';
 import tseslint from 'typescript-eslint';
+
+const reactFiles = ['**/*.{ts,cts,mts,tsx,js,cjs,mjs,jsx}'];
+
+/** Narrows a config to the demo app, the only React project that lints with the React presets. */
+function onlyDemoApp(config) {
+  return {
+    ...config,
+    files: (config.files ?? reactFiles).map((pattern) => [
+      'apps/demo-app/**',
+      pattern,
+    ]),
+  };
+}
 
 function raiseWarning(level) {
   if (level === 'warn' || level === 1) {
@@ -197,25 +212,28 @@ export default withWarningsAsErrors([
       reportUnusedInlineConfigs: 'error',
     },
   },
-  // The React, jsx-a11y and import plugins call context methods that ESLint 10 removed; fixupConfigRules restores them.
-  ...fixupConfigRules(nx.configs['flat/react']).map((config) => ({
-    ...config,
-    files: (config.files ?? ['**/*']).map((pattern) => [
-      'apps/demo-app/**',
-      pattern,
-    ]),
-  })),
-  ...fixupConfigRules({
-    files: [
-      'apps/demo-app/**/*.ts',
-      'apps/demo-app/**/*.tsx',
-      'apps/demo-app/**/*.js',
-      'apps/demo-app/**/*.jsx',
-    ],
-    // Not flatConfigs.strict whole: its plugin object differs from the package export that flat/react
-    // registers, and ESLint refuses two objects under one plugin name.
-    plugins: { 'jsx-a11y': jsxA11y },
-    rules: jsxA11y.flatConfigs.strict.rules,
+  ...nx.configs['flat/react'].map(onlyDemoApp),
+  // On ESLint 10, flat/react applies only two react-hooks rules and no React or jsx-a11y rules; Nx decides this by the
+  // ESLint major version. These blocks apply jsx-a11y's strict preset, react's recommended and jsx-runtime presets,
+  // react-hooks' recommended rules and the React rules flat/react applied on ESLint 9 beyond react's recommended
+  // preset; remove them only once flat/react applies React and jsx-a11y rules again on ESLint 10.
+  // eslint-plugin-react and eslint-plugin-jsx-a11y call context methods that ESLint 10 removed; fixupConfigRules
+  // restores them.
+  ...fixupConfigRules([
+    jsxA11y.flatConfigs.strict,
+    react.configs.flat.recommended,
+    react.configs.flat['jsx-runtime'],
+  ]).map(onlyDemoApp),
+  onlyDemoApp({
+    settings: { react: { version: 'detect' } },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      'react/forbid-foreign-prop-types': ['warn', { allowInPropTypes: true }],
+      'react/jsx-no-useless-fragment': 'warn',
+      'react/jsx-pascal-case': ['warn', { allowAllCaps: true, ignore: [] }],
+      'react/no-typos': 'error',
+      'react/style-prop-object': 'warn',
+    },
   }),
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.mjs'],
