@@ -6,7 +6,9 @@
   "main": "./index.ts",
   "devDependencies": {
     "@nx/devkit": "24.1.1",
+    "@types/semver": "7.8.0",
     "@typescript-eslint/types": "8.72.0",
-    "eslint": "10.13.0"
+    "eslint": "10.13.0",
+    "semver": "7.8.6"
   }
 }

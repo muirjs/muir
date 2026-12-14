@@ -1,16 +1,16 @@
 import { muirIsRecord } from './stryker-report.ts';
 
-export interface MuirReleasedPackage {
+export interface MuirPackage {
   readonly name: string;
   readonly version: string;
+}
+
+export interface MuirReleasedPackage extends MuirPackage {
   readonly changelog: string;
 }
 
-/** The name and version of a package's manifest, with the text of its CHANGELOG.md. */
-export function muirReleasedPackage(
-  manifest: unknown,
-  changelog: string,
-): MuirReleasedPackage {
+/** The name and version of a package's manifest. */
+export function muirPackageOf(manifest: unknown): MuirPackage {
   const name = muirIsRecord(manifest) ? manifest['name'] : undefined;
   const version = muirIsRecord(manifest) ? manifest['version'] : undefined;
 
@@ -18,7 +18,15 @@ export function muirReleasedPackage(
     throw new TypeError('The manifest names no package and version.');
   }
 
-  return { name, version, changelog };
+  return { name, version };
+}
+
+/** The name and version of a package's manifest, with the text of its CHANGELOG.md. */
+export function muirReleasedPackage(
+  manifest: unknown,
+  changelog: string,
+): MuirReleasedPackage {
+  return { ...muirPackageOf(manifest), changelog };
 }
 
 /** The entry Nx writes in nx.json's `release.changelog.projectChangelogs.entryWhenNoChanges` for a package with no changes. */

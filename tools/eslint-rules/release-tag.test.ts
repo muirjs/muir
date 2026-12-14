@@ -8,6 +8,7 @@ import {
   muirCheckReleaseVersions,
   muirProjectNames,
   muirProjectRoots,
+  muirReleaseGroupProjects,
   muirReleaseOfTag,
 } from './release-tag.ts';
 
@@ -25,6 +26,22 @@ const nxJson = {
     },
   },
 };
+
+describe('muirReleaseGroupProjects', () => {
+  it('lists the projects of every release group', () => {
+    assert.deepEqual(muirReleaseGroupProjects(nxJson), [
+      'tag:type:lib,!@muirjs/madrox-node-test',
+      '@muirjs/madrox-node-test',
+    ]);
+  });
+
+  it('fails on nx.json without release groups', () => {
+    assert.throws(() => muirReleaseGroupProjects({}), {
+      name: 'TypeError',
+      message: 'nx.json has no release groups.',
+    });
+  });
+});
 
 describe('muirReleaseOfTag', () => {
   it('names the group whose release tag pattern the tag matches, with the version and the projects', () => {
@@ -296,13 +313,24 @@ describe('release-tag.cli.ts', () => {
       `madrox-node-test@${versionOf('madrox-node-test')}`,
     ]);
 
-    assert.deepEqual(
-      { code, stdout },
-      {
-        code: 0,
-        stdout: 'group=madrox-node-test\nroots=packages/madrox-node-test\n',
-      },
+    assert.equal(code, 0);
+    assert.match(
+      stdout,
+      /^group=madrox-node-test\nroots=packages\/madrox-node-test\npublished=packages\/[\w-]+( packages\/[\w-]+)+\n$/,
     );
+  });
+
+  it('prints as published the roots of every release group, whichever group the tag names', () => {
+    const published = (tag: string): string[] =>
+      /^published=(.*)$/m.exec(runCli([tag]).stdout)?.[1]?.split(' ') ?? [];
+    const fromMadrox = published(
+      `madrox-node-test@${versionOf('madrox-node-test')}`,
+    );
+
+    assert.ok(fromMadrox.includes('packages/madrox-node-test'));
+    assert.ok(fromMadrox.includes('packages/proteus-js'));
+    assert.equal(new Set(fromMadrox).size, fromMadrox.length);
+    assert.deepEqual(published(`v${versionOf('proteus-js')}`), fromMadrox);
   });
 
   it('prints the roots of a group of several projects separated by spaces', () => {
@@ -311,7 +339,7 @@ describe('release-tag.cli.ts', () => {
     assert.equal(code, 0);
     assert.match(
       stdout,
-      /^group=muir\nroots=packages\/[\w-]+( packages\/[\w-]+)+\n$/,
+      /^group=muir\nroots=packages\/[\w-]+( packages\/[\w-]+)+\npublished=packages\/[\w-]+( packages\/[\w-]+)+\n$/,
     );
   });
 

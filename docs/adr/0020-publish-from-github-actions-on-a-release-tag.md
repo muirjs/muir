@@ -67,9 +67,11 @@ stored in GitHub.
 - Moving a dist-tag through trusted publishing needs **Allow npm dist-tag** on each trusted publisher, and npm
   11.21 or later. Node.js 26.13 bundles npm 11.20, so the workflow installs npm 12.2.0. `npm trust github` has no
   flag for dist-tag access, so the trusted publishers are added on npmjs.com.
-- Nx publishes with `--tag latest`, and the dist-tags of ADR 0017 move to whatever version the run publishes. A
-  release of an older version line would move them backwards, so only the newest version is released until the
-  workflow guards against that.
+- Nx publishes with `--tag=latest`, which turns off npm's refusal of a version lower than the highest one it has.
+  The run then moves `latest` and the dist-tags of ADR 0017 to whatever version it publishes, in every release group.
+  So before it builds, the workflow fails the run when a package of any group holds a version lower than its npm
+  `latest`. Only the newest version of a group is released. A patch release on an older version line would need that
+  check changed first.
 - Dependency install scripts run in the job that can mint a publish token. That matches the risk of publishing from
   the maintainer's machine, where the same scripts run.
 - GitHub starts no workflow for a push that creates more than 3 tags. A release pushes at most two.
